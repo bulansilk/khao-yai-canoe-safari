@@ -4,10 +4,12 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 const $ = (id) => document.getElementById(id);
 const video = $('cam'), canvas = $('scene');
 const intro = $('intro'), msg = $('msg'), shutter = $('shutter'), toast = $('toast');
+const placeLayer = $('place'), replaceBtn = $('replace');
 
-const BIRD_DISTANCE = 2;   // เมตร
 const BIRD_HEIGHT = 0.9;   // ความสูงนกประมาณ (เมตร)
-const GROUND_Y = -1.2;     // ระดับพื้นเทียบกับมือถือ (เมตร)
+const EYE_HEIGHT = 1.4;    // สมมติว่าถือมือถือสูงจากพื้นประมาณ (เมตร)
+const MIN_DIST = 1.2;      // วางนกใกล้สุด (เมตร)
+const MAX_DIST = 5;        // วางนกไกลสุด (เมตร)
 const HOP_EVERY = 3;       // กระโดดทุกกี่วินาที
 
 // ---------- three.js ----------
@@ -27,6 +29,27 @@ const birdPivot = new THREE.Group(); // ตัวนี้ขยับ (โย�
 const birdHolder = new THREE.Group(); // ตัวนี้อยู่กับที่ในโลก
 birdHolder.add(birdPivot);
 scene.add(birdHolder);
+birdHolder.visible = false; // ซ่อนจนกว่าผู้เล่นจะแตะวางบนพื้น
+
+// เงากลมใต้เท้านก ช่วยให้ดูยืนบนพื้น
+(function makeShadow() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+  grad.addColorStop(0, 'rgba(0,0,0,0.55)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  const mesh = new THREE.Mesh(
+    new THREE.CircleGeometry(0.45, 32),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = 0.01;
+  birdHolder.add(mesh); // อยู่กับ holder ไม่ขยับตามท่ากระโดด
+})();
 
 new GLTFLoader().load(
   import.meta.env.BASE_URL + 'models/Hornbill_cute.glb',
@@ -143,12 +166,38 @@ $('start').addEventListener('click', async () => {
     msg.textContent = 'ต้องอนุญาตให้ใช้กล้องหลังก่อน แล้วลองกดใหม่';
     return;
   }
-  // วางนกห่าง ~2 เมตร ในทิศที่หันอยู่ตอนนี้ (ทิศ -Z หลังปรับ yaw)
-  birdHolder.position.set(0, GROUND_Y, -BIRD_DISTANCE);
   haveYawOffset = false;
   intro.hidden = true;
   shutter.hidden = false;
+  startPlacing();
   loop();
+});
+
+// ---------- วางนกบนพื้น ----------
+// ผู้เล่นก้มกล้องมองพื้นแล้วแตะ -> คำนวณจุดที่เส้นสายตาตัดพื้น (พื้นอยู่ต่ำกว่ามือถือ EYE_HEIGHT)
+function startPlacing() {
+  placeLayer.hidden = false;
+  replaceBtn.hidden = true;
+}
+
+placeLayer.addEventListener('click', () => {
+  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  if (dir.y > -0.12) { showToast('ก้มกล้องลงมองพื้นอีกนิด'); return; }
+  let t = EYE_HEIGHT / -dir.y;
+  const horiz = Math.hypot(dir.x, dir.z) * t;
+  const clamped = Math.min(Math.max(horiz, MIN_DIST), MAX_DIST);
+  const k = clamped / (Math.hypot(dir.x, dir.z) || 1);
+  const px = dir.x * k, pz = dir.z * k;
+  birdHolder.position.set(px, -EYE_HEIGHT, pz);
+  birdHolder.rotation.y = Math.atan2(-px, -pz); // หันหน้าเข้าหาผู้เล่น
+  birdHolder.visible = true;
+  placeLayer.hidden = true;
+  replaceBtn.hidden = false;
+});
+
+replaceBtn.addEventListener('click', () => {
+  birdHolder.visible = false;
+  startPlacing();
 });
 
 // ---------- ถ่ายรูป ----------

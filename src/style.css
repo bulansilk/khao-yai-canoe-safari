@@ -13,3 +13,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b2a1e; fon
 #shutter { position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: 76px; height: 76px; border-radius: 50%; border: 5px solid #fff; background: rgba(255,255,255,.35); z-index: 5; }
 #shutter:active { background: #fff; }
 #toast { position: fixed; top: calc(20px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.7); color: #fff; padding: 10px 18px; border-radius: 999px; z-index: 6; }
+
+#place { position: fixed; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#reticle { width: 64px; height: 64px; border: 4px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
+#place p { position: absolute; top: calc(70px + env(safe-area-inset-top)); margin: 0; padding: 10px 18px; border-radius: 16px; background: rgba(0,0,0,.6); color: #fff; text-align: center; font-size: 1.1rem; }
+#replace { position: fixed; right: 16px; bottom: calc(44px + env(safe-area-inset-bottom)); z-index: 5; padding: 12px 16px; border: 0; border-radius: 999px; background: rgba(255,255,255,.85); color: #1b3a2a; font-size: 1rem; font-weight: 600; }
