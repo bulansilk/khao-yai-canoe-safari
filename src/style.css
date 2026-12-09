@@ -18,3 +18,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b2a1e; fon
 #reticle { width: 64px; height: 64px; border: 4px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
 #place p { position: absolute; top: calc(70px + env(safe-area-inset-top)); margin: 0; padding: 10px 18px; border-radius: 16px; background: rgba(0,0,0,.6); color: #fff; text-align: center; font-size: 1.1rem; }
 #replace { position: fixed; right: 16px; bottom: calc(44px + env(safe-area-inset-bottom)); z-index: 5; padding: 12px 16px; border: 0; border-radius: 999px; background: rgba(255,255,255,.85); color: #1b3a2a; font-size: 1rem; font-weight: 600; }
+
+#gps { position: fixed; left: 12px; bottom: calc(120px + env(safe-area-inset-bottom)); z-index: 5; max-width: 70%; padding: 6px 12px; border-radius: 14px; background: rgba(0,0,0,.55); color: #fff; font-size: .85rem; }
+#arrive { position: fixed; left: 50%; top: calc(24px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 8; width: min(86%, 360px); padding: 16px 20px; border-radius: 20px; text-align: center; background: #ffb300; color: #3a2400; font-size: 1.2rem; box-shadow: 0 8px 24px rgba(0,0,0,.4); }

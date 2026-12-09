@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { readTestPointFromUrl, loadCheckpoints, startGps, createAudio } from './gps.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('cam'), canvas = $('scene');
 const intro = $('intro'), msg = $('msg'), shutter = $('shutter'), toast = $('toast');
 const placeLayer = $('place'), replaceBtn = $('replace');
+const gpsChip = $('gps'), arrive = $('arrive');
+readTestPointFromUrl();
 
 const BIRD_HEIGHT = 0.9;   // ความสูงนกประมาณ (เมตร)
 const EYE_HEIGHT = 1.4;    // สมมติว่าถือมือถือสูงจากพื้นประมาณ (เมตร)
@@ -153,6 +156,7 @@ async function askMotion() {
 
 $('start').addEventListener('click', async () => {
   msg.textContent = '';
+  const audio = createAudio(); // ต้องสร้างทันทีที่กดปุ่ม ไม่งั้น iOS ไม่ให้เล่นเสียง
   try {
     // ต้องขอสิทธิ์เซนเซอร์ก่อน (iOS ต้องเรียกจากการกดปุ่มทันที)
     await askMotion();
@@ -171,7 +175,34 @@ $('start').addEventListener('click', async () => {
   shutter.hidden = false;
   startPlacing();
   loop();
+  beginGps(audio);
 });
+
+// ---------- GPS แจ้งเตือนเมื่อเข้าใกล้จุด ----------
+async function beginGps(audio) {
+  const checkpoints = await loadCheckpoints(import.meta.env.BASE_URL);
+  gpsChip.hidden = false;
+  startGps(checkpoints, {
+    onStatus(st) {
+      if (st.state === 'nopoints') gpsChip.textContent = '📍 ยังไม่มีจุดเช็คพอยต์';
+      else if (st.state === 'waiting') gpsChip.textContent = '📍 กำลังหาตำแหน่ง…';
+      else if (st.state === 'denied') gpsChip.textContent = '📍 ไม่ได้รับสิทธิ์ตำแหน่ง (ตั้งค่า > Safari > ตำแหน่ง)';
+      else {
+        const d = Math.round(st.dist), a = Math.round(st.acc);
+        gpsChip.textContent = st.inside
+          ? `📍 อยู่ในจุด ${st.nearest.name} (GPS ±${a} ม.)`
+          : `📍 ห่าง ${st.nearest.name} ${d} ม. (GPS ±${a} ม.)`;
+      }
+    },
+    onEnter(c) {
+      audio.chime();
+      arrive.innerHTML = `ถึงจุดแล้ว!<br /><b>${c.name}</b><br />หยุดพายก่อน แล้วยกกล้อง`;
+      arrive.hidden = false;
+      setTimeout(() => (arrive.hidden = true), 6000);
+    },
+  });
+}
+arrive.addEventListener('click', () => (arrive.hidden = true));
 
 // ---------- วางนกบนพื้น ----------
 // ผู้เล่นก้มกล้องมองพื้นแล้วแตะ -> คำนวณจุดที่เส้นสายตาตัดพื้น (พื้นอยู่ต่ำกว่ามือถือ EYE_HEIGHT)

@@ -1,0 +1,85 @@
+// GPS geofence + เสียงแจ้งเตือน (iPhone Safari สั่นเครื่องผ่านเว็บไม่ได้ จึงใช้เสียง+ภาพ)
+
+const TEST_KEY = 'kyc_test_point';
+const EXIT_MARGIN = 10; // ต้องออกนอกวงเกิน radius+10 ม. ถึงจะแจ้งใหม่ได้ (กัน GPS กระเพื่อม)
+
+// เปิดลิงก์ ?test=lat,lng ครั้งเดียว -> เก็บในมือถือ แล้วลบออกจาก URL (พิกัดส่วนตัวไม่ขึ้น GitHub)
+export function readTestPointFromUrl() {
+  const q = new URLSearchParams(location.search).get('test');
+  if (q === 'clear') {
+    localStorage.removeItem(TEST_KEY);
+  } else if (q) {
+    const [lat, lng] = q.split(',').map(Number);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+      localStorage.setItem(TEST_KEY, JSON.stringify({ lat, lng }));
+    }
+  }
+  if (q) history.replaceState(null, '', location.pathname);
+}
+
+export async function loadCheckpoints(baseUrl) {
+  let list = [];
+  try {
+    const r = await fetch(baseUrl + 'data/checkpoints.json', { cache: 'no-cache' });
+    list = (await r.json()).checkpoints || [];
+  } catch (e) { console.warn('โหลด checkpoints.json ไม่ได้', e); }
+  try {
+    const t = JSON.parse(localStorage.getItem(TEST_KEY) || 'null');
+    if (t) list.push({ id: 'test', name: 'จุดทดสอบ', lat: t.lat, lng: t.lng, radius: 30, type: 'test' });
+  } catch { /* ignore */ }
+  return list;
+}
+
+export function distanceM(a, b) {
+  const R = 6371000, d = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * d, dLng = (b.lng - a.lng) * d;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * d) * Math.cos(b.lat * d) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+// ต้องสร้างตอนกดปุ่มของผู้ใช้ (iOS ถึงจะยอมเล่นเสียง)
+export function createAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = AC ? new AC() : null;
+  if (ctx) ctx.resume();
+  return {
+    chime() {
+      if (!ctx) return;
+      [[880, 0], [1320, 0.18], [880, 0.36], [1320, 0.54]].forEach(([f, t]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        const t0 = ctx.currentTime + t;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.4, t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+        o.connect(g).connect(ctx.destination);
+        o.start(t0); o.stop(t0 + 0.18);
+      });
+    },
+  };
+}
+
+// onStatus({state:'nopoints'|'waiting'|'denied'|'ok', nearest, dist, acc, inside})
+// onEnter(checkpoint)
+export function startGps(checkpoints, { onStatus, onEnter }) {
+  if (!checkpoints.length) { onStatus({ state: 'nopoints' }); return; }
+  if (!navigator.geolocation) { onStatus({ state: 'denied' }); return; }
+  onStatus({ state: 'waiting' });
+  const inside = new Set();
+  navigator.geolocation.watchPosition(
+    (pos) => {
+      const me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      let nearest = null, best = Infinity;
+      for (const c of checkpoints) {
+        const d = distanceM(me, c);
+        if (d < best) { best = d; nearest = c; }
+        const r = c.radius || 30;
+        if (!inside.has(c.id) && d <= r) { inside.add(c.id); onEnter(c); }
+        else if (inside.has(c.id) && d > r + EXIT_MARGIN) inside.delete(c.id);
+      }
+      onStatus({ state: 'ok', nearest, dist: best, acc: pos.coords.accuracy, inside: inside.has(nearest.id) });
+    },
+    () => onStatus({ state: 'denied' }),
+    { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 }
+  );
+}
