@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ค่ายนักสำรวจ</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#4A2E1C;text-decoration:none}a:hover{color:#2B1A10}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F6EBD6; font-family: 'Noto Sans Thai', sans-serif; color: #4A2E1C">
+  <svg width="390" height="500" viewBox="0 0 390 500" style="position: absolute; top: 0; left: 0" role="img" aria-label="ค่ายนักสำรวจริมแม่น้ำ มีเต็นท์ กองไฟ ท่าเรือ เรือแคนู และนกเงือกน้อยนั่งบนขอนไม้">
+    <rect width="390" height="500" fill="{{sky}}"/>
+    <circle cx="300" cy="90" r="30" fill="{{sun}}"/>
+    <path d="M0 190 Q 70 120 150 170 T 300 150 T 390 165 V 300 H 0 Z" fill="{{hillFar}}"/>
+    <path d="M0 240 Q 90 190 190 230 T 390 220 V 320 H 0 Z" fill="{{hillNear}}"/>
+    <g fill="#3F6B3B"><circle cx="30" cy="250" r="34"/><circle cx="80" cy="238" r="28"/><circle cx="350" cy="244" r="32"/><circle cx="310" cy="256" r="24"/></g>
+    <rect x="0" y="280" width="390" height="120" fill="#B9D88A"/>
+    <path d="M0 380 Q 130 350 250 372 T 390 360 V 500 H 0 Z" fill="#7FC0DA"/>
+    <path d="M30 420 Q 90 412 150 422 M 200 450 Q 260 442 330 452" stroke="#B8E0EE" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <g>
+      <rect x="250" y="352" width="110" height="12" rx="4" fill="#A56B3F" stroke="#5A3A22" stroke-width="3"/>
+      <rect x="262" y="362" width="8" height="40" fill="#5A3A22"/><rect x="340" y="362" width="8" height="40" fill="#5A3A22"/>
+      <path d="M240 410 Q 300 432 370 410 Q 350 398 300 400 Q 260 398 240 410 Z" fill="#E8833A" stroke="#5A3A22" stroke-width="3"/>
+      <path d="M296 380 l 22 32" stroke="#5A3A22" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g>
+      <path d="M40 330 L 100 250 L 160 330 Z" fill="#E8833A" stroke="#5A3A22" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M100 250 L 100 330" stroke="#5A3A22" stroke-width="3"/>
+      <path d="M86 330 L 100 290 L 114 330 Z" fill="#5A3A22"/>
+      <path d="M100 250 l 0 -22 l 20 8 l -20 8" fill="#F2C94C" stroke="#5A3A22" stroke-width="2"/>
+    </g>
+    <g>
+      <path d="M180 340 l 24 -8 l 24 8" stroke="#5A3A22" stroke-width="6" stroke-linecap="round"/>
+      <path d="M204 334 q -12 -18 0 -34 q 12 16 0 34 Z" fill="#F2994A"/>
+      <path d="M204 332 q -6 -10 0 -18 q 6 8 0 18 Z" fill="#F2C94C"/>
+    </g>
+    <g>
+      <rect x="150" y="300" width="60" height="16" rx="8" fill="#A56B3F" stroke="#5A3A22" stroke-width="3"/>
+      <ellipse cx="172" cy="282" rx="18" ry="20" fill="#2B2420" stroke="#5A3A22" stroke-width="2"/>
+      <ellipse cx="178" cy="262" rx="13" ry="13" fill="#F3E6CF"/>
+      <circle cx="176" cy="250" r="13" fill="#2B2420"/>
+      <path d="M186 246 q 20 0 26 12 q -14 2 -26 -2 Z" fill="#F2C94C" stroke="#5A3A22" stroke-width="1.5"/>
+      <path d="M168 238 q 10 -10 26 -4 l -2 6 q -12 -4 -22 2 Z" fill="#F2C94C" stroke="#5A3A22" stroke-width="1.5"/>
+      <circle cx="180" cy="248" r="4" fill="#fff"/><circle cx="181" cy="249" r="2" fill="#2B2420"/>
+      <path d="M163 304 v 8 M 180 304 v 8" stroke="#E0B48A" stroke-width="3"/>
+    </g>
+    <g>
+      <rect x="40" y="350" width="26" height="22" rx="4" fill="#C98B5A" stroke="#5A3A22" stroke-width="2.5"/>
+      <circle cx="46" cy="344" r="6" fill="#9C7BC9"/><circle cx="58" cy="342" r="6" fill="#9C7BC9"/><circle cx="52" cy="336" r="6" fill="#B79BDE"/>
+      <rect x="226" y="304" width="16" height="18" rx="3" fill="#FFFFFF" stroke="#5A3A22" stroke-width="2.5"/>
+      <path d="M242 308 q 6 2 0 8" stroke="#5A3A22" stroke-width="2.5" fill="none"/>
+    </g>
+    <g opacity="{{fireflies}}" fill="#F7E97A">
+      <circle cx="60" cy="210" r="3"/><circle cx="140" cy="190" r="2.5"/><circle cx="250" cy="215" r="3"/><circle cx="320" cy="190" r="2.5"/><circle cx="210" cy="260" r="2"/><circle cx="110" cy="270" r="2.5"/>
+    </g>
+    <rect width="390" height="500" fill="#1B2A4A" opacity="{{shade}}"/>
+  </svg>
+  <div style="position: absolute; top: 16px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: center">
+    <div style="display: flex; align-items: center; gap: 8px; background: #FFF8EA; border: 3px solid #5A3A22; border-radius: 999px; padding: 4px 12px 4px 4px; box-shadow: 0 3px 0 #5A3A22">
+      <span style="width: 30px; height: 30px; border-radius: 50%; background: #E8833A; display: flex; align-items: center; justify-content: center; font-family: Mitr, sans-serif; font-weight: 600; font-size: 14px">7</span>
+      <span style="font-family: Mitr, sans-serif; font-size: 14px">นักสำรวจน้อย</span>
+    </div>
+    <span style="background: #FFF8EA; border: 3px solid #5A3A22; border-radius: 999px; padding: 6px 12px; box-shadow: 0 3px 0 #5A3A22; font-family: Mitr, sans-serif; font-size: 14px">240 เหรียญ</span>
+  </div>
+  <div style="position: absolute; top: 74px; left: 16px; display: flex; gap: 6px">
+    <sc-for list="{{ times }}" as="t" hint-placeholder-count="3">
+      <button type="button" onClick="{{ t.pick }}" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 2px solid #5A3A22; font-family: 'Noto Sans Thai', sans-serif; font-size: 12px; cursor: pointer; background: {{t.bg}}; color: {{t.fg}}">{{t.label}}</button>
+    </sc-for>
+  </div>
+  <div style="position: absolute; top: 150px; left: 222px; width: 152px; background: #FFF8EA; border: 3px solid #5A3A22; border-radius: 18px; padding: 10px 12px; box-shadow: 0 3px 0 #5A3A22; font-size: 13px; line-height: 1.5">
+    <span style="font-family: Mitr, sans-serif; font-weight: 500">ฮอนบิล:</span> {{tip}}
+  </div>
+  <div style="position: absolute; top: 456px; left: 16px; right: 16px; display: flex; flex-direction: column; gap: 12px">
+    <a href="Main.dc.html" style="height: 64px; border-radius: 20px; background: #E8833A; border: 3px solid #5A3A22; box-shadow: 0 6px 0 #5A3A22; display: flex; align-items: center; justify-content: center; gap: 10px; font-family: Mitr, sans-serif; font-weight: 600; font-size: 22px; color: #3A2414">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M3 15q9 5 18 0"/><path d="M12 3l3 9h-6z"/></svg>ออกเดินทาง!</a>
+    <div style="background: #FFF8EA; border: 3px solid #5A3A22; border-radius: 20px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 4px 0 #5A3A22">
+      <span style="font-family: Mitr, sans-serif; font-size: 16px; font-weight: 500">ภารกิจวันนี้</span>
+      <sc-for list="{{ quests }}" as="q" hint-placeholder-count="3">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <div style="display: flex; justify-content: space-between; font-size: 13px"><span>{{q.name}}</span><span style="font-weight: 700">{{q.count}}</span></div>
+          <div style="height: 10px; border-radius: 999px; background: #EADBC0; border: 2px solid #5A3A22; overflow: hidden"><div style="height: 100%; background: #6FAF5A; width: {{q.pct}}"></div></div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+      <a href="ItemBox.dc.html" style="height: 52px; border-radius: 16px; background: #FFF8EA; border: 3px solid #5A3A22; box-shadow: 0 4px 0 #5A3A22; display: flex; align-items: center; justify-content: center; font-family: Mitr, sans-serif; font-size: 15px">ตกแต่งค่าย</a>
+      <a href="FieldGuide.dc.html" style="height: 52px; border-radius: 16px; background: #FFF8EA; border: 3px solid #5A3A22; box-shadow: 0 4px 0 #5A3A22; display: flex; align-items: center; justify-content: center; font-family: Mitr, sans-serif; font-size: 15px">สมุดสัตว์ป่า</a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { time: 'morning' }; }
+  renderVals() {
+    const T = {
+      morning: { label: 'เช้า', sky: '#FCE7C8', sun: '#F7D07A', hillFar: '#A9C79A', hillNear: '#7FA86E', shade: 0, fireflies: 0, tip: 'อรุณสวัสดิ์! เช้านี้หมอกบาง นกกกออกหากินแถวยอดไม้นะ' },
+      evening: { label: 'เย็น', sky: '#F6C08F', sun: '#E8833A', hillFar: '#B49A86', hillNear: '#8A8A62', shade: 0.08, fireflies: 0, tip: 'แดดเย็นแล้ว กระทิงชอบลงมากินน้ำตอนนี้แหละ!' },
+      night: { label: 'กลางคืน', sky: '#2C3A5E', sun: '#F3EBD6', hillFar: '#3E4E6A', hillNear: '#33485A', shade: 0.25, fireflies: 1, tip: 'ชู่ว์… หิ่งห้อยมาแล้ว ได้ยินเสียงนกเค้าแมวไหม?' }
+    };
+    const cur = this.state.time;
+    const v = T[cur];
+    return {
+      sky: v.sky, sun: v.sun, hillFar: v.hillFar, hillNear: v.hillNear, shade: v.shade, fireflies: v.fireflies, tip: v.tip,
+      times: ['morning', 'evening', 'night'].map((k) => ({ label: T[k].label, bg: cur === k ? '#5A3A22' : '#FFF8EA', fg: cur === k ? '#FFF8EA' : '#5A3A22', pick: () => this.setState({ time: k }) })),
+      quests: [
+        { name: 'ถ่ายรูปลิงกัง 3 ท่า', count: '2/3', pct: '66%' },
+        { name: 'เปิดกล่องไอเทมลอยน้ำ', count: '1/2', pct: '50%' },
+        { name: 'เซลฟี่ที่ทุ่งดอกไม้', count: '0/1', pct: '0%' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>กล่องไอเทม</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F3D2B;text-decoration:none}a:hover{color:#4E7A4A}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F6F1E4; font-family: 'Noto Sans Thai', sans-serif; color: #1F3D2B; position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 20px 16px 0">
+  <div style="display: flex; align-items: center; justify-content: space-between">
+    <h1 style="margin: 0; font-family: Mitr, sans-serif; font-weight: 600; font-size: 24px">กล่องไอเทม</h1>
+    <span style="background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 500">เหรียญใบไม้ 240</span>
+  </div>
+  <div style="background: #1F3D2B; color: #F6F1E4; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <span style="font-family: Mitr, sans-serif; font-size: 16px">ได้รับจากท่าน้ำกระทิง</span>
+      <span style="color: #F2B27A; font-size: 18px; letter-spacing: 2px" aria-label="3 ดาว">★★★</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <div style="background: #2E5440; border-radius: 12px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+        <span style="width: 34px; height: 34px; border-radius: 50%; border: 2px dashed #F2B27A"></span>
+        <span style="font-size: 12px; text-align: center">ตรากระทิง</span>
+      </div>
+      <div style="background: #2E5440; border-radius: 12px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+        <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M8 28 Q 12 10 28 6 Q 24 22 8 28 Z" fill="#F2B27A"/><path d="M8 28 L 22 12" stroke="#1F3D2B" stroke-width="1.5"/></svg>
+        <span style="font-size: 12px; text-align: center">ขนนกเงือก</span>
+      </div>
+      <div style="background: #2E5440; border-radius: 12px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+        <span style="width: 34px; height: 34px; border-radius: 50%; background: #E8833A; color: #1F3D2B; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px">+30</span>
+        <span style="font-size: 12px; text-align: center">เหรียญใบไม้</span>
+      </div>
+    </div>
+  </div>
+  <div style="background: #fff; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <span style="font-family: Mitr, sans-serif; font-size: 16px">ตราประทับ 5 โซน</span>
+      <span style="font-size: 12px; color: #4A5D4F">2 / 5</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{ stamps }}" as="s" hint-placeholder-count="5">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+          <span style="width: 48px; height: 48px; border-radius: 50%; box-sizing: border-box; border: {{s.border}}; background: {{s.bg}}; color: {{s.fg}}; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700">{{s.mark}}</span>
+          <span style="font-size: 11px; color: #4A5D4F; text-align: center">{{s.name}}</span>
+        </div>
+      </sc-for>
+    </div>
+    <span style="font-size: 12px; color: #4A5D4F">ครบ 5 ตรา แลกเครื่องดื่มฟรี 1 แก้วที่คาเฟ่</span>
+  </div>
+  <div style="display: flex; gap: 6px">
+    <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="4">
+      <button type="button" onClick="{{ t.pick }}" style="height: 36px; padding: 0 12px; border: 0; border-radius: 999px; font-family: 'Noto Sans Thai', sans-serif; font-size: 13px; cursor: pointer; background: {{t.bg}}; color: {{t.fg}}">{{t.label}}</button>
+    </sc-for>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+    <sc-for list="{{ items }}" as="it" hint-placeholder-count="6">
+      <div style="background: #fff; border-radius: 14px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; position: relative">
+        <span style="width: 36px; height: 36px; border-radius: 10px; background: {{it.color}}"></span>
+        <span style="font-size: 12px; text-align: center">{{it.name}}</span>
+        <span style="font-size: 11px; color: #4A5D4F">{{it.tag}}</span>
+        <span style="position: absolute; top: 6px; right: 8px; font-size: 11px; font-weight: 700">{{it.count}}</span>
+      </div>
+    </sc-for>
+  </div>
+  <nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 76px; background: #fff; border-top: 1px solid #E6DFCB; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: 8px; box-sizing: border-box">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: #4A5D4F">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>แผนที่</a>
+    <a href="Camera.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: #4A5D4F">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>กล้อง</a>
+    <a href="ItemBox.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 700; color: #1F3D2B">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/></svg>กล่องไอเทม</a>
+    <a href="FieldGuide.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: #4A5D4F">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h7a2 2 0 012 2v14a2 2 0 00-2-2H4zM20 4h-7a2 2 0 00-2 2v14a2 2 0 012-2h7z"/></svg>สมุดสัตว์</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'all' }; }
+  renderVals() {
+    const all = [
+      { name: 'ขนนกเงือก', tag: 'หายาก', count: 'x1', color: '#F2B27A', cat: 'nature' },
+      { name: 'ใบไม้สีทอง', tag: 'ธรรมดา', count: 'x4', color: '#E3C65A', cat: 'nature' },
+      { name: 'เลนส์ซูม 3x', tag: 'อุปกรณ์', count: 'x1', color: '#5FA8C9', cat: 'gear' },
+      { name: 'แก้วกาแฟเขาใหญ่', tag: 'คาเฟ่', count: 'x1', color: '#A9734B', cat: 'special' },
+      { name: 'ดอกไม้สีม่วง', tag: 'ทุ่งดอกไม้', count: 'x2', color: '#9C7BC9', cat: 'special' },
+      { name: 'ผลไทรสุก', tag: 'ล่อสัตว์', count: 'x3', color: '#C0602A', cat: 'gear' }
+    ];
+    const zones = [['แคนู', true], ['คาเฟ่', true], ['มินิซู', false], ['ดอกไม้', false], ['ATV', false]];
+    const tabs = [['all', 'ทั้งหมด'], ['nature', 'ธรรมชาติ'], ['gear', 'อุปกรณ์'], ['special', 'พิเศษ']];
+    const cur = this.state.tab;
+    return {
+      stamps: zones.map(([name, got]) => ({ name, mark: got ? '✓' : '', bg: got ? '#4E7A4A' : '#F6F1E4', fg: '#fff', border: got ? '0' : '2px dashed #8A9A8C' })),
+      tabs: tabs.map(([id, label]) => ({ label, bg: cur === id ? '#1F3D2B' : '#E6DFCB', fg: cur === id ? '#F6F1E4' : '#1F3D2B', pick: () => this.setState({ tab: id }) })),
+      items: all.filter((i) => cur === 'all' || i.cat === cur)
+    };
+  }
+}
+</script>
+</body>
+</html>
