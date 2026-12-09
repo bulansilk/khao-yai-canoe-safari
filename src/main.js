@@ -1,0 +1,198 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+const $ = (id) => document.getElementById(id);
+const video = $('cam'), canvas = $('scene');
+const intro = $('intro'), msg = $('msg'), shutter = $('shutter'), toast = $('toast');
+
+const BIRD_DISTANCE = 2;   // เมตร
+const BIRD_HEIGHT = 0.9;   // ความสูงนกประมาณ (เมตร)
+const GROUND_Y = -1.2;     // ระดับพื้นเทียบกับมือถือ (เมตร)
+const HOP_EVERY = 3;       // กระโดดทุกกี่วินาที
+
+// ---------- three.js ----------
+const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setClearColor(0x000000, 0);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 50);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x446644, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(2, 4, 2);
+scene.add(sun);
+
+const birdPivot = new THREE.Group(); // ตัวนี้ขยับ (โยก/กระโดด)
+const birdHolder = new THREE.Group(); // ตัวนี้อยู่กับที่ในโลก
+birdHolder.add(birdPivot);
+scene.add(birdHolder);
+
+new GLTFLoader().load(
+  import.meta.env.BASE_URL + 'models/Hornbill_cute.glb',
+  (gltf) => {
+    const model = gltf.scene;
+    // ปรับขนาดให้สูง ~BIRD_HEIGHT เมตร และวางเท้าไว้ที่ y=0
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const s = BIRD_HEIGHT / (size.y || 1);
+    model.scale.setScalar(s);
+    const box2 = new THREE.Box3().setFromObject(model);
+    const c = box2.getCenter(new THREE.Vector3());
+    model.position.set(-c.x, -box2.min.y, -c.z);
+    birdPivot.add(model);
+  },
+  undefined,
+  (e) => { console.error(e); msg.textContent = 'โหลดโมเดลนกไม่สำเร็จ'; }
+);
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---------- เซนเซอร์หมุน ----------
+const euler = new THREE.Euler();
+const q1 = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2); // หมุนให้กล้องมองออกหลังเครื่อง
+const q0 = new THREE.Quaternion();
+const zee = new THREE.Vector3(0, 0, 1);
+const yawOffset = new THREE.Quaternion();
+let orient = null;      // {alpha, beta, gamma}
+let haveYawOffset = false;
+
+function deviceQuat(out, o) {
+  const d = THREE.MathUtils.degToRad;
+  const screenAngle = d((screen.orientation && screen.orientation.angle) || window.orientation || 0);
+  euler.set(d(o.beta), d(o.alpha), -d(o.gamma), 'YXZ');
+  out.setFromEuler(euler);
+  out.multiply(q1);
+  out.multiply(q0.setFromAxisAngle(zee, -screenAngle));
+  return out;
+}
+
+window.addEventListener('deviceorientation', (e) => {
+  if (e.alpha == null) return;
+  orient = { alpha: e.alpha, beta: e.beta, gamma: e.gamma };
+});
+
+const tmp = new THREE.Quaternion();
+function updateCamera() {
+  if (!orient) return;
+  deviceQuat(tmp, orient);
+  if (!haveYawOffset) {
+    // ทิศที่มือถือหันอยู่ตอนเริ่ม -> ให้เป็นทิศ -Z ของโลก (ที่นกยืนอยู่)
+    const f = new THREE.Vector3(0, 0, -1).applyQuaternion(tmp);
+    const yaw = Math.atan2(-f.x, -f.z);
+    yawOffset.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+    haveYawOffset = true;
+  }
+  camera.quaternion.copy(yawOffset).multiply(tmp);
+}
+
+// ---------- นกขยับเอง ----------
+const clock = new THREE.Clock();
+function animateBird(t) {
+  birdPivot.rotation.z = Math.sin(t * 1.2) * 0.06;            // โยกตัวช้าๆ
+  birdPivot.rotation.y = Math.sin(t * 0.6) * 0.15;
+  const ph = (t % HOP_EVERY) / HOP_EVERY;                       // 0..1 ในแต่ละรอบ 3 วิ
+  const hopWindow = 0.2;                                        // กระโดดในช่วงต้นรอบ
+  birdPivot.position.y = ph < hopWindow ? Math.sin((ph / hopWindow) * Math.PI) * 0.25 : 0;
+}
+
+function loop() {
+  requestAnimationFrame(loop);
+  updateCamera();
+  animateBird(clock.getElapsedTime());
+  renderer.render(scene, camera);
+}
+
+// ---------- เริ่มสำรวจ ----------
+async function startCamera() {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: 'environment' } },
+    audio: false,
+  });
+  video.srcObject = stream;
+  await video.play();
+}
+
+async function askMotion() {
+  const D = window.DeviceOrientationEvent;
+  if (D && typeof D.requestPermission === 'function') {
+    const r = await D.requestPermission();
+    if (r !== 'granted') throw new Error('motion-denied');
+  }
+}
+
+$('start').addEventListener('click', async () => {
+  msg.textContent = '';
+  try {
+    // ต้องขอสิทธิ์เซนเซอร์ก่อน (iOS ต้องเรียกจากการกดปุ่มทันที)
+    await askMotion();
+  } catch {
+    msg.textContent = 'ต้องอนุญาตเซนเซอร์การหมุนก่อน ไปที่ ตั้งค่า > Safari แล้วลองใหม่';
+    return;
+  }
+  try {
+    await startCamera();
+  } catch {
+    msg.textContent = 'ต้องอนุญาตให้ใช้กล้องหลังก่อน แล้วลองกดใหม่';
+    return;
+  }
+  // วางนกห่าง ~2 เมตร ในทิศที่หันอยู่ตอนนี้ (ทิศ -Z หลังปรับ yaw)
+  birdHolder.position.set(0, GROUND_Y, -BIRD_DISTANCE);
+  haveYawOffset = false;
+  intro.hidden = true;
+  shutter.hidden = false;
+  loop();
+});
+
+// ---------- ถ่ายรูป ----------
+function showToast(text) {
+  toast.textContent = text;
+  toast.hidden = false;
+  setTimeout(() => (toast.hidden = true), 2200);
+}
+
+function drawVideoCover(ctx, w, h) {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !vh) return;
+  const scale = Math.max(w / vw, h / vh);
+  const dw = vw * scale, dh = vh * scale;
+  ctx.drawImage(video, (w - dw) / 2, (h - dh) / 2, dw, dh);
+}
+
+shutter.addEventListener('click', async () => {
+  renderer.render(scene, camera);
+  const w = canvas.width, h = canvas.height;
+  const out = document.createElement('canvas');
+  out.width = w; out.height = h;
+  const ctx = out.getContext('2d');
+  drawVideoCover(ctx, w, h);
+  ctx.drawImage(canvas, 0, 0, w, h);
+
+  const blob = await new Promise((res) => out.toBlob(res, 'image/jpeg', 0.92));
+  if (!blob) { showToast('ถ่ายรูปไม่สำเร็จ'); return; }
+  const file = new File([blob], `khao-yai-hornbill-${Date.now()}.jpg`, { type: 'image/jpeg' });
+
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: 'Khao Yai Canoe Safari' });
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // ผู้ใช้ปิดเมนูแชร์
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  showToast('บันทึกรูปแล้ว');
+});

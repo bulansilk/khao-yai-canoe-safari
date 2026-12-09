@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Khao Yai Canoe Safari</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="scene"></canvas>
+
+  <div id="intro">
+    <h1>Khao Yai<br />Canoe Safari</h1>
+    <p>สำรวจเขาใหญ่ ตามหานกกกด้วยกล้องมือถือ</p>
+    <button id="start">เริ่มสำรวจ</button>
+    <p id="msg"></p>
+  </div>
+
+  <button id="shutter" hidden aria-label="ถ่ายรูป"></button>
+  <div id="toast" hidden></div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
