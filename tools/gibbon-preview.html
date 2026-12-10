@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><title>gibbon preview</title>
+<canvas id="c" width="1280" height="640" style="width:1280px;height:640px"></canvas>
+<script type="module">
+// ดูท่าชะนีห้อยโหนหลายเฟสในภาพเดียว (ใช้โดย tools/gibbon-preview.mjs) — window.run(style, params, mode) → dataURL
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GibbonRig } from '/src/gibbon.js';
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(1280, 640, false); renderer.setClearColor(0xcfe6c9, 1); renderer.setScissorTest(true);
+const loader = new GLTFLoader();
+window.run = async (file, height, params, mode, phases) => {
+  const gltf = await loader.loadAsync('/public/models/' + file);
+  const model = gltf.scene;
+  const box0 = new THREE.Box3().setFromObject(model), size = box0.getSize(new THREE.Vector3());
+  const holder = new THREE.Group(); holder.add(model);
+  model.scale.setScalar(height / size.y);
+  const scene = new THREE.Scene(); scene.add(new THREE.AmbientLight(0xffffff, 1.3)); const d = new THREE.DirectionalLight(0xffffff, 2); d.position.set(2, 3, 4); scene.add(d);
+  const rig = new GibbonRig(model, { params });
+  rig.group.rotation.y = (mode === 'front' || mode === 'weights') ? 0 : Math.PI / 2 - 0.5;   // 3/4 view: หันหน้าเข้าหากล้องเล็กน้อย
+  rig.group.position.y = 2; scene.add(rig.group);
+  const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 6, 8), new THREE.MeshBasicMaterial({ color: 0x6a4a2a })); branch.rotation.z = Math.PI / 2; branch.position.y = 2; scene.add(branch);
+  if (mode === 'weights' || mode === 'wpose') model.traverse((o) => { if (o.isMesh) { const part = rig.d.parts.find((q) => q.mesh === o), c = new Float32Array(part.n * 3); for (let i = 0; i < part.n; i++) { c[i * 3] = part.wR[i]; c[i * 3 + 1] = part.wL[i]; c[i * 3 + 2] = part.wLeg[i] * 0.8 + part.wHead[i] * 0.8; if (!(part.wR[i] + part.wL[i] + part.wLeg[i] + part.wHead[i])) { c[i*3]=c[i*3+1]=c[i*3+2]=0.55; } } o.geometry.setAttribute('color', new THREE.BufferAttribute(c, 3)); o.material = new THREE.MeshBasicMaterial({ vertexColors: true }); } });
+  const cam = new THREE.OrthographicCamera(-0.4, 0.4, 0.8, -0.8, -50, 50); cam.position.set(0, 1.5, 10);
+  const n = phases.length, w = 1280 / n;
+  if (mode === 'weights') { rig.d.apply({}); rig.body.position.set(0, 0, 0); rig.group.position.y = height * 0.74; cam.position.set(0, 0.4, 10); }
+  if (mode === 'travel' || mode === 'wpose') rig.startTravel(); else rig.startHang();
+  if (mode === 'weights') { cam.left = -0.5; cam.right = 0.5; cam.top = 0.5; cam.bottom = -0.5; cam.updateProjectionMatrix(); }
+  let tnow = 0;
+  for (let i = 0; i < n; i++) {
+    const target = phases[i];
+    if (mode !== 'weights') { while (tnow < target) { rig.update(1 / 60, 0); tnow += 1 / 60; } rig.group.position.x = 0; rig.update(0, 0); }
+    cam.position.x = 0; cam.lookAt(0, mode === 'weights' ? 0.4 : 1.5, 0);
+    renderer.setViewport(i * w, 0, w, 640); renderer.setScissor(i * w, 0, w, 640);
+    renderer.render(scene, cam);
+  }
+  return canvas.toDataURL('image/png');
+};
+window.ready = true;
+</script>

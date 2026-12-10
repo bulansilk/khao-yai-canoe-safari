@@ -1,6 +1,7 @@
 // menu.js — ปุ่มเมนูกลม (กล่องไอเทม / สมุดแสตมป์) + 2 หน้าที่เปิดทับเกม
 // รูปไอคอนอยู่ public/ui/ (ตัดจากชีตด้วย tools/slice-ui.py) · ข้อมูลของที่เก็บ = src/collection.js
 import { openGuide, initGuide } from './guide.js';
+import { initTrip, openMap, closeTrip } from './trip.js';
 import { REWARDS, ZONE_ITEMS, STAMPS, uiUrl, has, countOf } from './collection.js';
 
 const $ = (id) => document.getElementById(id);
@@ -34,7 +35,8 @@ const open = (page, render) => { render(); $(page).hidden = false; };
 
 export function initMenu() {
   $('openItems').addEventListener('click', () => open('pageItems', renderItems));
-  initGuide();
+  initGuide(); initTrip();
+  $('openMap').addEventListener('click', openMap);
   $('openGuide').addEventListener('click', openGuide);
   $('openStamps').addEventListener('click', () => open('pageStamps', renderStamps));
   document.querySelectorAll('.page [data-close]').forEach((b) => b.addEventListener('click', () => { b.closest('.page').hidden = true; }));
@@ -44,5 +46,5 @@ export function initMenu() {
 // เมนูโชว์พร้อมปุ่มชัตเตอร์ ซ่อนพร้อมกัน (ช่องแคบ/ก่อนเริ่ม) — ซ่อนแล้วปิดหน้าที่เปิดค้างด้วย
 export function setMenuVisible(on) {
   $('menuBar').hidden = !on;
-  if (!on) document.querySelectorAll('.page').forEach((p) => { p.hidden = true; });
+  if (!on) { document.querySelectorAll('.page').forEach((p) => { p.hidden = true; }); closeTrip(); }
 }

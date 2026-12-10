@@ -32,6 +32,13 @@ SHEETS = [
     # แสตมป์: แถว1 กาแฟ ช้าง ดอกไม้ / แถว2 (สำรอง) ATV(กลาง) / แถว3 แคนู ดาว ; ที่ซ้ำ/เกินเก็บเป็น spare_*
     # กรอบการ์ดสมุดภาคสนาม: ปกติ / ทอง (แสงเรืองถูกตัดออก) / ล็อก (ลบเงาคนออก) / ป้ายชื่อไม้
     ('card_frames.png', 2, 2, 'flood', ['card_normal', 'card_gold', 'card_locked', 'card_name']),
+    # หน้ากลางเกม: กรอบแชร์ 4 แบบ (ช่องรูปสีเทาถูกลบเป็นโปร่งใส) / สติกเกอร์ 12 ชิ้น (พื้นเบจ) / การ์ดความปลอดภัย 6 ใบ (พื้นเบจ)
+    ('share_frames.png', 2, 2, 'flood', ['frame_leaf', 'frame_paw', 'frame_vine', 'frame_gold']),
+    ('stickers_sheet.png', 3, 4, 'bgcolor', [
+        'sticker_hornbill', 'sticker_gaur', 'sticker_elephant', 'sticker_tiger',
+        'sticker_takong', 'sticker_deer', 'sticker_macaque', 'sticker_gibbon',
+        'sticker_canoe', 'sticker_banana', 'sticker_camera', 'sticker_medal']),
+    ('safety_cards.png', 2, 3, 'bgcolor', ['safety_1', 'safety_2', 'safety_3', 'safety_4', 'safety_5', 'safety_6']),
     ('stamps_sheet.png', 3, 3, 'flood', [
         'stamp_coffee', 'stamp_elephant', 'stamp_flower',
         'spare_flower', 'stamp_atv', 'spare_hornbill',
@@ -69,6 +76,50 @@ def remove_alpha(im):
     a_safe = np.maximum(a, 1e-3)[..., None]
     out = np.clip((rgb - 255 * (1 - a[..., None])) / a_safe, 0, 255)   # ถอดสีขาวที่ผสมอยู่ออก
     return Image.fromarray(np.dstack([out.astype(np.uint8), (a * 255).astype(np.uint8)]), 'RGBA')
+
+
+def remove_bgcolor(im, tol=26):
+    # พื้นหลังไม่ใช่สีขาว (เช่น ครีม/เบจ): สุ่มสีขอบภาพเป็นสีพื้น แล้ว flood เฉพาะพิกเซลที่ใกล้สีนั้นและต่อกับขอบ
+    rgb = np.array(im.convert('RGB'))
+    edge = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]]).reshape(-1, 3)
+    bg = np.median(edge, axis=0)
+    near = np.abs(rgb.astype(int) - bg).max(axis=2) <= tol
+    lab, _ = ndi.label(near)
+    border = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    bgc = np.isin(lab, list(border))
+    fg = ~bgc
+    fg = ndi.binary_opening(fg, iterations=1) | ndi.binary_erosion(fg, iterations=2)
+    alpha = ndi.gaussian_filter(fg.astype(float), 0.8)
+    return Image.fromarray(np.dstack([rgb, (np.clip(alpha, 0, 1) * 255).astype(np.uint8)]), 'RGBA')
+
+
+def split_components(rgba, rows, cols, min_area=4000, gap=4):
+    # แยกชิ้นด้วยก้อนเชื่อมกันจริง (ไม่ใช้เส้นกริด) — กันชิ้นที่ยื่นข้ามเส้นช่อง (เช่น จะงอยนกกก) โดนตัด
+    # หาแกนกลางของแต่ละชิ้น (ส่วนทึบแล้วกัดขอบเข้า) แล้วให้พิกเซลที่เหลือไปอยู่กับแกนที่ใกล้ที่สุด — ชิ้นที่ติดกันเพราะเงา/แสงก็แยกออก
+    arr = np.array(rgba)
+    solid = arr[..., 3] > 200
+    seeds, n = ndi.label(ndi.binary_erosion(solid, iterations=gap + 2))
+    keep = [k for k in range(1, n + 1) if (seeds == k).sum() >= min_area / 6]
+    if len(keep) != rows * cols:
+        raise SystemExit(f'พบชิ้น {len(keep)} ชิ้น แต่ต้องการ {rows * cols} (ปรับ min_area/gap)')
+    seeds = np.where(np.isin(seeds, keep), seeds, 0)
+    idx = ndi.distance_transform_edt(seeds == 0, return_distances=False, return_indices=True)
+    owner = seeds[idx[0], idx[1]]
+    vis = arr[..., 3] > 40
+    parts = []
+    for k in keep:
+        ys, xs = np.where((owner == k) & vis)
+        parts.append((ys.mean(), xs.mean(), k))
+    parts.sort(key=lambda p: p[0])
+    ordered = []
+    for r in range(rows):                                    # แบ่งเป็นแถวตามแกน y แล้วเรียงซ้าย→ขวา
+        ordered += sorted(parts[r * cols:(r + 1) * cols], key=lambda p: p[1])
+    out = []
+    for _, _, k in ordered:
+        piece = arr.copy(); piece[..., 3] = np.where((owner == k) & vis, piece[..., 3], 0)
+        ys, xs = np.where(piece[..., 3] > 8)
+        out.append(Image.fromarray(piece).crop((max(xs.min() - 4, 0), max(ys.min() - 4, 0), min(xs.max() + 5, arr.shape[1]), min(ys.max() + 5, arr.shape[0]))))
+    return out
 
 
 def clean_locked(rgba):
@@ -116,21 +167,36 @@ def main():
     count = 0
     for fname, rows, cols, mode, names in SHEETS:
         im = Image.open(os.path.join(SRC, fname))
-        rgba = remove_flood(im) if mode == 'flood' else remove_alpha(im)
+        rgba = remove_flood(im, 75, 14) if fname == 'share_frames.png' else remove_flood(im) if mode == 'flood' else remove_bgcolor(im, 38 if fname == 'safety_cards.png' else 22) if mode == 'bgcolor' else remove_alpha(im)
         if fname == 'card_frames.png':
             rgba = clean_locked(rgba)
             gold = remove_flood(im, 56, 255)                       # การ์ดทอง: ตัดแสงเรืองจางๆ รอบกรอบทิ้งด้วย (ใช้เกณฑ์หลวมกว่า)
             gx = im.size[0] // 2
             rgba.paste(gold.crop((gx, 0, im.size[0], im.size[1] // 2)), (gx, 0))
+        comps = split_components(rgba, rows, cols, gap=1 if fname == 'share_frames.png' else 4) if fname in ('share_frames.png', 'stickers_sheet.png') else None
+        if fname == 'safety_cards.png':
+            # การ์ดอยู่บนพื้นเบจ ตัดตามพิกัดช่อง (มีเครื่องหมายถูก/ผิดยื่นขอบช่อง) แล้วลบพื้นทีละใบ
+            xs_ = [(30, 355), (350, 675), (672, 998)]; ys_ = [(45, 505), (505, 965)]
+            comps = []
+            for (y0, y1) in ys_:
+                for (x0, x1) in xs_:
+                    cell = im.crop((x0, y0, x1, y1)); cr = remove_bgcolor(cell, 38)
+                    ys, xs = np.where(np.array(cr)[..., 3] > 40)
+                    comps.append(cr.crop((max(xs.min() - 2, 0), max(ys.min() - 2, 0), min(xs.max() + 3, cr.size[0]), min(ys.max() + 3, cr.size[1]))))
         for i, name in enumerate(names):
             r, c = divmod(i, cols)
-            piece = crop_cell(rgba, r, c, rows, cols)
+            piece = comps[i] if comps else crop_cell(rgba, r, c, rows, cols)
             if piece is None:
                 print('! ว่าง:', name); continue
             piece.save(os.path.join(OUT, name + '.png'), optimize=True)
             count += 1
             print(f'{name:26s} {piece.size[0]}x{piece.size[1]}')
     print('ชิ้นทั้งหมด', count)
+
+    # แม่แบบเต็มใบ (วาดข้อความทับด้วยโค้ด) + แผนที่เส้นทาง → jpg เบากว่า png มาก
+    for name in ('route_map', 'postcard', 'certificate'):
+        Image.open(os.path.join(SRC, name + '.png')).convert('RGB').save(os.path.join(OUT, name + '.jpg'), quality=86, optimize=True)
+    print('templates route_map/postcard/certificate')
 
     # หน้าปก + โลโก้ (โลโก้ลบพื้นขาวด้วย flood)
     cover = Image.open(os.path.join(SRC, 'cover.png')).convert('RGB')

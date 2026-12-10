@@ -7,12 +7,14 @@ import path from 'node:path';
 const PORT = 5199, DBG = 9334;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const JOBS = [  // [id, ไฟล์โมเดล, หมุน yaw (เรเดียน) ให้หน้าสัตว์หันซ้ายเหมือนกันหมด]
-  ['hornbill', 'hornbill_cute.glb'], ['elephant', 'elephant_cute.glb'], ['gaur', 'gaur_cute.glb'], ['deer', 'deer_cute.glb'],
-  ['macaque', 'macaque_grooming_cute.glb'], ['tiger', 'tiger_cute.glb'], ['takong', 'takong_cute.glb'],
+  ['hornbill', 'hekzgo.glb'], ['elephant', 'elephant_cute.glb'], ['gaur', 'gaur_cute.glb'], ['deer', 'deer_cute.glb'],
+  ['macaque', 'macaque_grooming_cute.glb'], ['tiger', 'tiger_cute.glb'], ['takong', 'takong_cute.glb'], ['gibbon', 'gibbon_cute.glb'],
 ];
-const OUT = path.join(process.cwd(), 'public', 'ui', 'animals'); fs.mkdirSync(OUT, { recursive: true });
+// ดูตัวอย่างโมเดล: PREVIEW='[["ชื่อไฟล์ผล","x.glb","color",yawเรเดียน]]' OUT=โฟลเดอร์ node tools/render-animals.mjs
+const PREVIEW = process.env.PREVIEW ? JSON.parse(process.env.PREVIEW) : null;
+const OUT = process.env.OUT || path.join(process.cwd(), 'public', 'ui', 'animals'); fs.mkdirSync(OUT, { recursive: true });
 const server = spawn('npx', ['vite', '--port', String(PORT), '--strictPort'], { cwd: process.cwd(), shell: true, stdio: 'ignore' });
-await sleep(4000);
+for (let i = 0; i < 40; i++) { try { if ((await fetch(`http://localhost:${PORT}/`)).ok) break; } catch { /* ยังไม่พร้อม */ } await sleep(500); }   // รอ vite พร้อมจริง
 const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'kyc-render-'));
 const chrome = spawn(process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
   '--headless=new', `--remote-debugging-port=${DBG}`, `--user-data-dir=${prof}`, '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', 'about:blank'], { stdio: 'ignore' });
@@ -27,9 +29,13 @@ const ev = async (expr) => { const r = await send('Runtime.evaluate', { expressi
 await send('Page.enable'); await send('Page.navigate', { url: `http://localhost:${PORT}/tools/render-animals.html` });
 for (let i = 0; i < 60 && !(await ev('window.ready === true')); i++) await sleep(500);
 const save = (name, url) => fs.writeFileSync(path.join(OUT, name), Buffer.from(url.split(',')[1], 'base64'));
+if (PREVIEW) {
+  for (const [name, file, mode, yaw] of PREVIEW) { save(name + '.png', await ev(`renderModel(${JSON.stringify(file)}, ${JSON.stringify(mode)}, ${yaw})`)); console.log('ok', name); }
+  chrome.kill(); spawn('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' }); await sleep(500); process.exit(0);
+}
 for (const [aid, file] of JOBS) {
   save(`${aid}_sil.png`, await ev(`renderModel(${JSON.stringify(file)}, 'sil')`));
   if (aid === 'hornbill') save('hornbill_color.png', await ev(`renderModel(${JSON.stringify(file)}, 'color')`));
   console.log('ok', aid);
 }
-chrome.kill(); server.kill(); process.exit(0);
+chrome.kill(); spawn('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' }); await sleep(500); process.exit(0);

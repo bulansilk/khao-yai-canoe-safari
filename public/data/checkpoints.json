@@ -83,7 +83,23 @@
       "approachMessage": "ชู่!! เงียบๆ นะ แม่ลิงกำลังหาเหาให้ลูก",
       "scene": "macaque_family",
       "_todo": "ใส่พิกัดจริง (lat/lng) แล้วจุดนี้จะทำงาน"
+    },
+    {
+      "id": "gibbon_secret",
+      "name": "ชะนีห้อยโหน (จุดลับ)",
+      "lat": null,
+      "lng": null,
+      "radius": 30,
+      "approachRadius": 150,
+      "approachMessage": "ชู่!! ได้ยินเสียงชะนีร้องก้องอยู่บนยอดไม้",
+      "scene": "gibbon_secret",
+      "hours": [
+        6,
+        10
+      ],
+      "chance": 0.05,
+      "_todo": "ใส่พิกัดจริง — สัตว์ลับจุดที่ 9 (หมุดที่ 8 \"?\" บนแผนที่เส้นทาง) ; hours = ช่วงเช้าที่ชะนีร้อง/โหน (06:00–10:00), chance = โอกาสปรากฏต่อครั้ง (จุดลับ ~5%) ; ต้องมีกิ่งไม้ยื่นเหนือน้ำที่ถ่ายจากเรือได้"
     }
   ],
-  "_fields": "id, name, lat, lng, radius (ม. ค่าเริ่มต้น 30), approachRadius (ม. ค่าเริ่มต้น 120), approachMessage, animal (gaur | deer) หรือ scene (elephant_banana | elephant_play | takong_log | tiger_secret | macaque_family), fleeRadius (ม. เฉพาะ takong_log ค่าเริ่มต้น 8), hours: [เริ่ม,สิ้นสุด) ชั่วโมงที่จุดทำงาน, chance: โอกาสปรากฏ 0–1 (จุดลับ), type: \"strait\" = เขตช่องแคบ (ปิดกล้อง + เตือน)"
+  "_fields": "id, name, lat, lng, radius (ม. ค่าเริ่มต้น 30), approachRadius (ม. ค่าเริ่มต้น 120), approachMessage, animal (gaur | deer) หรือ scene (elephant_banana | elephant_play | takong_log | tiger_secret | macaque_family | gibbon_secret), fleeRadius (ม. เฉพาะ takong_log ค่าเริ่มต้น 8), hours: [เริ่ม,สิ้นสุด) ชั่วโมงที่จุดทำงาน, chance: โอกาสปรากฏ 0–1 (จุดลับ), type: \"strait\" = เขตช่องแคบ (ปิดกล้อง + เตือน)"
 }

@@ -25,10 +25,11 @@ export const ANIMALS = {
     name: 'นกกก',
     sounds: { call: 'hornbill_call.mp3', land: 'hornbill_land.mp3' },
     styles: {
-      cute: { file: 'hornbill_cute.glb', height: 0.65, motion: 'bouncy',
-        // wings: หัวของนกน่ารักกว้าง ~27% ของครึ่งปีก ค่าเริ่มต้น shoulder 0.16 จึงดึงหัวยืดตอนกระพือ → เลื่อนจุดเริ่มปีกออกไป 0.32
-        fly: { file: 'hornbill_cute_fly.glb', wings: { params: { shoulder: 0.32, elbow: 0.62 } } } },
-      real: { file: 'hornbill_real.glb', height: 0.8, motion: 'calm', fly: { file: 'hornbill_real_fly.glb', wings: { params: {} } } },
+      // นกนำทางตัวใหม่ "แฮ็คส์โก้" (hekzgo.glb: นกกกใส่สายกล้อง) ใช้ทั้งสองสไตล์ — โมเดลเดียว ไม่มีท่ากางปีก จึงปิดท่าบินลงเกาะไว้ (นกจะวางเกาะที่หัวเรือทันที)
+      //   ถ้าจะเปิดท่าบินอีกครั้ง ต้องมีโมเดลแฮ็คส์โก้กางปีก (ไฟล์ *_fly.glb) แล้วใส่ fly: { file, wings: { params } } — ไฟล์ท่าบินของนกกกเดิมยังอยู่ใน public/models/ (hornbill_{cute,real}_fly.glb)
+      //   ค่าปีกเดิมของนกน่ารัก: fly: { file: 'hornbill_cute_fly.glb', wings: { params: { shoulder: 0.32, elbow: 0.62 } } } · นกสมจริง: wings: { params: {} }
+      cute: { file: 'hekzgo.glb', height: 0.65, motion: 'bouncy' },
+      real: { file: 'hekzgo.glb', height: 0.7, motion: 'calm' },
     },
   },
   // กวางม้า (Sambar) กินน้ำ (QuadrupedAnimator ผ่าน drink.js) + ท่าเงยหัวหูตั้งระวังภัยเป็นระยะ (src/alert.js) ใช้กับ checkpoint {"animal":"deer"}
@@ -78,6 +79,15 @@ export const ANIMALS = {
     styles: {
       cute: { file: 'tiger_cute.glb', sleep: { file: 'tiger_sleep_cute.glb' }, alert: { file: 'tiger_alert_cute.glb' }, length: 1.7, motion: 'still', tiger: { params: TIGER_PARAMS.cute, wakeRadius: 15, sleepRadius: 23 } },
       real: { file: 'tiger_real.glb', sleep: { file: 'tiger_sleep_real.glb' }, alert: { file: 'tiger_alert_real.glb' }, length: 2.6, motion: 'still', tiger: { params: TIGER_PARAMS.real, wakeRadius: 15, sleepRadius: 23 } },
+    },
+  },
+  // ชะนี (สัตว์ลับ จุดที่ 9 gibbon_secret): ห้อยโหนกิ่งไม้เหนือน้ำ — GibbonRig (src/gibbon.js ดัด vertex ไม่มีกระดูก) · ฉากใน src/gibbonScene.js
+  //   height = ความสูงตอนยืนตรง (เมตร) ค่าประมาณ ; gibbon.params = ค่าแยกแขน/ขา/หัวเป็นสัดส่วนของตัว (ดู GIBBON_DEFAULTS) ; ดูผลด้วย node tools/gibbon-preview.mjs
+  gibbon: {
+    name: 'ชะนี',
+    styles: {
+      cute: { file: 'gibbon_cute.glb', height: 1.1, motion: 'still', gibbon: { params: {} } },
+      real: { file: 'gibbon_real.glb', height: 1.0, motion: 'still', gibbon: { params: {} } },
     },
   },
   // ตะกอง (Chinese water dragon): ตัวขยับ src/takong.js (ผงกหัว หางกระดิก ด้วยการดัด vertex) — ฉากอยู่ที่ src/takongScene.js

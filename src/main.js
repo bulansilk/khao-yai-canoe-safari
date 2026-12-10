@@ -13,7 +13,9 @@ import { QuadrupedAnimator } from './drink.js';
 import { createScenes } from './elephantScenes.js';
 import { createTakongScene } from './takongScene.js';
 import { createTigerScene } from './tigerScene.js';
+import { createGibbonScene } from './gibbonScene.js';
 import { initMenu, setMenuVisible } from './menu.js';
+import { openDecorate } from './decorate.js';
 import { collectAll, clearAll } from './collection.js';
 import { SPECIES, PHOTO_W, PHOTO_H, recordShot, seedDemo, clearGuide } from './guide.js';
 import { createMacaqueScene } from './macaqueScene.js';
@@ -455,7 +457,7 @@ function handleArrive(c, audio) {
   if (!visitAllowed(c)) return;
   audio.chime();
   showBanner({ icon: 'canoe', title: 'ถึงจุดแล้ว! ' + c.name, sub: 'หยุดพายก่อน แล้วยกกล้อง', cls: 'arrive' }, 7000);
-  startFlight(audio, ['takong_log', 'tiger_secret', 'macaque_family'].includes(c.scene) ? -0.5 : 0);   // จุดตะกอง/เสือ/ลิง: นกเกาะเยื้องขวา (ลบ = ขวา) ไม่บังสิ่งที่ผู้เล่นต้องเล็ง/ถ่าย
+  // (เรียก startFlight ท้ายฟังก์ชัน: ถ้านกไม่มีท่าบิน (เช่น แฮ็คส์โก้) มันลงเกาะทันที ต้องตั้งคิวฉาก/สัตว์ให้เสร็จก่อน ไม่งั้น landBird ไม่เห็นคิว)
   // สัตว์ประจำจุด (เช่น กระทิงกินน้ำ) ปรากฏหลังนกลงเกาะ — ถ้านกไม่มีท่าบิน landBird ก็จะเรียกทันที
   hideGaur();   // เคลียร์ของเก่า (และคิวเก่า) ก่อน แล้วค่อยตั้งคิวใหม่ — ห้ามสลับลำดับ ไม่งั้นคิวถูกล้างทิ้ง
   if (scenes) scenes.hide();
@@ -466,6 +468,7 @@ function handleArrive(c, audio) {
     pendingAnimal = c.animal && ANIMALS[c.animal] && c.animal !== CURRENT_ANIMAL ? c.animal : null;
     if (pendingAnimal) { const dd = ANIMALS[pendingAnimal].styles[style].drink; gaurPlace = computeGaurPlace(dd && dd.dist); }
   }
+  startFlight(audio, ['takong_log', 'tiger_secret', 'macaque_family', 'gibbon_secret'].includes(c.scene) ? -0.5 : 0);   // จุดตะกอง/เสือ/ลิง: นกเกาะเยื้องขวา (ลบ = ขวา) ไม่บังสิ่งที่ผู้เล่นต้องเล็ง/ถ่าย   // ต้องอยู่หลังตั้งคิวด้านบน
 }
 
 function soundUrl(kind) {
@@ -726,7 +729,7 @@ const sceneCtx = {
     if (frac != null) timerBar.firstElementChild.style.width = (frac * 100).toFixed(1) + '%';
   },
 };
-scenes = createHub([createScenes(sceneCtx), createTakongScene(sceneCtx), createTigerScene(sceneCtx), createMacaqueScene(sceneCtx)]);
+scenes = createHub([createScenes(sceneCtx), createTakongScene(sceneCtx), createTigerScene(sceneCtx), createMacaqueScene(sceneCtx), createGibbonScene(sceneCtx)]);
 logPlace.addEventListener('click', () => scenes.tap());
 
 function landBird(perch, faceYaw, audio) {
@@ -896,24 +899,7 @@ shutter.addEventListener('click', async () => {
   awardPhoto(rare);
   const fresh = recordGuide(out, w, h, rare);
   if (fresh.length) showToast(`เจอ${fresh.join(' ')}ครั้งแรก! เก็บลงสมุดภาคสนามแล้ว`);
-  const file = new File([blob], `khao-yai-hornbill-${Date.now()}.jpg`, { type: 'image/jpeg' });
-
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file], title: 'Khao Yai Canoe Safari' });
-      return;
-    } catch (e) {
-      if (e && e.name === 'AbortError') return; // ผู้ใช้ปิดเมนูแชร์
-    }
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  showToast('บันทึกรูปแล้ว');
+  openDecorate(out);   // เลือกกรอบ/สติกเกอร์ก่อน แล้วค่อยแชร์หรือบันทึก (src/decorate.js)
 });
 
 // ---------- ปุ่มสลับ น่ารัก / สมจริง ----------
@@ -948,6 +934,7 @@ if (DEBUG) {
     + '<span class="br"></span><button id="simMacaque">จำลอง: ลิงกัง</button><button id="macaqueEat">ลิง: กินเหาเดี๋ยวนี้</button>'
     + '<span class="br"></span><button id="simTiger">จำลอง: เสือโคร่ง</button><button id="simTigerLook">เสือ: ข้ามไปนอนหลับ</button><button id="simTigerWake">เสือ: ผู้เล่นเข้าใกล้ (ตื่น)</button><button id="simTigerAway">เสือ: ผู้เล่นออกห่าง (หลับ)</button>'
     + '<span class="br"></span><button id="guideSeed">สมุดภาคสนาม: ภาพตัวอย่าง</button><button id="guideClear">ล้างสมุดภาคสนาม</button><button id="giveAll">ได้ไอเทม+แสตมป์ครบ</button><button id="giveNone">ล้างไอเทม+แสตมป์</button>'
+    + '<span class="br"></span><button id="simGibbon">จำลอง: ชะนีห้อยโหน</button><button id="simGibbonHang">ชะนี: ข้ามไปห้อย</button>'
     + '<span class="br"></span><button id="simTakong">จำลอง: จุดตะกอง</button><button id="simTakongNear">ตะกอง: เข้าใกล้เกิน</button><button id="simStrait">เข้าช่องแคบ</button><button id="simStraitOut">ผ่านช่องแคบ</button>'
     + '<span class="br"></span><button data-p="d-">เกาะ ใกล้</button><button data-p="d+">เกาะ ไกล</button><button data-p="y+">เกาะ สูง</button><button data-p="y-">เกาะ ต่ำ</button>';
   btns.querySelectorAll('button[data-p]').forEach((b) => b.addEventListener('click', () => {
@@ -981,6 +968,9 @@ if (DEBUG) {
   $('guideClear').addEventListener('click', () => { clearGuide(); showToast('ล้างสมุดภาคสนามแล้ว'); });
   $('giveAll').addEventListener('click', () => { collectAll(); showToast('ได้ไอเทมและแสตมป์ครบแล้ว (ทดสอบ)'); });
   $('giveNone').addEventListener('click', () => { clearAll(); showToast('ล้างไอเทมและแสตมป์แล้ว'); });
+  const fakeGibbon = { name: 'ชะนี (จำลอง)', approachMessage: 'ชู่!! ได้ยินเสียงชะนีร้องอยู่บนยอดไม้', scene: 'gibbon_secret' };
+  $('simGibbon').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeGibbon, gpsAudio); setTimeout(() => handleArrive(fakeGibbon, gpsAudio), 1500); });
+  $('simGibbonHang').addEventListener('click', () => { const g = scenes.impl((i) => i.gibbonSkipToHang); if (g) g.gibbonSkipToHang(); });
   $('simTigerLook').addEventListener('click', () => { const tg = scenes.impl((i) => i.tigerAnimator); if (tg) tg.skipToSleep(); });
   $('simTigerWake').addEventListener('click', () => { const tg = scenes.impl((i) => i.forceNear); if (tg) tg.forceNear(true); });
   $('simTigerAway').addEventListener('click', () => { const tg = scenes.impl((i) => i.forceNear); if (tg) tg.forceNear(false); });
