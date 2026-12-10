@@ -892,6 +892,13 @@ if (DEBUG) {
     showToast(`เกาะ: ห่าง ${perchDist} ม. | สูง ${perchY} ม.`);
   }));
   document.body.appendChild(btns);
+  // เมนูทดสอบพับเก็บได้ (ค่าเริ่มต้น: พับ) — ปุ่มจำลองเยอะ เปิดค้างไว้จะบังภาพ
+  const tog = document.createElement('button');
+  tog.id = 'dbgToggle';
+  const setOpen = (open) => { btns.hidden = !open; tog.textContent = open ? 'ซ่อนเมนูทดสอบ' : 'เมนูทดสอบ'; };
+  tog.addEventListener('click', () => setOpen(btns.hidden));
+  document.body.appendChild(tog);
+  setOpen(false);   // เริ่มต้นพับเสมอ ไม่บังภาพตอนเปิดหน้า
   const fake = { name: 'จุดทดสอบ (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ พี่กระทิงกำลังลงมากินน้ำ', animal: 'gaur' };
   $('simApproach').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fake, gpsAudio); });
   $('simExit').addEventListener('click', () => { hideGaur(); if (scenes) scenes.hide(); });
