@@ -27,6 +27,12 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(2, 4, 2);
 scene.add(sun);
 
+const flyGroup = new THREE.Group(); // ตำแหน่ง+ทิศทางตอนบิน
+const flyBob = new THREE.Group();   // ตัวสั่นปีก (หลอกว่ากระพือ)
+flyGroup.add(flyBob);
+flyGroup.visible = false;
+scene.add(flyGroup);
+
 const birdPivot = new THREE.Group(); // ตัวนี้ขยับ (โยก/กระโดด)
 const birdHolder = new THREE.Group(); // ตัวนี้อยู่กับที่ในโลก
 birdHolder.add(birdPivot);
@@ -63,21 +69,34 @@ let activeModel = null;
 let activeMotion = MOTIONS.bouncy;
 const loader = new GLTFLoader();
 
-function loadModel(animalId, st) {
-  const key = animalId + ':' + st;
-  if (modelCache[key]) return Promise.resolve(modelCache[key]);
-  const def = ANIMALS[animalId].styles[st];
+const scaleCache = {};   // 'animal:style' -> สเกลของท่ายืน (ท่าบินใช้สเกลเดียวกัน)
+async function loadModel(animalId, st, variant = 'stand') {
+  const key = animalId + ':' + st + ':' + variant;
+  if (modelCache[key]) return modelCache[key];
+  const styleDef = ANIMALS[animalId].styles[st];
+  const sKey = animalId + ':' + st;
+  if (variant === 'fly' && !scaleCache[sKey]) await loadModel(animalId, st, 'stand');
+  const file = variant === 'fly' ? styleDef.fly.file : styleDef.file;
   return new Promise((resolve, reject) => {
-    loader.load(import.meta.env.BASE_URL + 'models/' + def.file, (gltf) => {
+    loader.load(import.meta.env.BASE_URL + 'models/' + file, (gltf) => {
       const model = gltf.scene;
-      // ปรับขนาดให้สูงตาม def.height เมตร และวางเท้าไว้ที่ y=0 กึ่งกลางที่ x,z=0
-      const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
-      model.scale.setScalar(def.height / (size.y || 1));
-      const box = new THREE.Box3().setFromObject(model);
-      const c = box.getCenter(new THREE.Vector3());
-      model.position.set(-c.x, -box.min.y, -c.z);
-      const fp = box.getSize(new THREE.Vector3());
-      model.userData.footprint = { x: fp.x, z: fp.z };
+      if (variant === 'fly') {
+        // ท่าบิน: สเกลเท่าท่ายืน จุดอ้างอิงที่กึ่งกลางตัว
+        model.scale.setScalar(scaleCache[sKey]);
+        const c = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3());
+        model.position.set(-c.x, -c.y, -c.z);
+      } else {
+        // ท่ายืน: ปรับให้สูงตาม height เมตร วางเท้าไว้ที่ y=0 กึ่งกลางที่ x,z=0
+        const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+        const sc = styleDef.height / (size.y || 1);
+        model.scale.setScalar(sc);
+        scaleCache[sKey] = sc;
+        const box = new THREE.Box3().setFromObject(model);
+        const c = box.getCenter(new THREE.Vector3());
+        model.position.set(-c.x, -box.min.y, -c.z);
+        const fp = box.getSize(new THREE.Vector3());
+        model.userData.footprint = { x: fp.x, z: fp.z };
+      }
       modelCache[key] = model;
       resolve(model);
     }, undefined, reject);
@@ -96,18 +115,17 @@ function disposeModel(model) {
   });
 }
 
-let activeKey = null, switching = false;
+let activeKey = null, switching = false, flight = null;
 async function showStyle(st) {
   if (switching) return;
   switching = true;
   const def = ANIMALS[CURRENT_ANIMAL].styles[st];
   try {
-    if (activeModel) {          // ปล่อยตัวเดิมก่อนโหลดตัวใหม่ (ไม่ให้ค้างสองตัวพร้อมกัน)
-      birdPivot.remove(activeModel);
-      disposeModel(activeModel);
-      delete modelCache[activeKey];
-      activeModel = null;
-    }
+    if (flight) { showToast('รอนกลงเกาะก่อนนะ'); return; }
+    if (activeModel) birdPivot.remove(activeModel);
+    flyBob.clear();
+    for (const k in modelCache) { disposeModel(modelCache[k]); delete modelCache[k]; } // ปล่อยทั้งท่ายืนและท่าบิน
+    activeModel = null;
     const model = await loadModel(CURRENT_ANIMAL, st);
     birdPivot.add(model);       // ใช้ birdHolder เดิม -> นกอยู่ที่ตำแหน่งเดิม
     activeModel = model;
@@ -188,6 +206,7 @@ function loop() {
   frames++;
   updateCamera();
   animateBird(clock.getElapsedTime());
+  updateFlight(clock.getElapsedTime());
   renderer.render(scene, camera);
 }
 
@@ -253,15 +272,126 @@ async function beginGps(audio) {
           : `📍 ห่าง ${st.nearest.name} ${d} ม. (GPS ±${a} ม.)`;
       }
     },
-    onEnter(c) {
-      audio.chime();
-      arrive.innerHTML = `ถึงจุดแล้ว!<br /><b>${c.name}</b><br />หยุดพายก่อน แล้วยกกล้อง`;
-      arrive.hidden = false;
-      setTimeout(() => (arrive.hidden = true), 6000);
-    },
+    onApproach: (c) => handleApproach(c, audio),
+    onEnter: (c) => handleArrive(c, audio),
   });
 }
 arrive.addEventListener('click', () => (arrive.hidden = true));
+
+let bannerTimer = null;
+function showBanner(html, cls, ms) {
+  arrive.className = cls;
+  arrive.innerHTML = html;
+  arrive.hidden = false;
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => (arrive.hidden = true), ms);
+}
+
+// ใกล้ถึงจุด: เสียงเบาๆ + ข้อความ (กำหนดต่อจุดได้ใน checkpoints.json: approachMessage / approachRadius)
+function handleApproach(c, audio) {
+  audio.soft();
+  audio.play(soundUrl('call'));
+  showBanner(`🤫 ${c.approachMessage || 'ใกล้ถึง ' + c.name + ' แล้ว'}`, 'approach', 8000);
+  const def = ANIMALS[CURRENT_ANIMAL].styles[style];
+  if (def.fly) loadModel(CURRENT_ANIMAL, style, 'fly').catch(() => {}); // โหลดท่าบินรอไว้ล่วงหน้า
+}
+
+// ถึงจุด: เสียงกริ่ง + ข้อความ + นกบินมาเกาะหัวเรือ
+function handleArrive(c, audio) {
+  audio.chime();
+  showBanner(`ถึงจุดแล้ว!<br /><b>${c.name}</b><br />หยุดพายก่อน แล้วยกกล้อง`, '', 7000);
+  startFlight(audio);
+}
+
+function soundUrl(kind) {
+  const f = ANIMALS[CURRENT_ANIMAL].sounds && ANIMALS[CURRENT_ANIMAL].sounds[kind];
+  return f ? import.meta.env.BASE_URL + 'sounds/' + f : null;
+}
+
+// ---------- นกบินมาเกาะหัวเรือ ----------
+// ไม่มีตำแหน่ง 3 มิติจริง: เกาะที่ "หน้าผู้เล่น" ตามทิศที่กล้องหันอยู่ตอนถึงจุด (เรือเคลื่อนที่ไปพร้อมผู้เล่น)
+const PERCH_DIST = 1.7, PERCH_Y = -0.8, FLY_START_DIST = 7, FLY_START_Y = 1.6, FLIGHT_SEC = 3.4;
+const smooth = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+const dummy = new THREE.Object3D();
+let landBounceAt = -1;
+
+async function startFlight(audio) {
+  if (flight) return;
+  placeLayer.hidden = true;
+  replaceBtn.hidden = false;
+  // ทิศหน้าผู้เล่น (แนวนอน) จากทิศที่กล้องหันอยู่
+  const f = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  f.y = 0;
+  if (f.lengthSq() < 0.01) f.set(0, 0, -1);
+  f.normalize();
+  const perch = new THREE.Vector3(f.x * PERCH_DIST, PERCH_Y, f.z * PERCH_DIST);
+  const faceYaw = Math.atan2(-perch.x, -perch.z); // หันหน้าเข้าหาผู้เล่น
+
+  const def = ANIMALS[CURRENT_ANIMAL].styles[style];
+  let flyModel = null;
+  if (def.fly) { try { flyModel = await loadModel(CURRENT_ANIMAL, style, 'fly'); } catch { /* ไม่มีท่าบินก็วางเลย */ } }
+  if (!flyModel || !activeModel) { landBird(perch, faceYaw, audio); return; }
+
+  // เริ่มบินจากด้านข้างไกลๆ และสูง
+  const side = (Math.random() < 0.5 ? -1 : 1) * 0.9;
+  const ang = Math.atan2(f.x, f.z) + side;
+  const p0 = new THREE.Vector3(Math.sin(ang) * FLY_START_DIST, FLY_START_Y, Math.cos(ang) * FLY_START_DIST);
+  const p1 = p0.clone().add(perch).multiplyScalar(0.5).add(new THREE.Vector3(0, 1.4, 0));
+  flyBob.clear();
+  flyBob.add(flyModel);
+  birdHolder.visible = false;      // ซ่อนท่ายืนระหว่างบิน
+  flyGroup.visible = true;
+  flight = { t0: clock.getElapsedTime(), p0, p1, p2: perch, faceYaw, audio };
+}
+
+function updateFlight(t) {
+  if (flight) {
+    const { t0, p0, p1, p2, faceYaw } = flight;
+    const u = Math.min((t - t0) / FLIGHT_SEC, 1);
+    const s = 1 - Math.pow(1 - u, 2.2);           // ช้าลงตอนใกล้ลง
+    const pos = new THREE.Vector3()
+      .addScaledVector(p0, (1 - s) * (1 - s))
+      .addScaledVector(p1, 2 * (1 - s) * s)
+      .addScaledVector(p2, s * s);
+    const tan = new THREE.Vector3()
+      .addScaledVector(p0.clone().sub(p1), -2 * (1 - s))
+      .addScaledVector(p2.clone().sub(p1), 2 * s);
+    if (tan.lengthSq() < 1e-6) tan.set(0, 0, 1);
+    dummy.position.copy(pos);
+    dummy.lookAt(pos.clone().add(tan));           // หน้านก (+Z ของโมเดล) หันไปทางที่บิน
+    flyGroup.position.copy(pos);
+    const face = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, faceYaw, 0));
+    flyGroup.quaternion.copy(dummy.quaternion).slerp(face, smooth(0.8, 1, u));
+    // หลอกว่ากระพือปีก: โยกขึ้นลง + เอียงซ้ายขวา + ยืดหดเล็กน้อย
+    const amp = 1 - smooth(0.85, 1, u) * 0.7, ph = t * 16;
+    flyBob.position.y = Math.sin(ph) * 0.07 * amp;
+    flyBob.rotation.z = Math.sin(ph) * 0.28 * amp;
+    flyBob.scale.set(1, 1 + Math.sin(ph + 1.5) * 0.06 * amp, 1);
+    if (u >= 1) {
+      const { audio } = flight;
+      flight = null;
+      flyGroup.visible = false;
+      flyBob.clear();
+      // ทิ้งท่าบินคืนหน่วยความจำ
+      for (const k in modelCache) if (k.endsWith(':fly')) { disposeModel(modelCache[k]); delete modelCache[k]; }
+      landBird(p2, faceYaw, audio);
+    }
+  }
+  // กระดอนเล็กๆ ตอนลงเกาะ
+  if (landBounceAt >= 0) {
+    const k = (t - landBounceAt) / 0.45;
+    if (k >= 1) landBounceAt = -1;
+    else birdPivot.position.y += Math.sin(k * Math.PI) * 0.14;
+  }
+}
+
+function landBird(perch, faceYaw, audio) {
+  birdHolder.position.copy(perch);
+  birdHolder.rotation.y = faceYaw;
+  birdHolder.visible = true;
+  landBounceAt = clock.getElapsedTime();
+  if (audio) audio.play(soundUrl('land'));
+}
 
 // แตะกล่อง GPS -> ตั้งตำแหน่งที่ยืนอยู่เป็นจุดทดสอบ (เก็บในมือถือเท่านั้น ไม่ขึ้น GitHub)
 gpsChip.addEventListener('click', async () => {
@@ -377,6 +507,13 @@ if (localStorage.getItem('kyc_debug')) {
   const d = document.createElement('div');
   d.id = 'debug';
   document.body.appendChild(d);
+  const btns = document.createElement('div');
+  btns.id = 'debugBtns';
+  btns.innerHTML = '<button id="simApproach">จำลอง: ใกล้ถึง</button><button id="simArrive">จำลอง: ถึงจุด</button>';
+  document.body.appendChild(btns);
+  const fake = { name: 'จุดทดสอบ (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ พี่กระทิงกำลังลงมากินน้ำ' };
+  $('simApproach').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fake, gpsAudio); });
+  $('simArrive').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleArrive(fake, gpsAudio); });
   let last = performance.now();
   setInterval(() => {
     const now = performance.now(), sec = (now - last) / 1000; last = now;

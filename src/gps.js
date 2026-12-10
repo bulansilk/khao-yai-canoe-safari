@@ -39,7 +39,7 @@ export async function loadCheckpoints(baseUrl) {
   } catch (e) { console.warn('โหลด checkpoints.json ไม่ได้', e); }
   try {
     const t = JSON.parse(localStorage.getItem(TEST_KEY) || 'null');
-    if (t) list.push({ id: 'test', name: 'จุดทดสอบ', lat: t.lat, lng: t.lng, radius: 30, type: 'test' });
+    if (t) list.push({ id: 'test', name: 'จุดทดสอบ', lat: t.lat, lng: t.lng, radius: 30, approachRadius: 100, approachMessage: 'ชู่!! เงียบๆ นะ ใกล้ถึงจุดแล้ว มีเพื่อนตัวใหญ่กำลังมา', type: 'test' });
   } catch { /* ignore */ }
   return list;
 }
@@ -55,8 +55,40 @@ export function distanceM(a, b) {
 export function createAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
   const ctx = AC ? new AC() : null;
+  const bufCache = new Map();
   if (ctx) ctx.resume();
   return {
+    // เสียงเตือน "ใกล้ถึงแล้ว" เบากว่าตอนถึงจุด (2 โน้ตต่ำ)
+    soft() {
+      if (!ctx) return;
+      [[523, 0], [659, 0.22]].forEach(([f, t]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        const t0 = ctx.currentTime + t;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
+        o.connect(g).connect(ctx.destination);
+        o.start(t0); o.stop(t0 + 0.4);
+      });
+    },
+    // เล่นไฟล์เสียง (เช่น เสียงสัตว์) ถ้าไม่มีไฟล์หรือเล่นไม่ได้ ก็เงียบ ไม่ขึ้น error
+    async play(url) {
+      if (!ctx || !url) return;
+      try {
+        let buf = bufCache.get(url);
+        if (!buf) {
+          const r = await fetch(url);
+          if (!r.ok) return;
+          buf = await ctx.decodeAudioData(await r.arrayBuffer());
+          bufCache.set(url, buf);
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start();
+      } catch { /* เงียบ */ }
+    },
     chime() {
       if (!ctx) return;
       [[880, 0], [1320, 0.18], [880, 0.36], [1320, 0.54]].forEach(([f, t]) => {
@@ -75,11 +107,12 @@ export function createAudio() {
 
 // onStatus({state:'nopoints'|'waiting'|'denied'|'ok', nearest, dist, acc, inside})
 // onEnter(checkpoint)
-export function startGps(checkpoints, { onStatus, onEnter }) {
+export function startGps(checkpoints, { onStatus, onEnter, onApproach }) {
   if (!checkpoints.length) { onStatus({ state: 'nopoints' }); return null; }
   if (!navigator.geolocation) { onStatus({ state: 'denied' }); return null; }
   onStatus({ state: 'waiting' });
   const inside = new Set();
+  const approached = new Set();
   return navigator.geolocation.watchPosition(
     (pos) => {
       const me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
@@ -88,6 +121,9 @@ export function startGps(checkpoints, { onStatus, onEnter }) {
         const d = distanceM(me, c);
         if (d < best) { best = d; nearest = c; }
         const r = c.radius || 30;
+        const ar = c.approachRadius || 120; // ระยะ "ใกล้ถึงแล้ว"
+        if (!approached.has(c.id) && d <= ar) { approached.add(c.id); if (d > r && onApproach) onApproach(c); }
+        else if (approached.has(c.id) && d > ar + 20) approached.delete(c.id);
         if (!inside.has(c.id) && d <= r) { inside.add(c.id); onEnter(c); }
         else if (inside.has(c.id) && d > r + EXIT_MARGIN) inside.delete(c.id);
       }

@@ -3,6 +3,8 @@
 //
 //   height : ความสูงตัวสัตว์ในโลกจริง (เมตร) — ใช้ย่อ/ขยายโมเดลให้พอดี
 //   motion : ชื่อท่าทางใน MOTIONS ด้านล่าง
+//   fly    : (ไม่บังคับ) { file } โมเดลท่าบิน ใช้สเกลเดียวกับท่ายืน — มีแล้วสัตว์จะบินเข้ามาลงเกาะตอนถึงจุด
+//   sounds : (ไม่บังคับ) ที่ระดับสัตว์ { call, land } ชื่อไฟล์เสียงใน public/sounds/ (mp3 หรือ m4a) ไม่มีไฟล์ = เงียบ
 
 export const STYLES = ['cute', 'real'];
 export const STYLE_LABEL = { cute: 'น่ารัก', real: 'สมจริง' };
@@ -10,9 +12,10 @@ export const STYLE_LABEL = { cute: 'น่ารัก', real: 'สมจริ�
 export const ANIMALS = {
   hornbill: {
     name: 'นกกก',
+    sounds: { call: 'hornbill_call.mp3', land: 'hornbill_land.mp3' },
     styles: {
-      cute: { file: 'hornbill_cute.glb', height: 0.9, motion: 'bouncy' },
-      real: { file: 'hornbill_real.glb', height: 0.8, motion: 'calm' },
+      cute: { file: 'hornbill_cute.glb', height: 0.9, motion: 'bouncy', fly: { file: 'hornbill_cute_fly.glb' } },
+      real: { file: 'hornbill_real.glb', height: 0.8, motion: 'calm', fly: { file: 'hornbill_real_fly.glb' } },
     },
   },
   // ตัวอย่างสัตว์ตัวถัดไป:
