@@ -41,18 +41,31 @@ readTestPointFromUrl();
 }
 const DEBUG = !!localStorage.getItem('kyc_debug');
 { const b = document.getElementById('build'); if (b) b.textContent = 'เวอร์ชัน ' + __BUILD__ + (DEBUG ? ' · โหมดทดสอบ: เปิด' : ''); }   // ไว้เช็คว่าแอปเป็นของล่าสุด + เปิดโหมดทดสอบอยู่ไหม
-// แอปที่เซฟไว้หน้าโฮม (iPhone) ใช้ที่เก็บแยกจาก Safari และเปิดโดยไม่มี ?debug=1 → แตะโลโก้หน้าแรก 5 ครั้งภายใน 3 วินาทีเพื่อ เปิด/ปิด โหมดทดสอบ (แล้วโหลดหน้าใหม่)
+// แอปที่เซฟไว้หน้าโฮม (iPhone) ใช้ที่เก็บแยกจาก Safari และเปิดโดยไม่มี ?debug=1 → เปิด/ปิดโหมดทดสอบจากหน้าแรก (แล้วโหลดหน้าใหม่) 2 วิธี:
+//   (1) แตะโลโก้หรือบรรทัดเวอร์ชันครบ 5 ครั้งใน 3 วินาที  (2) กดโลโก้หรือบรรทัดเวอร์ชันค้าง 1.5 วินาที
+//   ใช้ pointer events (ไม่พึ่ง click ที่ iOS บางครั้งไม่ส่ง) และให้บรรทัดเวอร์ชันนับแตะให้เห็นทีละครั้ง
 {
-  let taps = [];
-  const logo = document.getElementById('logo');
-  if (logo) logo.addEventListener('click', () => {
-    const now = Date.now(); taps = taps.filter((t) => now - t < 3000); taps.push(now);
-    if (taps.length < 5) return;
+  let taps = [], hold = null;
+  const buildEl = document.getElementById('build');
+  const label = () => 'เวอร์ชัน ' + __BUILD__ + (DEBUG ? ' · โหมดทดสอบ: เปิด' : '');
+  const toggle = () => {
     const turnOn = !localStorage.getItem('kyc_debug');
     if (turnOn) localStorage.setItem('kyc_debug', '1'); else localStorage.removeItem('kyc_debug');
+    if (buildEl) buildEl.textContent = turnOn ? 'เปิดโหมดทดสอบแล้ว กำลังโหลดใหม่…' : 'ปิดโหมดทดสอบแล้ว กำลังโหลดใหม่…';
     showToast(turnOn ? 'เปิดโหมดทดสอบแล้ว กำลังโหลดใหม่…' : 'ปิดโหมดทดสอบแล้ว กำลังโหลดใหม่…');
     setTimeout(() => location.reload(), 900);
-  });
+  };
+  const down = () => {
+    const now = Date.now(); taps = taps.filter((t) => now - t < 3000); taps.push(now);
+    if (taps.length >= 5) { clearTimeout(hold); toggle(); return; }
+    if (taps.length >= 2 && buildEl) buildEl.textContent = `แตะอีก ${5 - taps.length} ครั้ง…`;      // ให้เห็นว่านับแล้ว
+    clearTimeout(hold); hold = setTimeout(toggle, 1500);
+  };
+  const up = () => { clearTimeout(hold); if (buildEl && taps.length < 5) setTimeout(() => { if (buildEl.textContent.startsWith('แตะอีก')) buildEl.textContent = label(); }, 3000); };
+  for (const el of [document.getElementById('logo'), buildEl]) if (el) {
+    el.addEventListener('pointerdown', down); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('pointerleave', up);
+    el.addEventListener('contextmenu', (e) => e.preventDefault());      // กันเมนูกดค้างของ iOS บนรูป
+  }
 }
 
 const EYE_HEIGHT = 1.4;    // สมมติว่าถือมือถือสูงจากพื้นประมาณ (เมตร)
