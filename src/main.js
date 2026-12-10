@@ -553,6 +553,14 @@ async function startFlight(audio, sideAngle = 0) {
   flight = { lf, wings, fix, scale: inst.scale.x, perch, landCenter, faceYaw, audio };
 }
 
+let landSwap = null;
+// ปรับความโปร่งใสทั้งกลุ่ม (o = 1 → คืนเป็นทึบปกติ ไม่ทิ้ง transparent ค้างไว้ให้เรียงลำดับวาดผิด)
+function setFade(root, o) {
+  root.traverse((m) => {
+    if (!m.isMesh) return;
+    for (const x of [].concat(m.material)) { x.transparent = o < 1; x.opacity = o; x.depthWrite = o >= 1; x.needsUpdate = true; }
+  });
+}
 function updateFlight(t, dt) {
   if (flight) {
     const { lf, wings, faceYaw } = flight;
@@ -569,11 +577,19 @@ function updateFlight(t, dt) {
     if (st.landed) {
       const { audio, perch } = flight;
       flight = null;
+      landBird(perch, faceYaw, audio);                     // แสดงท่าเกาะ (แฮ็คส์โก้) ทันที แล้วจางสลับกับนกบินที่ยังค้างอยู่ตรงจุดลง
+      landSwap = { t0: t };
+    }
+  }
+  if (landSwap) {                                          // ครอสเฟด นกกกท่าบิน (จางออก) ↔ แฮ็คส์โก้ท่าเกาะ (จางเข้า) 0.4 วินาที — นกสองตัวหน้าตาต่างกัน ไม่ให้เห็นรอยต่อกะทันหัน
+    const k = Math.min(1, (t - landSwap.t0) / 0.4);
+    setFade(flyPitch, 1 - k); setFade(birdPivot, k);
+    if (k >= 1) {
+      landSwap = null;
       flyGroup.visible = false;
       disposeModel(flyPitch);                              // geometry/material ที่ WingFlapper โคลนไว้
       flyPitch.clear(); flyBob.position.set(0, 0, 0); flyPitch.rotation.set(0, 0, 0);
-      for (const k in modelCache) if (k.includes(':fly')) { disposeModel(modelCache[k]); delete modelCache[k]; }   // ทิ้งท่าบินคืนหน่วยความจำ
-      landBird(perch, faceYaw, audio);                     // สลับเป็นท่าเกาะ (hornbill_*.glb แบบเดิม)
+      for (const key in modelCache) if (key.includes(':fly')) { disposeModel(modelCache[key]); delete modelCache[key]; }   // ทิ้งท่าบินคืนหน่วยความจำ
     }
   }
   // กระดอนเล็กๆ ตอนลงเกาะ

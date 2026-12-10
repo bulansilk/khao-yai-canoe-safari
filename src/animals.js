@@ -25,11 +25,13 @@ export const ANIMALS = {
     name: 'นกกก',
     sounds: { call: 'hornbill_call.mp3', land: 'hornbill_land.mp3' },
     styles: {
-      // นกนำทางตัวใหม่ "แฮ็คส์โก้" (hekzgo.glb: นกกกใส่สายกล้อง) ใช้ทั้งสองสไตล์ — โมเดลเดียว ไม่มีท่ากางปีก จึงปิดท่าบินลงเกาะไว้ (นกจะวางเกาะที่หัวเรือทันที)
-      //   ถ้าจะเปิดท่าบินอีกครั้ง ต้องมีโมเดลแฮ็คส์โก้กางปีก (ไฟล์ *_fly.glb) แล้วใส่ fly: { file, wings: { params } } — ไฟล์ท่าบินของนกกกเดิมยังอยู่ใน public/models/ (hornbill_{cute,real}_fly.glb)
-      //   ค่าปีกเดิมของนกน่ารัก: fly: { file: 'hornbill_cute_fly.glb', wings: { params: { shoulder: 0.32, elbow: 0.62 } } } · นกสมจริง: wings: { params: {} }
-      cute: { file: 'hekzgo.glb', height: 0.65, motion: 'bouncy' },
-      real: { file: 'hekzgo.glb', height: 0.7, motion: 'calm' },
+      // นกนำทาง "แฮ็คส์โก้" (hekzgo.glb: นกกกใส่สายกล้อง) = ท่าเกาะที่หัวเรือ ใช้ทั้งสองสไตล์
+      //   ท่าบินยังเป็นนกกกเดิม (hornbill_*_fly.glb กางปีกสำหรับ WingFlapper) แล้วค่อยๆ จางสลับเป็นแฮ็คส์โก้ตอนลงเกาะ (main.js: landSwap)
+      //   ถ้ามีโมเดลแฮ็คส์โก้กางปีก ให้เปลี่ยน fly.file เป็นไฟล์นั้น (ตัวสลับจะไม่เห็นรอยต่อ)
+      cute: { file: 'hekzgo.glb', height: 0.65, motion: 'bouncy',
+        // wings: หัวของนกน่ารักกว้าง ~27% ของครึ่งปีก ค่าเริ่มต้น shoulder 0.16 จึงดึงหัวยืดตอนกระพือ → เลื่อนจุดเริ่มปีกออกไป 0.32
+        fly: { file: 'hornbill_cute_fly.glb', wings: { params: { shoulder: 0.32, elbow: 0.62 } } } },
+      real: { file: 'hekzgo.glb', height: 0.7, motion: 'calm', fly: { file: 'hornbill_real_fly.glb', wings: { params: {} } } },
     },
   },
   // กวางม้า (Sambar) กินน้ำ (QuadrupedAnimator ผ่าน drink.js) + ท่าเงยหัวหูตั้งระวังภัยเป็นระยะ (src/alert.js) ใช้กับ checkpoint {"animal":"deer"}
