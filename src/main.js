@@ -10,6 +10,7 @@ import '@fontsource/noto-sans-thai/thai-600.css';
 import '@fontsource/noto-sans-thai/latin-600.css';
 import '@fontsource/noto-sans-thai/thai-700.css';
 import { QuadrupedAnimator } from './drink.js';
+import { createScenes, SCENES } from './elephantScenes.js';
 import { ANIMALS, MOTIONS, STYLES } from './animals.js';
 import { readTestPointFromUrl, loadCheckpoints, startGps, createAudio, saveTestPoint, getPositionOnce } from './gps.js';
 
@@ -61,9 +62,10 @@ gaurHolder.visible = false;
 scene.add(gaurHolder);
 let gaurShown = null, gaurAnim = null, gaurShadow = null;
 let gaurTimer = null, gaurEnterAt = -1;   // หน่วงให้กระทิงมาหลังนกลงเกาะ + จังหวะโผล่ (ค่อยๆ ขยายขึ้น)
+let scenes = null, pendingScene = null;   // ฉากช้าง (สร้างหลัง ripple/shadow พร้อม) — ต้องประกาศก่อน showStyle ถูกเรียกครั้งแรก
 let gaurPlace = null;        // ตำแหน่ง/ทิศที่วางไว้ตอนถึงจุด — สลับสไตล์แล้วต้องอยู่ที่เดิม
 const ripples = [];          // วงน้ำกระเพื่อม (วงแหวนแบนบนผิวน้ำ)
-for (let i = 0; i < 6; i++) {
+for (let i = 0; i < 14; i++) {
   const m = new THREE.Mesh(
     new THREE.RingGeometry(0.88, 1, 48),
     new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })
@@ -71,7 +73,7 @@ for (let i = 0; i < 6; i++) {
   m.rotation.x = -Math.PI / 2;
   m.visible = false;
   scene.add(m);
-  ripples.push({ mesh: m, start: 0, active: false });
+  ripples.push({ mesh: m, start: 0, active: false, size: 1 });
 }
 
 const birdPivot = new THREE.Group(); // ตัวนี้ขยับ (โยก/กระโดด)
@@ -185,6 +187,7 @@ async function showStyle(st) {
   const def = ANIMALS[CURRENT_ANIMAL].styles[st];
   try {
     if (flight) { showToast('รอนกลงเกาะก่อนนะ'); return; }
+    const rescene = scenes && scenes.activeId(); if (rescene) scenes.hideKeepPlace();   // ฉากช้างก็ต้องปล่อยก่อนเคลียร์แคช
     const regaur = gaurShown; hideGaur(true);   // กระทิงใช้โมเดลที่แก้ vertex เอง ต้องปล่อยก่อนเคลียร์แคช (เก็บตำแหน่งไว้)
     if (activeModel) birdPivot.remove(activeModel);
     flyBob.clear();
@@ -202,6 +205,7 @@ async function showStyle(st) {
     localStorage.setItem('kyc_style', st);
     document.querySelectorAll('#styleSwitch button').forEach((b) => b.classList.toggle('on', b.dataset.style === st));
     if (regaur) showGaur(regaur, true);
+    if (rescene) scenes.show(rescene, true);
   } catch (e) {
     console.error(e);
     showToast('โหลดโมเดลไม่สำเร็จ');
@@ -276,6 +280,7 @@ function loop() {
   animateBird(now);
   updateFlight(now);
   if (gaurAnim) gaurAnim.update(dt);
+  if (scenes) scenes.update(dt, now);
   updateRipples(now);
   updateGaurArrow();
   if (gaurEnterAt >= 0) {                      // โผล่: ขยายจากเท้า 0.8 วินาที (เด้งนิดๆ)
@@ -350,13 +355,14 @@ async function beginGps(audio) {
     },
     onApproach: (c) => handleApproach(c, audio),
     onEnter: (c) => handleArrive(c, audio),
-    onExit: () => hideGaur(),
+    onExit: () => { hideGaur(); if (scenes) scenes.hide(); },
   });
 }
 arrive.addEventListener('click', () => (arrive.hidden = true));
 
 const ICONS = {
   // ไอคอนเส้น (stroke) ตาม docs/ui-style.md — ไม่ใช้อีโมจิ
+  star: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l2.6 5.5 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.8l6-.8z"/></svg>',
   hush: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" stroke-width="3"/></svg>',
   canoe: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 14h19l-3.2 4.5H5.7z"/><path d="M12 14V4.5"/><path d="M12 4.5l5 2.2-5 2.2"/></svg>',
 };
@@ -383,6 +389,12 @@ function handleApproach(c, audio) {
   const def = ANIMALS[CURRENT_ANIMAL].styles[style];
   if (def.fly) loadFlySet(CURRENT_ANIMAL, style).catch(() => {}); // โหลดท่าบินรอไว้ล่วงหน้า
   if (c.animal && ANIMALS[c.animal] && c.animal !== CURRENT_ANIMAL) loadModel(c.animal, style).catch(() => {}); // และตัวสัตว์ประจำจุด
+  if (c.scene && SCENES[c.scene]) preloadScene(c.scene);   // หรือทั้งฉาก (ช้าง กล้วย ฯลฯ)
+}
+
+function preloadScene(sceneId) {
+  const d = SCENES[sceneId];
+  [...new Set([...d.cast.map((x) => x.animal), ...(d.props || []).map((x) => x.animal)])].forEach((a) => loadModel(a, style).catch(() => {}));
 }
 
 // ถึงจุด: เสียงกริ่ง + ข้อความ + นกบินมาเกาะหัวเรือ
@@ -392,8 +404,14 @@ function handleArrive(c, audio) {
   startFlight(audio);
   // สัตว์ประจำจุด (เช่น กระทิงกินน้ำ) ปรากฏหลังนกลงเกาะ — ถ้านกไม่มีท่าบิน landBird ก็จะเรียกทันที
   hideGaur();   // เคลียร์ของเก่า (และคิวเก่า) ก่อน แล้วค่อยตั้งคิวใหม่ — ห้ามสลับลำดับ ไม่งั้นคิวถูกล้างทิ้ง
-  pendingAnimal = c.animal && ANIMALS[c.animal] && c.animal !== CURRENT_ANIMAL ? c.animal : null;
-  if (pendingAnimal) gaurPlace = computeGaurPlace();   // ล็อกตำแหน่งตามทิศที่มองตอนถึงจุด (เหมือนที่นกเกาะ)
+  if (scenes) scenes.hide();
+  if (c.scene && SCENES[c.scene]) {            // จุดที่เป็นฉาก (ช้างกินกล้วย / ช้างเล่นน้ำ)
+    pendingScene = c.scene;
+    scenes.lockPlace(c.scene);                 // ล็อกตำแหน่งตามทิศที่มองตอนถึงจุด (เหมือนที่นกเกาะ)
+  } else {
+    pendingAnimal = c.animal && ANIMALS[c.animal] && c.animal !== CURRENT_ANIMAL ? c.animal : null;
+    if (pendingAnimal) gaurPlace = computeGaurPlace();
+  }
 }
 
 function soundUrl(kind) {
@@ -573,7 +591,7 @@ async function showGaur(animalId, reuse = false) {
 }
 
 function hideGaur(keepPlace = false) {
-  if (!keepPlace) { gaurPlace = null; pendingAnimal = null; clearTimeout(gaurTimer); }
+  if (!keepPlace) { gaurPlace = null; pendingAnimal = null; pendingScene = null; clearTimeout(gaurTimer); }
   if (gaurAnim) { gaurAnim.onSip = null; gaurAnim = null; }
   const animalId = gaurShown;
   gaurShown = null;
@@ -590,30 +608,35 @@ function hideGaur(keepPlace = false) {
 // ลูกศรบอกทิศ: สัตว์ประจำจุดอยู่นอกจอ → ขึ้นป้ายที่ขอบซ้าย/ขวา ให้หันไปหา (ตามแผนเกม "มีลูกศรบอกทิศ")
 const arrowV = new THREE.Vector3();
 let arrowSide = '';
+// เป้าหมายของลูกศร: กระทิง หรือ ฉากช้าง (คืนชื่อที่จะแสดง)
+function arrowTarget(out) {
+  if (gaurShown && gaurHolder.visible) { out.copy(gaurHolder.position).y += 0.7; return ANIMALS[gaurShown].name; }
+  if (scenes && scenes.shown()) { scenes.targetWorld(out); return SCENES[scenes.activeId()].name; }
+  return null;
+}
 function updateGaurArrow() {
-  let side = '';
-  if (gaurShown && gaurHolder.visible) {
-    arrowV.copy(gaurHolder.position).y += 0.7;
+  let side = '', name = null;
+  if ((name = arrowTarget(arrowV))) {
     arrowV.applyMatrix4(camera.matrixWorldInverse);        // พิกัดในกรอบกล้อง
     const behind = arrowV.z > 0;                           // กล้องมอง -Z → z>0 คืออยู่ข้างหลัง
     arrowV.applyMatrix4(camera.projectionMatrix);          // → NDC (ต้องหารด้วย w ถ้าอยู่หน้า)
     const inView = !behind && Math.abs(arrowV.x) < 0.85 && Math.abs(arrowV.y) < 0.95;
     if (!inView) side = arrowV.x >= 0 && !behind ? 'right' : behind ? (Math.sign(arrowV.x) >= 0 ? 'left' : 'right') : 'left';
   }
-  if (side === arrowSide) return;
+  if (side === arrowSide && (!side || gaurArrow.querySelector('b').textContent === name)) return;
   arrowSide = side;
   gaurArrow.hidden = !side;
   gaurArrow.className = side;
-  if (side) gaurArrow.querySelector('b').textContent = ANIMALS[gaurShown].name;
+  if (side) gaurArrow.querySelector('b').textContent = name;
 }
 
 // วงน้ำกระเพื่อม: ตอนจิบน้ำแต่ละครั้ง ปล่อย 2 วงเหลื่อมกันที่ตำแหน่งปากบนผิวน้ำ
-function spawnRipple(pos) {
+function spawnRipple(pos, size = 1) {
   const now = clock.getElapsedTime();
   [0, 0.22].forEach((delay) => {
     const r = ripples.find((x) => !x.active);
     if (!r) return;
-    r.active = true; r.start = now + delay; r.mesh.position.set(pos.x, WATER_Y + 0.02, pos.z); r.mesh.visible = false;
+    r.active = true; r.size = size; r.start = now + delay; r.mesh.position.set(pos.x, WATER_Y + 0.02, pos.z); r.mesh.visible = false;
   });
 }
 function updateRipples(t) {
@@ -623,10 +646,20 @@ function updateRipples(t) {
     if (k < 0) continue;
     if (k >= 1) { r.active = false; r.mesh.visible = false; continue; }
     r.mesh.visible = true;
-    r.mesh.scale.setScalar(0.12 + k * 0.7);              // กว้างขึ้นถึง ~0.8 ม.
+    r.mesh.scale.setScalar((0.12 + k * 0.7) * r.size);   // กว้างขึ้นถึง ~0.8 ม. × size
     r.mesh.material.opacity = 0.75 * (1 - k) * (1 - k);  // จางลง
   }
 }
+
+// ฉากช้าง 2 จุด (src/elephantScenes.js) — ส่งเครื่องมือที่ main.js มีอยู่แล้วให้ใช้ร่วมกัน
+scenes = createScenes({
+  scene, camera, waterY: WATER_Y, ANIMALS,
+  getStyle: () => style, loadModel, deinterleave, disposeModel, createShadow, spawnRipple, gazeDir, showToast,
+  now: () => clock.getElapsedTime(),
+  releaseCache(prefixes) {
+    for (const k in modelCache) if (prefixes.some((pf) => k.startsWith(pf))) { disposeModel(modelCache[k]); delete modelCache[k]; }
+  },
+});
 
 function landBird(perch, faceYaw, audio) {
   birdHolder.position.copy(perch);
@@ -638,6 +671,11 @@ function landBird(perch, faceYaw, audio) {
     const id = pendingAnimal; pendingAnimal = null;
     clearTimeout(gaurTimer);
     gaurTimer = setTimeout(() => showGaur(id, true), GAUR_DELAY_MS);
+  }
+  if (pendingScene) {
+    const sid = pendingScene; pendingScene = null;
+    clearTimeout(gaurTimer);
+    gaurTimer = setTimeout(() => scenes.show(sid, true), GAUR_DELAY_MS);
   }
   if (audio) audio.play(soundUrl('land'));
 }
@@ -700,7 +738,20 @@ function drawVideoCover(ctx, w, h) {
   ctx.drawImage(video, (w - dw) / 2, (h - dh) / 2, dw, dh);
 }
 
+// ภาพหายาก: ถ่ายตอนช้างกำลังพ่นน้ำ (spraying) และปลายงวงอยู่ในกรอบ → คะแนนพิเศษ
+// (ยังไม่มีระบบคะแนนจริงในเกม — เก็บสถิติในมือถือ kyc_stats และใช้แต้มชั่วคราว RARE_BONUS)
+const RARE_BONUS = 50;
+function awardPhoto(rare) {
+  let st; try { st = JSON.parse(localStorage.getItem('kyc_stats') || 'null'); } catch { st = null; }
+  st = st || { photos: 0, rare: 0, points: 0 };
+  st.photos++;
+  if (rare) { st.rare++; st.points += RARE_BONUS; }
+  localStorage.setItem('kyc_stats', JSON.stringify(st));
+  if (rare) showBanner({ icon: 'star', title: 'ภาพหายาก!', sub: `${rare.label} +${RARE_BONUS} แต้มพิเศษ`, cls: 'rare' }, 6000);
+}
+
 shutter.addEventListener('click', async () => {
+  const rare = scenes ? scenes.rareMoment() : null;   // ตัดสินตามจังหวะที่กดชัตเตอร์
   renderer.render(scene, camera);
   const w = canvas.width, h = canvas.height;
   const out = document.createElement('canvas');
@@ -711,6 +762,7 @@ shutter.addEventListener('click', async () => {
 
   const blob = await new Promise((res) => out.toBlob(res, 'image/jpeg', 0.92));
   if (!blob) { showToast('ถ่ายรูปไม่สำเร็จ'); return; }
+  awardPhoto(rare);
   const file = new File([blob], `khao-yai-hornbill-${Date.now()}.jpg`, { type: 'image/jpeg' });
 
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -751,12 +803,14 @@ canvas.addEventListener('webglcontextrestored', () => { ctxState = 'restored'; s
 
 // เปิดแผงตรวจสอบด้วย ?debug=1 (ปิดด้วย ?debug=0) — ใช้หาสาเหตุภาพค้าง
 if (DEBUG) {
+  window.__kyc = { scenes: () => scenes };   // ให้สคริปต์ทดสอบ (tools/browser-check.mjs) อ่านสถานะฉากได้
   const d = document.createElement('div');
   d.id = 'debug';
   document.body.appendChild(d);
   const btns = document.createElement('div');
   btns.id = 'debugBtns';
   btns.innerHTML = '<button id="simApproach">จำลอง: ใกล้ถึง</button><button id="simArrive">จำลอง: ถึงจุด</button><button id="simExit">ออกจากจุด</button>'
+    + '<span class="br"></span><button id="simBanana">จำลอง: จุดกินกล้วย</button><button id="simPlay">จำลอง: จุดเล่นน้ำ</button>'
     + '<span class="br"></span><button data-p="d-">เกาะ ใกล้</button><button data-p="d+">เกาะ ไกล</button><button data-p="y+">เกาะ สูง</button><button data-p="y-">เกาะ ต่ำ</button>';
   btns.querySelectorAll('button[data-p]').forEach((b) => b.addEventListener('click', () => {
     const [k, sgn] = [b.dataset.p[0], b.dataset.p[1] === '+' ? 1 : -1];
@@ -769,13 +823,17 @@ if (DEBUG) {
   document.body.appendChild(btns);
   const fake = { name: 'จุดทดสอบ (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ พี่กระทิงกำลังลงมากินน้ำ', animal: 'gaur' };
   $('simApproach').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fake, gpsAudio); });
-  $('simExit').addEventListener('click', () => hideGaur());
+  $('simExit').addEventListener('click', () => { hideGaur(); if (scenes) scenes.hide(); });
+  const fakeBanana = { name: 'จุดกินกล้วยป่า (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ แม่ช้างกำลังกินกล้วยป่า', scene: 'elephant_banana' };
+  const fakePlay = { name: 'จุดเล่นน้ำ (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ ครอบครัวช้างกำลังเล่นน้ำ', scene: 'elephant_play' };
+  $('simBanana').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeBanana, gpsAudio); setTimeout(() => handleArrive(fakeBanana, gpsAudio), 1500); });
+  $('simPlay').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakePlay, gpsAudio); setTimeout(() => handleArrive(fakePlay, gpsAudio), 1500); });
   $('simArrive').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleArrive(fake, gpsAudio); });
   let last = performance.now();
   setInterval(() => {
     const now = performance.now(), sec = (now - last) / 1000; last = now;
     const m = renderer.info.memory;
-    d.textContent = `fps ${Math.round(frames / sec)} | sensor ${Math.round(orientEvents / sec)}/s | webgl ${ctxState} | tex ${m.textures} geo ${m.geometries} | ${style} | gaur ${gaurShown || '-'} | perch ${perchDist}/${perchY}`;
+    d.textContent = `fps ${Math.round(frames / sec)} | sensor ${Math.round(orientEvents / sec)}/s | webgl ${ctxState} | tex ${m.textures} geo ${m.geometries} | ${style} | gaur ${gaurShown || '-'} | scene ${(scenes && scenes.activeId()) || '-'} spray ${scenes && scenes.spraying() ? 1 : 0} | perch ${perchDist}/${perchY}`;
     frames = 0; orientEvents = 0;
   }, 1000);
 }

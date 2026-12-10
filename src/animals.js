@@ -21,6 +21,32 @@ export const ANIMALS = {
       real: { file: 'hornbill_real.glb', height: 0.8, motion: 'calm', fly: { file: 'hornbill_real_fly.glb' } },
     },
   },
+  // ช้าง: แม่ + ลูก (2 สไตล์) ใช้ ElephantAnimator (src/elephant.js) — ดูฉากใน src/elephantScenes.js
+  // TODO(BL): วางค่า params จากหน้าทดสอบที่ ele.params (แยก แม่/ลูก × cute/real) — {} = ใช้ค่าเริ่มต้น + เดางวงอัตโนมัติ
+  // height ยังเป็นค่าประมาณ (ช้างเอเชียตัวเมียสูงที่ไหล่ ~2.2–2.5 ม., ลูก ~1.1–1.4 ม.)
+  // ไฟล์: แม่ = elephant_mom_cute / elephant_real, ลูก = elephant_cute / elephant_calf_real (ผมตีความตามชื่อไฟล์ ถ้าสลับให้แก้ตรงนี้)
+  elephant: {
+    name: 'ช้างป่า',
+    styles: {
+      cute: { file: 'elephant_mom_cute.glb', height: 2.0, motion: 'still', ele: { params: {} } },
+      real: { file: 'elephant_real.glb', height: 2.6, motion: 'still', ele: { params: {} } },
+    },
+  },
+  elephant_calf: {
+    name: 'ลูกช้าง',
+    styles: {
+      cute: { file: 'elephant_cute.glb', height: 1.2, motion: 'still', ele: { params: {} } },
+      real: { file: 'elephant_calf_real.glb', height: 1.4, motion: 'still', ele: { params: {} } },
+    },
+  },
+  // ของประกอบฉาก (ไม่ใช่สัตว์): กอกล้วยป่า 3 ต้น กว้าง ≈ 2.07 เท่าของความสูง
+  wild_banana: {
+    name: 'กอกล้วยป่า',
+    styles: {
+      cute: { file: 'wild_banana.glb', height: 2.0, motion: 'still' },
+      real: { file: 'wild_banana.glb', height: 2.0, motion: 'still' },
+    },
+  },
   gaur: {
     name: 'กระทิง',
     styles: {

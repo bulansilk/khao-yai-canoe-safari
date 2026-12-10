@@ -1,4 +1,28 @@
 {
   "_note": "จุดเช็คพอยต์จริงของเขาใหญ่ใส่ที่นี่ (ไฟล์นี้เป็นสาธารณะ ห้ามใส่พิกัดบ้าน/ที่ทำงาน) จุดทดสอบส่วนตัวตั้งผ่าน ?test=lat,lng ในลิงก์ เก็บในมือถือเท่านั้น",
-  "checkpoints": []
+  "checkpoints": [
+    {
+      "id": "wild_banana",
+      "name": "จุดกินกล้วยป่า",
+      "lat": null,
+      "lng": null,
+      "radius": 30,
+      "approachRadius": 120,
+      "approachMessage": "ชู่!! เงียบๆ นะ แม่ช้างกำลังกินกล้วยป่า",
+      "scene": "elephant_banana",
+      "_todo": "ใส่พิกัดจริง (lat/lng) แล้วจุดนี้จะทำงาน — ตอนนี้เป็น null จึงถูกข้ามอยู่"
+    },
+    {
+      "id": "elephant_play",
+      "name": "จุดเล่นน้ำ",
+      "lat": null,
+      "lng": null,
+      "radius": 30,
+      "approachRadius": 120,
+      "approachMessage": "ชู่!! เงียบๆ นะ ครอบครัวช้างกำลังเล่นน้ำ",
+      "scene": "elephant_play",
+      "_todo": "ใส่พิกัดจริง (lat/lng) แล้วจุดนี้จะทำงาน — ตอนนี้เป็น null จึงถูกข้ามอยู่"
+    }
+  ],
+  "_fields": "id, name, lat, lng, radius (ม. ค่าเริ่มต้น 30), approachRadius (ม. ค่าเริ่มต้น 120), approachMessage, animal (เช่น gaur) หรือ scene (elephant_banana | elephant_play)"
 }

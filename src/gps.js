@@ -5,7 +5,10 @@ const EXIT_MARGIN = 10; // ต้องออกนอกวงเกิน radi
 
 // เปิดลิงก์ ?test=lat,lng ครั้งเดียว -> เก็บในมือถือ แล้วลบออกจาก URL (พิกัดส่วนตัวไม่ขึ้น GitHub)
 export function readTestPointFromUrl() {
-  const q = new URLSearchParams(location.search).get('test');
+  const params = new URLSearchParams(location.search);
+  const ts = params.get('testscene');
+  if (ts === 'clear') localStorage.removeItem('kyc_test_scene'); else if (ts) localStorage.setItem('kyc_test_scene', ts);
+  const q = params.get('test');
   if (q === 'clear') {
     localStorage.removeItem(TEST_KEY);
   } else if (q) {
@@ -14,7 +17,7 @@ export function readTestPointFromUrl() {
       localStorage.setItem(TEST_KEY, JSON.stringify({ lat, lng }));
     }
   }
-  if (q) history.replaceState(null, '', location.pathname);
+  if (q || ts) history.replaceState(null, '', location.pathname);
 }
 
 export function saveTestPoint(lat, lng) {
@@ -31,15 +34,22 @@ export function getPositionOnce() {
   );
 }
 
+// จุดทดสอบจะแสดงอะไรตอนถึงจุด: ?testscene=elephant_banana|elephant_play (จำในมือถือ) ไม่ตั้ง = กระทิง
+function testTarget() {
+  const sc = localStorage.getItem('kyc_test_scene');
+  return sc ? { scene: sc } : { animal: 'gaur' };
+}
+
 export async function loadCheckpoints(baseUrl) {
   let list = [];
   try {
     const r = await fetch(baseUrl + 'data/checkpoints.json', { cache: 'no-cache' });
-    list = (await r.json()).checkpoints || [];
+    // จุดที่ยังไม่มีพิกัดจริง (lat/lng เป็น null) เป็นแค่แม่แบบ — ข้ามไป ไม่งั้นระยะจะคำนวณเป็น NaN
+    list = ((await r.json()).checkpoints || []).filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng));
   } catch (e) { console.warn('โหลด checkpoints.json ไม่ได้', e); }
   try {
     const t = JSON.parse(localStorage.getItem(TEST_KEY) || 'null');
-    if (t) list.push({ id: 'test', name: 'จุดทดสอบ', lat: t.lat, lng: t.lng, radius: 30, approachRadius: 100, approachMessage: 'ชู่!! เงียบๆ นะ ใกล้ถึงจุดแล้ว มีเพื่อนตัวใหญ่กำลังมา', animal: 'gaur', type: 'test' });
+    if (t) list.push({ id: 'test', name: 'จุดทดสอบ', lat: t.lat, lng: t.lng, radius: 30, approachRadius: 100, approachMessage: 'ชู่!! เงียบๆ นะ ใกล้ถึงจุดแล้ว มีเพื่อนตัวใหญ่กำลังมา', type: 'test', ...testTarget() });
   } catch { /* ignore */ }
   return list;
 }
