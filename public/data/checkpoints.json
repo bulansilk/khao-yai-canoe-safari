@@ -45,7 +45,23 @@
       "approachRadius": 100,
       "approachMessage": "ใกล้ช่องแคบแล้ว เตรียมเก็บมือถือ ก้มหัวลอด",
       "_todo": "ใส่พิกัดกลางช่องแคบ + radius ให้ครอบคลุมช่วงที่ต้องก้มหัว — ในเขตนี้เกมปิดกล้องและแสดงคำเตือน"
+    },
+    {
+      "id": "tiger_secret",
+      "name": "รอยเท้าเสือ (จุดลับ)",
+      "lat": null,
+      "lng": null,
+      "radius": 30,
+      "approachRadius": 150,
+      "approachMessage": "ชู่!! เงียบมาก… มีรอยเท้าใหญ่ริมตลิ่ง",
+      "scene": "tiger_secret",
+      "hours": [
+        17,
+        22
+      ],
+      "chance": 0.03,
+      "_todo": "ใส่พิกัดจริง — hours = ช่วงชั่วโมงที่เสือออกมา (17:00–22:00), chance = โอกาสปรากฏต่อครั้ง (แผนเกม 1–3%) ; ต้องอยู่บนเส้นทางที่ถ่ายจากเรือได้ ไม่มีจุดให้ขึ้นฝั่ง"
     }
   ],
-  "_fields": "id, name, lat, lng, radius (ม. ค่าเริ่มต้น 30), approachRadius (ม. ค่าเริ่มต้น 120), approachMessage, animal (เช่น gaur) หรือ scene (elephant_banana | elephant_play | takong_log), fleeRadius (ม. เฉพาะ takong_log ค่าเริ่มต้น 8), type: \"strait\" = เขตช่องแคบ (ปิดกล้อง + เตือน)"
+  "_fields": "id, name, lat, lng, radius (ม. ค่าเริ่มต้น 30), approachRadius (ม. ค่าเริ่มต้น 120), approachMessage, animal (เช่น gaur) หรือ scene (elephant_banana | elephant_play | takong_log | tiger_secret), fleeRadius (ม. เฉพาะ takong_log ค่าเริ่มต้น 8), hours: [เริ่ม,สิ้นสุด) ชั่วโมงที่จุดทำงาน, chance: โอกาสปรากฏ 0–1 (จุดลับ), type: \"strait\" = เขตช่องแคบ (ปิดกล้อง + เตือน)"
 }

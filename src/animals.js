@@ -23,6 +23,15 @@ export const ANIMALS = {
       real: { file: 'hornbill_real.glb', height: 0.8, motion: 'calm', fly: { file: 'hornbill_real_fly.glb', wings: { params: {} } } },
     },
   },
+  // เสือโคร่ง (สัตว์ตำนาน จุดลับรอยเท้าเสือ ตอนเย็น-ค่ำ) — ตัวขยับ src/tiger.js, ฉาก src/tigerScene.js
+  //   จุดลับเสือ "สมจริงเท่านั้น" (แผนเกม) ฉากจึงใช้ real เสมอ ตัวน่ารักลงทะเบียนไว้ก่อน (ยังไม่ได้จูน params / ยังไม่มีฉากใช้)
+  tiger: {
+    name: 'เสือโคร่ง',
+    styles: {
+      cute: { file: 'tiger_cute.glb', length: 1.6, motion: 'still', tiger: { params: {} } },
+      real: { file: 'tiger_real.glb', length: 2.8, motion: 'still', tiger: { params: { headStart: 0.66, headEnd: 0.92 } } },
+    },
+  },
   // ตะกอง (Chinese water dragon): ตัวขยับ src/takong.js (ผงกหัว หางกระดิก ด้วยการดัด vertex) — ฉากอยู่ที่ src/takongScene.js
   //   length = ความยาวตัวจริงตามแนวนอนสุดท้าย (เมตร) ใช้แทน height เพราะตัวแบน ; tint = คูณสีพื้นผิว (สมจริง: เขียวเข้มขึ้นเล็กน้อย)
   takong: {

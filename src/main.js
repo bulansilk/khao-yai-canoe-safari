@@ -12,6 +12,7 @@ import '@fontsource/noto-sans-thai/thai-700.css';
 import { QuadrupedAnimator } from './drink.js';
 import { createScenes } from './elephantScenes.js';
 import { createTakongScene } from './takongScene.js';
+import { createTigerScene } from './tigerScene.js';
 import { createHub } from './sceneHub.js';
 import { WingFlapper, LandingFlight } from './wings.js';
 import { ANIMALS, MOTIONS, STYLES } from './animals.js';
@@ -383,8 +384,21 @@ function showBanner({ icon, title, sub, cls }, ms) {
 }
 
 // ใกล้ถึงจุด: เสียงเบาๆ + ข้อความ (กำหนดต่อจุดได้ใน checkpoints.json: approachMessage / approachRadius)
+// จุดลับ: ปลดล็อกตามเวลา (hours: [เริ่ม, สิ้นสุด) ชั่วโมงของมือถือ ข้ามเที่ยงคืนได้) และโอกาสปรากฏ (chance 0–1)
+function hourOk(c) {
+  if (!Array.isArray(c.hours)) return true;
+  const h = new Date().getHours(), [a, b] = c.hours;
+  return a <= b ? (h >= a && h < b) : (h >= a || h < b);
+}
+function visitAllowed(c) {
+  if (!hourOk(c)) { showToast('มีรอยเท้าใหญ่ริมตลิ่ง… ลองกลับมาตอนเย็นนะ'); return false; }
+  if (typeof c.chance === 'number' && Math.random() >= c.chance) return false;   // ไม่ออกมาคราวนี้ (เงียบๆ ไม่บอกอะไร)
+  return true;
+}
+
 function handleApproach(c, audio) {
   if (straitOn) return;
+  if (!hourOk(c)) return;                   // จุดลับที่ยังไม่ถึงเวลา: ไม่บอกใบ้
   audio.soft();
   audio.play(soundUrl('call'));
   showBanner({ icon: 'hush', title: c.approachMessage || 'ใกล้ถึง ' + c.name + ' แล้ว', cls: 'approach' }, 8000);
@@ -429,9 +443,10 @@ function preloadScene(sceneId) {
 // ถึงจุด: เสียงกริ่ง + ข้อความ + นกบินมาเกาะหัวเรือ
 function handleArrive(c, audio) {
   if (straitOn) return;
+  if (!visitAllowed(c)) return;
   audio.chime();
   showBanner({ icon: 'canoe', title: 'ถึงจุดแล้ว! ' + c.name, sub: 'หยุดพายก่อน แล้วยกกล้อง', cls: 'arrive' }, 7000);
-  startFlight(audio, c.scene === 'takong_log' ? -0.5 : 0);   // จุดตะกอง: นกเกาะเยื้องขวา (ลบ = ขวา) ไม่บังขอนไม้ที่ต้องเล็ง
+  startFlight(audio, ['takong_log', 'tiger_secret'].includes(c.scene) ? -0.5 : 0);   // จุดตะกอง/เสือ: นกเกาะเยื้องขวา (ลบ = ขวา) ไม่บังสิ่งที่ผู้เล่นต้องเล็ง/ถ่าย
   // สัตว์ประจำจุด (เช่น กระทิงกินน้ำ) ปรากฏหลังนกลงเกาะ — ถ้านกไม่มีท่าบิน landBird ก็จะเรียกทันที
   hideGaur();   // เคลียร์ของเก่า (และคิวเก่า) ก่อน แล้วค่อยตั้งคิวใหม่ — ห้ามสลับลำดับ ไม่งั้นคิวถูกล้างทิ้ง
   if (scenes) scenes.hide();
@@ -678,13 +693,14 @@ const sceneCtx = {
   releaseCache(prefixes) {
     for (const k in modelCache) if (prefixes.some((pf) => k.startsWith(pf))) { disposeModel(modelCache[k]); delete modelCache[k]; }
   },
+  sound: (name) => { if (gpsAudio) gpsAudio.play(import.meta.env.BASE_URL + 'sounds/' + name + '.mp3'); },   // เสียง (ไม่มีไฟล์ = เงียบ)
   setLogHint: (on) => { logPlace.hidden = !on; },                       // ข้อความ "เล็งที่ขอนไม้แล้วแตะ"
   setTimer: (frac) => {                                                  // แถบเวลาที่เหลือก่อนตะกองหนี
     timerBar.hidden = frac == null;
     if (frac != null) timerBar.firstElementChild.style.width = (frac * 100).toFixed(1) + '%';
   },
 };
-scenes = createHub([createScenes(sceneCtx), createTakongScene(sceneCtx)]);
+scenes = createHub([createScenes(sceneCtx), createTakongScene(sceneCtx), createTigerScene(sceneCtx)]);
 logPlace.addEventListener('click', () => scenes.tap());
 
 function landBird(perch, faceYaw, audio) {
@@ -829,7 +845,7 @@ canvas.addEventListener('webglcontextrestored', () => { ctxState = 'restored'; s
 
 // เปิดแผงตรวจสอบด้วย ?debug=1 (ปิดด้วย ?debug=0) — ใช้หาสาเหตุภาพค้าง
 if (DEBUG) {
-  window.__kyc = { scenes: () => scenes, takong: () => { const t = scenes.impl((i) => i.animator); return t ? t.animator() : null; }, tk: () => scenes.impl((i) => i.animator), strait: () => ({ on: straitOn, paused, camEnabled: camTracks().map((t) => t.enabled) }), flight: () => (flight ? { mode: flight.wings.mode, t: +flight.lf.t.toFixed(2) } : null) };   // ให้สคริปต์ทดสอบ (tools/browser-check.mjs) อ่านสถานะฉากได้
+  window.__kyc = { scenes: () => scenes, takong: () => { const t = scenes.impl((i) => i.animator); return t ? t.animator() : null; }, tk: () => scenes.impl((i) => i.animator), tg: () => scenes.impl((i) => i.tigerAnimator), arrive: (c) => handleArrive(c, gpsAudio), strait: () => ({ on: straitOn, paused, camEnabled: camTracks().map((t) => t.enabled) }), flight: () => (flight ? { mode: flight.wings.mode, t: +flight.lf.t.toFixed(2) } : null) };   // ให้สคริปต์ทดสอบ (tools/browser-check.mjs) อ่านสถานะฉากได้
   const d = document.createElement('div');
   d.id = 'debug';
   document.body.appendChild(d);
@@ -837,6 +853,7 @@ if (DEBUG) {
   btns.id = 'debugBtns';
   btns.innerHTML = '<button id="simApproach">จำลอง: ใกล้ถึง</button><button id="simArrive">จำลอง: ถึงจุด</button><button id="simExit">ออกจากจุด</button>'
     + '<span class="br"></span><button id="simBanana">จำลอง: จุดกินกล้วย</button><button id="simPlay">จำลอง: จุดเล่นน้ำ</button>'
+    + '<span class="br"></span><button id="simTiger">จำลอง: เสือโคร่ง</button><button id="simTigerLook">เสือ: ไปช่วงมอง</button>'
     + '<span class="br"></span><button id="simTakong">จำลอง: จุดตะกอง</button><button id="simTakongNear">ตะกอง: เข้าใกล้เกิน</button><button id="simStrait">เข้าช่องแคบ</button><button id="simStraitOut">ผ่านช่องแคบ</button>'
     + '<span class="br"></span><button data-p="d-">เกาะ ใกล้</button><button data-p="d+">เกาะ ไกล</button><button data-p="y+">เกาะ สูง</button><button data-p="y-">เกาะ ต่ำ</button>';
   btns.querySelectorAll('button[data-p]').forEach((b) => b.addEventListener('click', () => {
@@ -851,6 +868,9 @@ if (DEBUG) {
   const fake = { name: 'จุดทดสอบ (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ พี่กระทิงกำลังลงมากินน้ำ', animal: 'gaur' };
   $('simApproach').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fake, gpsAudio); });
   $('simExit').addEventListener('click', () => { hideGaur(); if (scenes) scenes.hide(); });
+  const fakeTiger = { name: 'รอยเท้าเสือ (จำลอง)', approachMessage: 'ชู่!! เงียบมาก… มีรอยเท้าใหญ่ริมตลิ่ง', scene: 'tiger_secret' };
+  $('simTiger').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeTiger, gpsAudio); setTimeout(() => handleArrive(fakeTiger, gpsAudio), 1500); });
+  $('simTigerLook').addEventListener('click', () => { const tg = scenes.impl((i) => i.tigerAnimator); if (tg) tg.debugT(13.2); });
   const fakeTakong = { name: 'จุดตะกอง (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ ตะกองกำลังผึ่งแดดอยู่บนขอนไม้ ค่อยๆ เข้าไป', scene: 'takong_log' };
   $('simTakong').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeTakong, gpsAudio); setTimeout(() => handleArrive(fakeTakong, gpsAudio), 1500); });
   $('simTakongNear').addEventListener('click', () => { const tk = scenes.impl((i) => i.fleeIfActive); if (tk) tk.fleeIfActive('close'); });
