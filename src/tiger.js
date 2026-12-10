@@ -1,14 +1,17 @@
 // tiger.js — Khao Yai Canoe Safari
-// "Walk in, lie down, lick paw" sequence for rig-less tiger GLBs.
-//   walk model : tiger_real.glb / tiger_cute.glb        (standing pose)
-//   lie model  : tiger_lie_real.glb / tiger_lie_cute.glb (lying + paw at mouth)
-// Walking = procedural leg swing on the standing mesh (diagonal gait, shoulder/hip
-// sway, head bob, tail swing). Lying = procedural lick (head + raised paw bob),
-// look-around, tail-tip flick, breathing. Walk -> lie uses a crouch + cross-fade.
+// Tiger checkpoint: walk in -> lie down and sleep -> wake up and look at the player.
+//   walk  : tiger_real.glb / tiger_cute.glb               (standing)
+//   sleep : tiger_sleep_real.glb / tiger_sleep_cute.glb   (lying, chin on paws, eyes shut)
+//   alert : tiger_alert_real.glb / tiger_alert_cute.glb   (lying, head up, eyes open)
+// Only big, separate parts move (whole legs, whole head, tail), so motion stays smooth.
 //
 //   import { TigerScene } from './anim/tiger.js';
-//   const t = new TigerScene(walkGltf.scene, lieGltf.scene, { from, to, params });
-//   scene.add(t.group);  t.start();  // in loop: t.update(dt)
+//   const t = new TigerScene(walk.scene, sleep.scene, alert.scene, { from, to, params });
+//   parent.add(t.group); t.start();          // walks in, then sleeps
+//   t.wake(); t.sleep();                     // call when the player comes near / leaves
+//   t.lookAt(cameraWorldPos);                // alert tiger turns its head to the player
+//   t.update(dt) every frame.  t.state: 'idle'|'walk'|'settle'|'sleep'|'waking'|'alert'|'dozing'
+// All three models must be normalised the same way first (same length, feet at y=0, centred).
 import * as THREE from 'three';
 
 export const TIGER_DEFAULTS = {
@@ -26,12 +29,16 @@ export const TIGER_DEFAULTS = {
   headBob: 4,           // deg
   headStart: 0.78,
   tailT: 0.08, tailSwing: 18,
-  // lying
-  lickHead: 0.6,        // lie model: head region starts at this t (from the tail)
-  lickAmp: 7,           // deg head nod per lick
-  lickRate: 2.2,        // licks per second
-  pawY: 0.55,           // lie model: raised paw is above this height in the front part
-  breathe: 0.012,
+  // lying models
+  sleepFlip: false, alertFlip: false,
+  sleepTurn: 0, alertTurn: 0,   // extra yaw (deg) to line the lying models up with the walk model
+  lieHead: 0.72,        // alert model: head starts at this t (0 tail .. 1 nose)
+  lieHeadY: 0.35,       // alert model: head is above this height (keeps front legs still)
+  lookMax: 35,          // deg the alert head can turn
+  lookSpeed: 1.5,
+  breathe: 0.015,
+  tailFlick: 14,        // deg, tail tip twitch
+  fade: 1.0,            // seconds for sleep <-> alert cross-fade
 };
 
 const smooth = (a, b, x) => { if (a === b) return x >= b ? 1 : 0; let t = (x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
@@ -90,57 +97,77 @@ class Deformer {
 }
 
 export class TigerScene {
-  constructor(walkRoot, lieRoot, opts = {}) {
+  constructor(walkRoot, sleepRoot, alertRoot, opts = {}) {
     this.p = { ...TIGER_DEFAULTS, ...(opts.params || {}) };
     this.group = new THREE.Group();
-    this.walkHolder = new THREE.Group(); this.lieHolder = new THREE.Group();
-    this.walkHolder.add(walkRoot); this.lieHolder.add(lieRoot); this.group.add(this.walkHolder, this.lieHolder);
-    this.walk = new Deformer(walkRoot, this.p.flip); this.lie = new Deformer(lieRoot, this.p.lieFlip);
+    this.models = {};
+    for (const [k, r] of [['walk', walkRoot], ['sleep', sleepRoot], ['alert', alertRoot]]) {
+      const h = new THREE.Group(); h.add(r); this.group.add(h);
+      this.models[k] = new Deformer(r, k === 'walk' ? this.p.flip : this.p[k + 'Flip']);
+    }
     this.from = (opts.from || new THREE.Vector3(-3, 0, -3)).clone(); this.to = (opts.to || new THREE.Vector3(0, 0, 0)).clone();
     this._fixFacing();
-    this.state = 'idle'; this.t = 0; this.time = 0; this.look = 0; this.onLick = null;
-    this.lie.setOpacity(0);
+    this.state = 'idle'; this.t = 0; this.time = 0; this.yaw = 0; this.yawTarget = 0; this._look = null;
+    this.models.sleep.setOpacity(0); this.models.alert.setOpacity(0);
   }
   _fixFacing() {
-    // make each model's forward point to +Z inside its holder
-    const q1 = new THREE.Quaternion().setFromUnitVectors(this.walk.forward(), new THREE.Vector3(0, 0, 1));
-    const q2 = new THREE.Quaternion().setFromUnitVectors(this.lie.forward(), new THREE.Vector3(0, 0, 1));
-    this.walk.root.quaternion.premultiply(q1); this.lie.root.quaternion.premultiply(q2);
-    this.lie.root.rotation.y += this.p.lieTurn * D2R;
-  }
-  setParams(p) {
-    const flipChanged = p.flip !== undefined || p.lieFlip !== undefined || p.lieTurn !== undefined;
-    Object.assign(this.p, p);
-    if (flipChanged) {
-      this.walk.root.quaternion.identity(); this.lie.root.quaternion.identity();
-      this.walk.setFlip(this.p.flip); this.lie.setFlip(this.p.lieFlip); this._fixFacing();
+    const z = new THREE.Vector3(0, 0, 1);
+    for (const k of ['walk', 'sleep', 'alert']) {
+      const d = this.models[k]; d.root.quaternion.setFromUnitVectors(d.forward(), z);
+      if (k !== 'walk') d.root.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), this.p[k + 'Turn'] * D2R);
     }
   }
-  start() { this.state = 'walk'; this.t = 0; this.walk.setOpacity(1); this.lie.setOpacity(0); this.group.position.copy(this.from); }
+  setParams(p) {
+    Object.assign(this.p, p);
+    if (['flip', 'sleepFlip', 'alertFlip', 'sleepTurn', 'alertTurn'].some((k) => k in p)) {
+      this.models.walk.setFlip(this.p.flip); this.models.sleep.setFlip(this.p.sleepFlip); this.models.alert.setFlip(this.p.alertFlip);
+      this._fixFacing();
+    }
+  }
+  _show(k, o) { this.models[k].setOpacity(o); }
+  start() {
+    this.state = 'walk'; this.t = 0; this._show('walk', 1); this._show('sleep', 0); this._show('alert', 0);
+    this.group.position.copy(this.from);
+  }
+  /** player came near: wake up and look at them */
+  wake() { if (this.state === 'sleep' || this.state === 'dozing' || this.state === 'settle') { this.state = 'waking'; this.t = 0; } }
+  /** player left: go back to sleep */
+  sleep() { if (this.state === 'alert' || this.state === 'waking') { this.state = 'dozing'; this.t = 0; } }
+  /** world position the alert tiger should look at (e.g. the camera); null = look around */
+  lookAt(v) { this._look = v ? v.clone() : null; }
 
   update(dt) {
     const p = this.p; this.time += dt; this.t += dt;
     const dir = this.to.clone().sub(this.from); const dist = dir.length(); dir.normalize();
-    const yaw = Math.atan2(dir.x, dir.z); this.group.rotation.y = yaw;
-    let gait = 0, crouch = 0, walkPhase = this.time * p.stepRate * Math.PI * 2;
+    this.group.rotation.y = Math.atan2(dir.x, dir.z);
+    const ph = this.time * p.stepRate * Math.PI * 2;
     if (this.state === 'walk') {
-      const len = this.walk.Lb * this.walk.root.scale.x; // approx world length
+      const len = this.models.walk.Lb * this.models.walk.root.scale.x;
       const travelled = Math.min(dist, this.t * p.walkSpeed * len);
-      const slow = smooth(dist, dist - len * 0.6, travelled); // slow down near the end
-      gait = 0.35 + 0.65 * slow;
+      const gait = 0.35 + 0.65 * smooth(dist, dist - len * 0.6, travelled);
       this.group.position.copy(this.from).addScaledVector(dir, travelled);
+      this._poseWalk(ph, gait, 0);
       if (travelled >= dist - 1e-3) { this.state = 'settle'; this.t = 0; }
     } else if (this.state === 'settle') {
-      const k = Math.min(1, this.t / 1.4); crouch = ease(Math.min(1, k * 1.6)); gait = 0.2 * (1 - k);
-      this.walk.setOpacity(1 - smooth(0.45, 1, k)); this.lie.setOpacity(smooth(0.35, 0.9, k));
-      if (k >= 1) { this.state = 'lick'; this.t = 0; }
+      const k = Math.min(1, this.t / 1.6);
+      this._poseWalk(ph, 0.2 * (1 - k), ease(Math.min(1, k * 1.6)));
+      this._show('walk', 1 - smooth(0.45, 1, k)); this._show('sleep', smooth(0.35, 0.9, k));
+      this._poseSleep();
+      if (k >= 1) { this.state = 'sleep'; this.t = 0; }
+    } else if (this.state === 'sleep') {
+      this._poseSleep();
+    } else if (this.state === 'waking' || this.state === 'dozing') {
+      const k = Math.min(1, this.t / p.fade), toAlert = this.state === 'waking';
+      const a = toAlert ? ease(k) : 1 - ease(k);
+      this._show('alert', a); this._show('sleep', 1 - a);
+      this._poseSleep(); this._poseAlert(dt);
+      if (k >= 1) { this.state = toAlert ? 'alert' : 'sleep'; this.t = 0; }
+    } else if (this.state === 'alert') {
+      this._poseAlert(dt);
     }
-    if (this.state === 'walk' || this.state === 'settle') this._poseWalk(walkPhase, gait, crouch);
-    if (this.state === 'settle' || this.state === 'lick') this._poseLie();
   }
-
   _poseWalk(ph, gait, crouch) {
-    const p = this.p, d = this.walk, F = d.F, o = [0, 0, 0];
+    const p = this.p, d = this.models.walk, F = d.F, o = [0, 0, 0];
     const K = [F[1] * 0 - F[2] * 1, F[2] * 0 - F[0] * 0, F[0] * 1 - F[1] * 0]; // F x U  -> lateral axis
     const k = [-K[0], -K[1], -K[2]]; // +angle swings a leg forward
     const fl = d.pt(p.frontLeg + 0.08, p.hipY), bl = d.pt(p.backLeg - 0.08, p.hipY), hp = d.pt(p.headStart, 0.7), tp = d.pt(0, 0.75);
@@ -175,30 +202,41 @@ export class TigerScene {
     });
   }
 
-  _poseLie() {
-    const p = this.p, d = this.lie, F = d.F, o = [0, 0, 0], k = [F[2], 0, -F[0]]; // nod axis (lateral)
-    const tm = this.time;
-    // look around now and then, otherwise lick
-    const cyc = tm % 9; const looking = cyc > 6.5;
-    const lick = looking ? 0 : Math.max(0, Math.sin(tm * p.lickRate * Math.PI * 2));
-    if (!looking && this.onLick && lick > 0.98 && !this._licked) { this._licked = true; this.onLick(); } if (lick < 0.5) this._licked = false;
-    const nod = -p.lickAmp * D2R * lick, yaw = looking ? Math.sin((cyc - 6.5) / 2.5 * Math.PI * 2) * 25 * D2R : 0;
-    const hp = d.pt(p.lickHead, 0.45), breathe = 1 + p.breathe * Math.sin(tm * 1.8);
-    const tp = d.pt(0, 0.2), flick = Math.sin(tm * 3) * 25 * D2R * smooth(0.4, 1, Math.sin(tm * 0.7));
-    const cy = d.box.min.y;
+  _poseSleep() {
+    const p = this.p, d = this.models.sleep, tm = this.time;
+    const br = 1 + p.breathe * Math.sin(tm * 1.3); // slow sleepy breathing
+    const tp = d.pt(0.05, 0.1), o = [0, 0, 0], cy = d.box.min.y;
+    const flick = p.tailFlick * D2R * Math.sin(tm * 2.5) * Math.max(0, Math.sin(tm * 0.4)); // occasional twitch
     d.apply((pt, i, x) => {
       const t = pt.T[i], y = pt.Y[i];
-      const wh = smooth(p.lickHead, p.lickHead + 0.12, t);
-      // the raised paw moves with the head while licking (paw sits high in the front)
-      const paw = (t > p.lickHead - 0.05 && y > p.pawY * 0.6 && y < p.pawY + 0.2) ? 0.6 : 0;
-      const w = Math.max(wh, paw * (1 - wh));
-      if (w > 0) {
-        rot(x[0] - hp[0], x[1] - hp[1], x[2] - hp[2], k[0], k[1], k[2], nod * w, o);
-        rot(o[0], o[1], o[2], 0, 1, 0, yaw * wh, o); x[0] = o[0] + hp[0]; x[1] = o[1] + hp[1]; x[2] = o[2] + hp[2];
-      }
-      const wt = 1 - smooth(0.02, 0.12, t);
+      if (t > 0.15 && t < 0.8) x[1] = cy + (x[1] - cy) * (1 + (br - 1) * y);
+      const wt = 1 - smooth(0.02, 0.14, t);
       if (wt > 0) { rot(x[0] - tp[0], x[1] - tp[1], x[2] - tp[2], 0, 1, 0, flick * wt * wt, o); x[0] = o[0] + tp[0]; x[1] = o[1] + tp[1]; x[2] = o[2] + tp[2]; }
-      if (t > 0.15 && t < 0.75) x[1] = cy + (x[1] - cy) * (1 + (breathe - 1) * y);
+    });
+  }
+
+  _poseAlert(dt) {
+    const p = this.p, d = this.models.alert, tm = this.time, o = [0, 0, 0], cy = d.box.min.y;
+    // where to look: the player if given, otherwise a slow look-around
+    if (this._look) {
+      const local = this.group.worldToLocal(this._look.clone());
+      this.yawTarget = Math.max(-p.lookMax, Math.min(p.lookMax, Math.atan2(local.x, local.z) / D2R));
+    } else {
+      const c = tm % 8; this.yawTarget = c < 2.5 ? 0 : c < 4.5 ? p.lookMax * 0.8 : c < 6 ? -p.lookMax * 0.7 : 0;
+    }
+    this.yaw += (this.yawTarget - this.yaw) * Math.min(1, dt * p.lookSpeed * 2);
+    const hp = d.pt(p.lieHead, p.lieHeadY + 0.1), yaw = this.yaw * D2R;
+    const br = 1 + p.breathe * 0.7 * Math.sin(tm * 1.8), tp = d.pt(0.05, 0.1);
+    const flick = p.tailFlick * D2R * Math.sin(tm * 3.2);
+    // the walk/alert models face +Z after _fixFacing, but Deformer works in the model's own frame,
+    // so turn around its vertical axis (same in both frames)
+    d.apply((pt, i, x) => {
+      const t = pt.T[i], y = pt.Y[i];
+      const wh = smooth(p.lieHead, p.lieHead + 0.1, t) * smooth(p.lieHeadY, p.lieHeadY + 0.12, y);
+      if (wh > 0) { rot(x[0] - hp[0], x[1] - hp[1], x[2] - hp[2], 0, 1, 0, yaw * wh, o); x[0] = o[0] + hp[0]; x[1] = o[1] + hp[1]; x[2] = o[2] + hp[2]; }
+      if (t > 0.15 && t < 0.7) x[1] = cy + (x[1] - cy) * (1 + (br - 1) * y);
+      const wt = 1 - smooth(0.02, 0.14, t);
+      if (wt > 0) { rot(x[0] - tp[0], x[1] - tp[1], x[2] - tp[2], 0, 1, 0, flick * wt * wt, o); x[0] = o[0] + tp[0]; x[1] = o[1] + tp[1]; x[2] = o[2] + tp[2]; }
     });
   }
 }

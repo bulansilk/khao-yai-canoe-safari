@@ -13,9 +13,10 @@ export const STYLES = ['cute', 'real'];
 export const STYLE_LABEL = { cute: 'น่ารัก', real: 'สมจริง' };
 
 // พารามิเตอร์ TigerScene แยกไว้ให้ BL จูน (ดูค่าทั้งหมดและความหมายที่ TIGER_DEFAULTS ใน src/tiger.js)
-// cute: ค่าจากหน้าทดสอบของ BL ; real: ยังไม่ได้จูน = ค่าเริ่มต้น ; lieTurn (องศา) แก้ทิศถ้าหันผิดตอนเปลี่ยนเป็นท่านอน
+// cute: ค่าจากหน้าทดสอบของ BL ; real: ยังไม่ได้จูน = ค่าเริ่มต้น ; sleepTurn / alertTurn (องศา) แก้ทิศถ้าหันผิดตอนเปลี่ยนเป็นท่านอน
+// (lickHead ของเวอร์ชันเก่าเลิกใช้แล้ว — เวอร์ชันใหม่ใช้ lieHead ซึ่งเป็นตำแหน่งหัวของโมเดลตื่น ใช้ค่าเริ่มต้นไปก่อน)
 export const TIGER_PARAMS = {
-  cute: { legTop: 0.38, headStart: 0.7, lickHead: 0.55, walkSpeed: 0.45 },
+  cute: { legTop: 0.38, headStart: 0.7, walkSpeed: 0.45 },
   real: {},
 };
 
@@ -67,14 +68,16 @@ export const ANIMALS = {
           mouth: [0, 0.36, 0.34], armRad: 0.17, neck: [0, 0.3, -0.12], neckY: 0.3, headMaxX: 0.42, breathOrigin: [0, -0.95, 0.4], reach: 0.24, eatBow: 25, eatTurn: 10 } } },
     },
   },
-  // เสือโคร่ง (จุดลับรอยเท้าเสือ ตอนเย็น-ค่ำ): เดินจากตลิ่งมานอนเลียมือวนไป — คลาส TigerScene ใน src/tiger.js (BL), ฉากใน src/tigerScene.js
-  //   file = โมเดลเดิน (ยืน), lie.file = โมเดลนอนเลียมือ (สลับตามสไตล์) ; length = ความยาวแนวนอนของทั้งสองโมเดล (เมตร) normalize ให้เท่ากัน
+  // เสือโคร่ง (จุดลับรอยเท้าเสือ ตอนเย็น-ค่ำ): เดินจากตลิ่งมานอนหลับ — ผู้เล่นเข้าใกล้ (GPS) แล้วตื่นขึ้นมามองกล้อง
+  //   คลาส TigerScene ใน src/tiger.js (BL), ฉากใน src/tigerScene.js
+  //   file = โมเดลเดิน (ยืน), sleep.file = นอนหลับ, alert.file = นอนเงยหน้าตื่น (สลับตามสไตล์) ; length = ความยาวแนวนอนของทั้งสามโมเดล (เมตร) normalize ให้เท่ากัน
+  //   wakeRadius / sleepRadius = ระยะ GPS (ม.) ที่เสือตื่น / กลับไปหลับ (sleepRadius > wakeRadius กันกระพริบ)
   //   params = TIGER_PARAMS ด้านบน (แยกไว้ให้ BL จูน) ; ถ้าเสือหันผิดทางตอนเปลี่ยนเป็นท่านอน ปรับ lieTurn (องศา)
   tiger: {
     name: 'เสือโคร่ง',
     styles: {
-      cute: { file: 'tiger_cute.glb', lie: { file: 'tiger_lie_cute.glb' }, length: 1.7, motion: 'still', tiger: { params: TIGER_PARAMS.cute } },
-      real: { file: 'tiger_real.glb', lie: { file: 'tiger_lie_real.glb' }, length: 2.6, motion: 'still', tiger: { params: TIGER_PARAMS.real } },
+      cute: { file: 'tiger_cute.glb', sleep: { file: 'tiger_sleep_cute.glb' }, alert: { file: 'tiger_alert_cute.glb' }, length: 1.7, motion: 'still', tiger: { params: TIGER_PARAMS.cute, wakeRadius: 15, sleepRadius: 23 } },
+      real: { file: 'tiger_real.glb', sleep: { file: 'tiger_sleep_real.glb' }, alert: { file: 'tiger_alert_real.glb' }, length: 2.6, motion: 'still', tiger: { params: TIGER_PARAMS.real, wakeRadius: 15, sleepRadius: 23 } },
     },
   },
   // ตะกอง (Chinese water dragon): ตัวขยับ src/takong.js (ผงกหัว หางกระดิก ด้วยการดัด vertex) — ฉากอยู่ที่ src/takongScene.js
