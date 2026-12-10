@@ -65,14 +65,20 @@
 | `src/takongScene.js` | จุดตะกองผึ่งแดดบนขอนไม้: เล็ง+แตะวาง, จับเวลา, กระโดดน้ำหนี, น้ำกระเซ็น, ภาพหายาก |
 | `src/sceneHub.js` | รวมฉากหลายชนิด (ช้าง + ตะกอง) ให้ `main.js` เรียกทางเดียว (`scenes.has/show/hide/tap/...`) |
 | `public/models/takong_cute.glb`, `takong_real.glb` | ตะกอง 2 สไตล์ (10,000 หน้า ไม่มีกระดูก หัว +Z ย่อพื้นผิว 1024 แล้ว) |
-| `src/tiger.js` | `TigerScene` เสือเดิน→หมอบ→นอนเลียมือ (ดัด vertex) — BL วางไฟล์นี้เอง (อยู่ที่ `src/` ไม่ใช่ `src/anim/`) |
-| `src/tigerScene.js` | ฉากจุดลับเสือ: วาง from/to บนตลิ่ง, สลับสไตล์, ภาพหายากตอนเลียมือ |
-| `public/models/tiger_{cute,real}.glb`, `tiger_lie_{cute,real}.glb` | เสือเดิน + เสือนอนเลียมือ 2 สไตล์ (10,000 หน้า ไม่มีกระดูก ย่อพื้นผิว 1024 แล้ว) |
+| `src/tiger.js` | `TigerScene(walk, sleep, alert)` เสือเดิน→หมอบ→นอนหลับ→ตื่นมองผู้เล่น (ดัด vertex; `wake()/sleep()/lookAt()`) — BL วางไฟล์นี้เอง (อยู่ที่ `src/`) |
+| `src/tigerScene.js` | ฉากจุดลับเสือ: from/to บนตลิ่ง, ตื่น/หลับด้วยระยะ GPS (`setGpsDistance`: ใกล้ ≤15 ม. ตื่น, ไกล ≥23 ม. หลับ — ตั้งใน `ANIMALS.tiger.styles.*.tiger.wakeRadius/sleepRadius`), ภาพหายากตอนตื่นมองกล้อง |
+| `public/models/tiger_{cute,real}.glb`, `tiger_sleep_*.glb`, `tiger_alert_*.glb` | เสือเดิน / นอนหลับ / นอนตื่น 2 สไตล์ (ย่อพื้นผิว 1024; ต้นฉบับ 2048 สำรองที่ `assets/animals/original-2048/`) |
 | `src/alert.js` | ท่าเงยหัวหูตั้งระวังภัยเป็นระยะ (`AlertBehavior` + `EarPerk`) + ตัวช่วยแก้ `QuadrupedAnimator` (`fixAxis`, `limitHeadByHeight`, `setMuzzle`) — **Claude เขียนเอง ไม่ได้แก้ drink.js ของ BL** |
 | `public/models/deer_cute.glb`, `deer_real.glb` | กวางม้า 2 สไตล์ (10,000 หน้า ไม่มีกระดูก หัว +Z ย่อพื้นผิว 1024 แล้ว) |
 | `src/macaque.js` | `MacaqueFamily` แม่ลิงหาเหาให้ลูก: แขนแหวกขน/ยกมือกินเหา, หัวแม่ก้มเงย, ลูกหายใจ (ดัด vertex) — **Claude เขียนเอง ไม่ใช่ไฟล์ของ BL** |
 | `src/macaqueScene.js` | ฉากจุดลิงกัง (`macaque_family`) + ภาพครอบครัวลิง |
 | `public/models/macaque_grooming_cute.glb`, `macaque_grooming_real.glb` | แม่+ลูกลิงในโมเดลเดียว (10,000 หน้า ไม่มีกระดูก ย่อพื้นผิว 1024 แล้ว) |
+| `assets/ui/*.png` | ภาพ UI ต้นฉบับจาก AI (cover, logo, icon, buttons/rewards/zone_items/stamps sheet) — ห้ามแก้ ตัดใหม่ด้วยสคริปต์ |
+| `tools/slice-ui.py` | ตัดชีตเป็นชิ้น + ลบพื้นขาวให้โปร่งใส + ทำไอคอนแอป → `public/ui/` (รันซ้ำได้: `python tools/slice-ui.py` ต้องมี Pillow/numpy/scipy) |
+| `public/ui/` | ภาพ UI ที่ใช้จริง: `btn_wood/green/orange` (ปุ่มยาว ไม่มีข้อความ), `icon_*` (ปุ่มกลมเมนู), `reward_*`, `zone_*`, `stamp_*` (`spare_*` = สำรอง), `cover.jpg`, `logo.png`, `icon-180/192/512.png` |
+| `public/manifest.webmanifest` | PWA manifest (ไอคอน 192/512, standalone) · `apple-touch-icon` = `ui/icon-180.png` ใน index.html |
+| `src/collection.js` | รายการไอเทม 9 + ไอเทมโซน 6 + แสตมป์ 6 + ที่เก็บ localStorage (`collect(kind,id)`) — **ยังไม่มีจุดในเกมที่เรียก `collect` จริง** |
+| `src/menu.js` | ปุ่มเมนูกลม (กล่องไอเทม/สมุดแสตมป์) + 2 หน้าเต็มจอ; ของที่ยังไม่ได้เป็นเงาเทา `???` |
 | `src/animals.js` | รายชื่อสัตว์ + ความสูง + ท่าทางด้วยโค้ด — เพิ่มสัตว์ใหม่ที่นี่ที่เดียว |
 
 ## โมเดลสัตว์
@@ -162,6 +168,10 @@
 
 ## สถานะปัจจุบัน
 
+- [x] 11 ธ.ค. 2026 ชุดภาพ UI: หน้าแรก (ปก + โลโก้ + ปุ่ม "เริ่มผจญภัย"), ปุ่มยาวข้อความไทยด้วยโค้ด (`.plank` + Mitr), ปุ่มกลมเมนู, หน้ากล่องไอเทม (2 แท็บ) + สมุดแสตมป์, ไอคอนแอป/manifest — ตรวจในเบราว์เซอร์จำลองแล้ว ยังไม่ทดสอบบน iPhone จริง
+  - ยังค้าง: ผูก `collect()` กับเหตุการณ์จริง (ถึงโซน/สแกน QR/ถ่ายภาพ), ปุ่มกลม map/settings ยังไม่ใช้, Service Worker ออฟไลน์ยังไม่ทำ, ปุ่ม "ได้ไอเทม+แสตมป์ครบ" ในเมนู debug ไว้ทดสอบ
+  - บทเรียน: CSS ที่ใช้ `url(/ui/...)` ผ่าน Vite ได้ทั้งบน base `./` (GitHub Pages); `#start` เดิมเป็นปุ่มสีส้ม ถูกแทนด้วย `.plank` แล้ว
+- [x] 11 ธ.ค. 2026 เสือโคร่งเวอร์ชันใหม่ (เดิน→หลับ→ตื่นมองกล้อง ด้วยระยะ GPS) — ทดสอบลำดับสถานะในเบราว์เซอร์แล้ว ยังไม่ได้ดูภาพตัวเสือ/ทิศหันบนมือถือ (ถ้าหันผิดปรับ `sleepTurn`/`alertTurn` ใน `TIGER_PARAMS`)
 - [x] แผนเกมและแบบหน้าจอ
 - [x] โมเดลนกกกตัวแรก (แบบน่ารัก)
 - [x] โมเดลนกกกแบบสมจริง (`hornbill_real.glb`) + ปุ่มสลับสไตล์ในเกม (โค้ดเสร็จ 10 ธ.ค. รอทดสอบบน iPhone)

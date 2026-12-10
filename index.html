@@ -4,6 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#1b5e3f" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Canoe Safari" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/ui/icon-180.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/ui/icon-192.png" />
   <title>Khao Yai Canoe Safari</title>
   <link rel="stylesheet" href="/src/style.css" />
 </head>
@@ -12,10 +18,11 @@
   <canvas id="scene"></canvas>
 
   <div id="intro">
-    <h1>Khao Yai<br />Canoe Safari</h1>
-    <p>สำรวจเขาใหญ่ ตามหานกกกด้วยกล้องมือถือ</p>
-    <button id="start">เริ่มสำรวจ</button>
-    <p id="msg"></p>
+    <img id="logo" src="/ui/logo.png" alt="Khao Yai Canoe Safari" />
+    <div class="intro-bottom">
+      <p id="msg"></p>
+      <button id="start" class="plank green"><span>เริ่มผจญภัย</span></button>
+    </div>
   </div>
 
   <div id="place" hidden>
@@ -46,6 +53,23 @@
   </div>
 
   <button id="shutter" hidden aria-label="ถ่ายรูป"></button>
+  <div id="menuBar" hidden>
+    <button id="openItems" class="round" aria-label="กล่องไอเทม"><img src="/ui/icon_chest.png" alt="" /></button>
+    <button id="openStamps" class="round" aria-label="สมุดแสตมป์"><img src="/ui/icon_book.png" alt="" /></button>
+  </div>
+
+  <section id="pageItems" class="page" hidden>
+    <header><button class="round back" data-close aria-label="กลับ"><img src="/ui/icon_back.png" alt="" /></button>
+      <h2 class="plank wood"><span>กล่องไอเทม</span></h2><b id="itemsCount" class="count"></b></header>
+    <div class="tabs"><button class="plank green on" data-tab="reward"><span>ของสะสม</span></button><button class="plank orange" data-tab="zone"><span>ไอเทมโซน</span></button></div>
+    <div id="itemsGrid" class="grid"></div>
+  </section>
+  <section id="pageStamps" class="page" hidden>
+    <header><button class="round back" data-close aria-label="กลับ"><img src="/ui/icon_back.png" alt="" /></button>
+      <h2 class="plank wood"><span>สมุดแสตมป์</span></h2><b id="stampsCount" class="count"></b></header>
+    <p class="hint">เที่ยวให้ครบทุกโซน เก็บแสตมป์ให้ครบ</p>
+    <div id="stampsGrid" class="grid two"></div>
+  </section>
   <div id="toast" hidden></div>
 
   <script type="module" src="/src/main.js"></script>

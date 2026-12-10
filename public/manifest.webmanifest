@@ -1,0 +1,16 @@
+{
+  "name": "Khao Yai Canoe Safari",
+  "short_name": "Canoe Safari",
+  "description": "พายเรือสำรวจเขาใหญ่ ตามหาสัตว์ป่าด้วยกล้องมือถือ",
+  "lang": "th",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6e3b4",
+  "theme_color": "#1b5e3f",
+  "icons": [
+    { "src": "ui/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "ui/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

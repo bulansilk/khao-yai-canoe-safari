@@ -13,6 +13,8 @@ import { QuadrupedAnimator } from './drink.js';
 import { createScenes } from './elephantScenes.js';
 import { createTakongScene } from './takongScene.js';
 import { createTigerScene } from './tigerScene.js';
+import { initMenu, setMenuVisible } from './menu.js';
+import { collectAll, clearAll } from './collection.js';
 import { createMacaqueScene } from './macaqueScene.js';
 import { fixAxis, limitHeadByHeight, setMuzzle, EarPerk, AlertBehavior } from './alert.js';
 import { createHub } from './sceneHub.js';
@@ -25,6 +27,7 @@ const video = $('cam'), canvas = $('scene');
 const intro = $('intro'), msg = $('msg'), shutter = $('shutter'), toast = $('toast');
 const placeLayer = $('place'), replaceBtn = $('replace');
 const gpsChip = $('gps'), arrive = $('arrive'), styleSwitch = $('styleSwitch'), gaurArrow = $('gaurArrow');
+initMenu();
 readTestPointFromUrl();
 
 // โหมดทดสอบ: เปิดด้วย ?debug=1 (ปิดด้วย ?debug=0) — ใช้งานจริงไม่แสดงข้อมูลระบบ (GPS/fps/ปุ่มจำลอง)
@@ -130,11 +133,11 @@ async function loadModel(animalId, st, variant = 'stand') {
   const styleDef = ANIMALS[animalId].styles[st];
   const sKey = animalId + ':' + st;
   if (variant === 'fly' && !scaleCache[sKey]) await loadModel(animalId, st, 'stand');
-  const file = variant === 'stand' ? styleDef.file : variant === 'lie' ? styleDef.lie.file : styleDef.fly.file;   // lie = โมเดลท่านอน (เสือ)
+  const file = variant === 'stand' ? styleDef.file : variant === 'fly' ? styleDef.fly.file : styleDef[variant].file;   // sleep / alert = โมเดลท่านอนหลับ / นอนตื่น (เสือ)
   return new Promise((resolve, reject) => {
     loader.load(import.meta.env.BASE_URL + 'models/' + file, (gltf) => {
       const model = gltf.scene;
-      if (styleDef.tint != null && (variant === 'stand' || variant === 'lie')) {   // ปรับโทนสี: คูณสีพื้นผิว (ใช้กับตะกองสมจริง ให้เขียวเข้มขึ้น)
+      if (styleDef.tint != null && variant !== 'fly') {   // ปรับโทนสี: คูณสีพื้นผิว (ใช้กับตะกองสมจริง ให้เขียวเข้มขึ้น)
         const tint = new THREE.Color(styleDef.tint);
         model.traverse((o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.color && m.color.multiply(tint)); });
       }
@@ -330,7 +333,7 @@ $('start').addEventListener('click', async () => {
   }
   haveYawOffset = false;
   intro.hidden = true;
-  shutter.hidden = false;
+  shutter.hidden = false; setMenuVisible(true);
   styleSwitch.hidden = false;
   startPlacing();
   loop();
@@ -338,13 +341,14 @@ $('start').addEventListener('click', async () => {
 });
 
 // ---------- GPS แจ้งเตือนเมื่อเข้าใกล้จุด ----------
-let gpsWatch = null, gpsAudio = null, takongCk = null;
+let gpsWatch = null, gpsAudio = null, takongCk = null, tigerCk = null;
 async function beginGps(audio) {
   gpsAudio = audio;
   if (gpsWatch !== null) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; }
   const checkpoints = await loadCheckpoints(import.meta.env.BASE_URL);
   gpsChip.hidden = !DEBUG; // ข้อมูลระบบแสดงเฉพาะโหมดทดสอบ
   takongCk = checkpoints.find((x) => x.scene === 'takong_log') || null;   // จุดตะกอง: เข้าใกล้เกินระยะ (fleeRadius) → ตะกองหนี
+  tigerCk = checkpoints.find((x) => x.scene === 'tiger_secret') || null;   // จุดเสือ: เข้าใกล้ (GPS) → เสือตื่นมองกล้อง, ไกลออกไป → หลับต่อ
   gpsWatch = startGps(checkpoints, {
     onStatus(st) {
       if (st.state === 'nopoints') gpsChip.textContent = 'ยังไม่มีจุดเช็คพอยต์ — แตะที่นี่เพื่อตั้งจุดทดสอบตรงที่ยืนอยู่';
@@ -352,6 +356,7 @@ async function beginGps(audio) {
       else if (st.state === 'denied') gpsChip.textContent = 'ไม่ได้รับสิทธิ์ตำแหน่ง (ตั้งค่า > Safari > ตำแหน่ง)';
       else {
         if (takongCk && st.dists && st.dists[takongCk.id] < (takongCk.fleeRadius ?? 8)) { const tk = scenes.impl((i) => i.fleeIfActive); if (tk) tk.fleeIfActive('close'); }
+        if (tigerCk && st.dists && st.dists[tigerCk.id] != null) { const tg = scenes.impl((i) => i.setGpsDistance); if (tg) tg.setGpsDistance(st.dists[tigerCk.id]); }
         const d = Math.round(st.dist), a = Math.round(st.acc);
         gpsChip.textContent = st.inside
           ? `อยู่ในจุด ${st.nearest.name} (GPS ±${a} ม.)`
@@ -422,7 +427,7 @@ function enterStrait(c, audio) {
   hideGaur(); if (scenes) scenes.hide();
   if (flight) { disposeModel(flyPitch); flyPitch.clear(); flight = null; flyGroup.visible = false; }
   birdHolder.visible = false; placeLayer.hidden = true; arrive.hidden = true; gaurArrow.hidden = true; replaceBtn.hidden = true;
-  shutter.hidden = true; styleSwitch.hidden = true;
+  shutter.hidden = true; styleSwitch.hidden = true; setMenuVisible(false);
   camTracks().forEach((t) => { t.enabled = false; });      // ปิดกล้องชั่วคราว
   video.hidden = true; canvas.hidden = true;
   straitEl.hidden = false; straitOk.hidden = true;
@@ -434,7 +439,7 @@ function exitStrait() {
   straitOn = false; clearTimeout(straitTimer);
   camTracks().forEach((t) => { t.enabled = true; });
   video.hidden = false; canvas.hidden = false; straitEl.hidden = true;
-  shutter.hidden = false; styleSwitch.hidden = false; paused = false;
+  shutter.hidden = false; styleSwitch.hidden = false; setMenuVisible(true); paused = false;
   showBanner({ icon: 'canoe', title: 'ผ่านช่องแคบแล้ว', sub: 'เปิดกล้องได้อีกครั้ง', cls: 'arrive' }, 4000);
 }
 straitOk.addEventListener('click', exitStrait);
@@ -882,7 +887,8 @@ if (DEBUG) {
     + '<span class="br"></span><button id="simBanana">จำลอง: จุดกินกล้วย</button><button id="simPlay">จำลอง: จุดเล่นน้ำ</button>'
     + '<span class="br"></span><button id="simDeer">จำลอง: กวางม้า</button><button id="deerAlert">กวาง: ระวังภัยเดี๋ยวนี้</button>'
     + '<span class="br"></span><button id="simMacaque">จำลอง: ลิงกัง</button><button id="macaqueEat">ลิง: กินเหาเดี๋ยวนี้</button>'
-    + '<span class="br"></span><button id="simTiger">จำลอง: เสือโคร่ง</button><button id="simTigerLook">เสือ: ข้ามไปนอนเลีย</button>'
+    + '<span class="br"></span><button id="simTiger">จำลอง: เสือโคร่ง</button><button id="simTigerLook">เสือ: ข้ามไปนอนหลับ</button><button id="simTigerWake">เสือ: ผู้เล่นเข้าใกล้ (ตื่น)</button><button id="simTigerAway">เสือ: ผู้เล่นออกห่าง (หลับ)</button>'
+    + '<span class="br"></span><button id="giveAll">ได้ไอเทม+แสตมป์ครบ</button><button id="giveNone">ล้างไอเทม+แสตมป์</button>'
     + '<span class="br"></span><button id="simTakong">จำลอง: จุดตะกอง</button><button id="simTakongNear">ตะกอง: เข้าใกล้เกิน</button><button id="simStrait">เข้าช่องแคบ</button><button id="simStraitOut">ผ่านช่องแคบ</button>'
     + '<span class="br"></span><button data-p="d-">เกาะ ใกล้</button><button data-p="d+">เกาะ ไกล</button><button data-p="y+">เกาะ สูง</button><button data-p="y-">เกาะ ต่ำ</button>';
   btns.querySelectorAll('button[data-p]').forEach((b) => b.addEventListener('click', () => {
@@ -912,7 +918,11 @@ if (DEBUG) {
   $('macaqueEat').addEventListener('click', () => { const m = scenes.impl((i) => i.macaque); const a = m && m.macaque(); if (a) { a._eat.next = 0; a._eat.t = 1; } });   // บังคับกินเหาทันที
   const fakeTiger = { name: 'รอยเท้าเสือ (จำลอง)', approachMessage: 'ชู่!! เงียบมาก… มีรอยเท้าใหญ่ริมตลิ่ง', scene: 'tiger_secret' };
   $('simTiger').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeTiger, gpsAudio); setTimeout(() => handleArrive(fakeTiger, gpsAudio), 1500); });
-  $('simTigerLook').addEventListener('click', () => { const tg = scenes.impl((i) => i.tigerAnimator); if (tg) tg.skipToLick(); });
+  $('giveAll').addEventListener('click', () => { collectAll(); showToast('ได้ไอเทมและแสตมป์ครบแล้ว (ทดสอบ)'); });
+  $('giveNone').addEventListener('click', () => { clearAll(); showToast('ล้างไอเทมและแสตมป์แล้ว'); });
+  $('simTigerLook').addEventListener('click', () => { const tg = scenes.impl((i) => i.tigerAnimator); if (tg) tg.skipToSleep(); });
+  $('simTigerWake').addEventListener('click', () => { const tg = scenes.impl((i) => i.forceNear); if (tg) tg.forceNear(true); });
+  $('simTigerAway').addEventListener('click', () => { const tg = scenes.impl((i) => i.forceNear); if (tg) tg.forceNear(false); });
   const fakeTakong = { name: 'จุดตะกอง (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ ตะกองกำลังผึ่งแดดอยู่บนขอนไม้ ค่อยๆ เข้าไป', scene: 'takong_log' };
   $('simTakong').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeTakong, gpsAudio); setTimeout(() => handleArrive(fakeTakong, gpsAudio), 1500); });
   $('simTakongNear').addEventListener('click', () => { const tk = scenes.impl((i) => i.fleeIfActive); if (tk) tk.fleeIfActive('close'); });
