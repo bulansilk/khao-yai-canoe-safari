@@ -50,6 +50,23 @@ export const ANIMALS = {
           alert: { upPitch: 16, scanYaw: 28 } } },
     },
   },
+  // ลิงกัง: แม่ลิงหาเหาให้ลูก (แม่+ลูกในโมเดลเดียว) — ตัวขยับ src/macaque.js, ฉาก src/macaqueScene.js (checkpoint {"scene":"macaque_family"})
+  //   params = MacaqueFamily (ดู MACAQUE_DEFAULTS ใน macaque.js): พิกัดในพิกัดดิบของไฟล์ GLB (กึ่งกลาง 0,0,0 ; +Z หน้า) วัดจากภาพเรนเดอร์ ไม่ใช่ค่าจากหน้าทดสอบของ BL
+  //   momSeeds/babySeeds/handSeeds = จุดตั้งต้นแบ่งแม่/ลูกตามระยะผิว (ตาข่ายหลอมเป็นชิ้นเดียว) ; reach/eatBow/eatTurn = ท่ากินเหา (ยกมือพอประมาณ + แม่ก้มหน้ามารับ)
+  //   height = ความสูงตอนนั่ง (เมตร) ค่าประมาณ ; dist = ระยะวาง (เมตร)
+  macaque: {
+    name: 'ลิงกัง',
+    styles: {
+      cute: { file: 'macaque_grooming_cute.glb', height: 0.9, dist: 5.5, motion: 'still',
+        macaque: { params: { momSeeds: [[0, -0.5, -0.35], [0, 0.4, -0.1]], babySeeds: [[0, -0.7, 0.45], [0, -0.32, 0.41], [0, -0.1, 0.55], [0.18, -0.2, 0.42], [-0.18, -0.2, 0.42]],
+          shoulder: [0.38, -0.07, -0.22], elbow: [0.4, -0.4, -0.1], hand: [0.22, -0.13, 0.33], handSeeds: [[0.1, -0.05, 0.38], [0.28, -0.08, 0.3]], handSeedUp: 0.06,
+          mouth: [0, 0.07, 0.3], armRad: 0.13, neck: [0, -0.02, -0.15], neckY: -0.02, headMaxX: 0.8, breathOrigin: [0, -0.95, 0.45], reach: 0.28, eatBow: 17, eatTurn: 10 } } },
+      real: { file: 'macaque_grooming_real.glb', height: 0.75, dist: 5.5, motion: 'still',
+        macaque: { params: { momSeeds: [[0, -0.1, -0.35], [0, 0.6, -0.1]], babySeeds: [[0, -0.55, 0.35], [0, -0.2, 0.52], [0.14, -0.12, 0.42], [-0.14, -0.12, 0.42]],
+          shoulder: [0.43, 0.45, -0.2], elbow: [0.5, -0.11, -0.26], hand: [0.19, 0.03, 0.42], handSeeds: [[0.07, 0.07, 0.46], [0.28, 0.05, 0.38]], handSeedUp: 0.06,
+          mouth: [0, 0.36, 0.34], armRad: 0.17, neck: [0, 0.3, -0.12], neckY: 0.3, headMaxX: 0.42, breathOrigin: [0, -0.95, 0.4], reach: 0.24, eatBow: 25, eatTurn: 10 } } },
+    },
+  },
   // เสือโคร่ง (จุดลับรอยเท้าเสือ ตอนเย็น-ค่ำ): เดินจากตลิ่งมานอนเลียมือวนไป — คลาส TigerScene ใน src/tiger.js (BL), ฉากใน src/tigerScene.js
   //   file = โมเดลเดิน (ยืน), lie.file = โมเดลนอนเลียมือ (สลับตามสไตล์) ; length = ความยาวแนวนอนของทั้งสองโมเดล (เมตร) normalize ให้เท่ากัน
   //   params = TIGER_PARAMS ด้านบน (แยกไว้ให้ BL จูน) ; ถ้าเสือหันผิดทางตอนเปลี่ยนเป็นท่านอน ปรับ lieTurn (องศา)

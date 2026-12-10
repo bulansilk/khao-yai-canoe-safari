@@ -13,6 +13,7 @@ import { QuadrupedAnimator } from './drink.js';
 import { createScenes } from './elephantScenes.js';
 import { createTakongScene } from './takongScene.js';
 import { createTigerScene } from './tigerScene.js';
+import { createMacaqueScene } from './macaqueScene.js';
 import { fixAxis, limitHeadByHeight, setMuzzle, EarPerk, AlertBehavior } from './alert.js';
 import { createHub } from './sceneHub.js';
 import { WingFlapper, LandingFlight } from './wings.js';
@@ -448,7 +449,7 @@ function handleArrive(c, audio) {
   if (!visitAllowed(c)) return;
   audio.chime();
   showBanner({ icon: 'canoe', title: 'ถึงจุดแล้ว! ' + c.name, sub: 'หยุดพายก่อน แล้วยกกล้อง', cls: 'arrive' }, 7000);
-  startFlight(audio, ['takong_log', 'tiger_secret'].includes(c.scene) ? -0.5 : 0);   // จุดตะกอง/เสือ: นกเกาะเยื้องขวา (ลบ = ขวา) ไม่บังสิ่งที่ผู้เล่นต้องเล็ง/ถ่าย
+  startFlight(audio, ['takong_log', 'tiger_secret', 'macaque_family'].includes(c.scene) ? -0.5 : 0);   // จุดตะกอง/เสือ/ลิง: นกเกาะเยื้องขวา (ลบ = ขวา) ไม่บังสิ่งที่ผู้เล่นต้องเล็ง/ถ่าย
   // สัตว์ประจำจุด (เช่น กระทิงกินน้ำ) ปรากฏหลังนกลงเกาะ — ถ้านกไม่มีท่าบิน landBird ก็จะเรียกทันที
   hideGaur();   // เคลียร์ของเก่า (และคิวเก่า) ก่อน แล้วค่อยตั้งคิวใหม่ — ห้ามสลับลำดับ ไม่งั้นคิวถูกล้างทิ้ง
   if (scenes) scenes.hide();
@@ -719,7 +720,7 @@ const sceneCtx = {
     if (frac != null) timerBar.firstElementChild.style.width = (frac * 100).toFixed(1) + '%';
   },
 };
-scenes = createHub([createScenes(sceneCtx), createTakongScene(sceneCtx), createTigerScene(sceneCtx)]);
+scenes = createHub([createScenes(sceneCtx), createTakongScene(sceneCtx), createTigerScene(sceneCtx), createMacaqueScene(sceneCtx)]);
 logPlace.addEventListener('click', () => scenes.tap());
 
 function landBird(perch, faceYaw, audio) {
@@ -871,7 +872,7 @@ canvas.addEventListener('webglcontextrestored', () => { ctxState = 'restored'; s
 
 // เปิดแผงตรวจสอบด้วย ?debug=1 (ปิดด้วย ?debug=0) — ใช้หาสาเหตุภาพค้าง
 if (DEBUG) {
-  window.__kyc = { scenes: () => scenes, takong: () => { const t = scenes.impl((i) => i.animator); return t ? t.animator() : null; }, tk: () => scenes.impl((i) => i.animator), tg: () => scenes.impl((i) => i.tigerAnimator), deer: () => gaurBehavior, gaurAnim: () => gaurAnim, arrive: (c) => handleArrive(c, gpsAudio), strait: () => ({ on: straitOn, paused, camEnabled: camTracks().map((t) => t.enabled) }), flight: () => (flight ? { mode: flight.wings.mode, t: +flight.lf.t.toFixed(2) } : null) };   // ให้สคริปต์ทดสอบ (tools/browser-check.mjs) อ่านสถานะฉากได้
+  window.__kyc = { scenes: () => scenes, takong: () => { const t = scenes.impl((i) => i.animator); return t ? t.animator() : null; }, tk: () => scenes.impl((i) => i.animator), tg: () => scenes.impl((i) => i.tigerAnimator), mq: () => scenes.impl((i) => i.macaque), deer: () => gaurBehavior, gaurAnim: () => gaurAnim, arrive: (c) => handleArrive(c, gpsAudio), strait: () => ({ on: straitOn, paused, camEnabled: camTracks().map((t) => t.enabled) }), flight: () => (flight ? { mode: flight.wings.mode, t: +flight.lf.t.toFixed(2) } : null) };   // ให้สคริปต์ทดสอบ (tools/browser-check.mjs) อ่านสถานะฉากได้
   const d = document.createElement('div');
   d.id = 'debug';
   document.body.appendChild(d);
@@ -880,6 +881,7 @@ if (DEBUG) {
   btns.innerHTML = '<button id="simApproach">จำลอง: ใกล้ถึง</button><button id="simArrive">จำลอง: ถึงจุด</button><button id="simExit">ออกจากจุด</button>'
     + '<span class="br"></span><button id="simBanana">จำลอง: จุดกินกล้วย</button><button id="simPlay">จำลอง: จุดเล่นน้ำ</button>'
     + '<span class="br"></span><button id="simDeer">จำลอง: กวางม้า</button><button id="deerAlert">กวาง: ระวังภัยเดี๋ยวนี้</button>'
+    + '<span class="br"></span><button id="simMacaque">จำลอง: ลิงกัง</button><button id="macaqueEat">ลิง: กินเหาเดี๋ยวนี้</button>'
     + '<span class="br"></span><button id="simTiger">จำลอง: เสือโคร่ง</button><button id="simTigerLook">เสือ: ข้ามไปนอนเลีย</button>'
     + '<span class="br"></span><button id="simTakong">จำลอง: จุดตะกอง</button><button id="simTakongNear">ตะกอง: เข้าใกล้เกิน</button><button id="simStrait">เข้าช่องแคบ</button><button id="simStraitOut">ผ่านช่องแคบ</button>'
     + '<span class="br"></span><button data-p="d-">เกาะ ใกล้</button><button data-p="d+">เกาะ ไกล</button><button data-p="y+">เกาะ สูง</button><button data-p="y-">เกาะ ต่ำ</button>';
@@ -905,6 +907,9 @@ if (DEBUG) {
   const fakeDeer = { name: 'โป่งกวาง (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ กวางม้ากำลังลงมากินน้ำ', animal: 'deer' };
   $('simDeer').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeDeer, gpsAudio); setTimeout(() => handleArrive(fakeDeer, gpsAudio), 1500); });
   $('deerAlert').addEventListener('click', () => { if (gaurBehavior) gaurBehavior.trigger(); });
+  const fakeMacaque = { name: 'ลิงกัง (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ แม่ลิงกำลังหาเหาให้ลูก', scene: 'macaque_family' };
+  $('simMacaque').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeMacaque, gpsAudio); setTimeout(() => handleArrive(fakeMacaque, gpsAudio), 1500); });
+  $('macaqueEat').addEventListener('click', () => { const m = scenes.impl((i) => i.macaque); const a = m && m.macaque(); if (a) { a._eat.next = 0; a._eat.t = 1; } });   // บังคับกินเหาทันที
   const fakeTiger = { name: 'รอยเท้าเสือ (จำลอง)', approachMessage: 'ชู่!! เงียบมาก… มีรอยเท้าใหญ่ริมตลิ่ง', scene: 'tiger_secret' };
   $('simTiger').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeTiger, gpsAudio); setTimeout(() => handleArrive(fakeTiger, gpsAudio), 1500); });
   $('simTigerLook').addEventListener('click', () => { const tg = scenes.impl((i) => i.tigerAnimator); if (tg) tg.skipToLick(); });

@@ -72,7 +72,18 @@
       "approachMessage": "ชู่!! เงียบๆ นะ กวางม้ากำลังลงมากินน้ำ",
       "animal": "deer",
       "_todo": "ใส่พิกัดจริง (lat/lng) แล้วจุดนี้จะทำงาน"
+    },
+    {
+      "id": "macaque_family",
+      "name": "ลิงกัง",
+      "lat": null,
+      "lng": null,
+      "radius": 30,
+      "approachRadius": 120,
+      "approachMessage": "ชู่!! เงียบๆ นะ แม่ลิงกำลังหาเหาให้ลูก",
+      "scene": "macaque_family",
+      "_todo": "ใส่พิกัดจริง (lat/lng) แล้วจุดนี้จะทำงาน"
     }
   ],
-  "_fields": "id, name, lat, lng, radius (ม. ค่าเริ่มต้น 30), approachRadius (ม. ค่าเริ่มต้น 120), approachMessage, animal (gaur | deer) หรือ scene (elephant_banana | elephant_play | takong_log | tiger_secret), fleeRadius (ม. เฉพาะ takong_log ค่าเริ่มต้น 8), hours: [เริ่ม,สิ้นสุด) ชั่วโมงที่จุดทำงาน, chance: โอกาสปรากฏ 0–1 (จุดลับ), type: \"strait\" = เขตช่องแคบ (ปิดกล้อง + เตือน)"
+  "_fields": "id, name, lat, lng, radius (ม. ค่าเริ่มต้น 30), approachRadius (ม. ค่าเริ่มต้น 120), approachMessage, animal (gaur | deer) หรือ scene (elephant_banana | elephant_play | takong_log | tiger_secret | macaque_family), fleeRadius (ม. เฉพาะ takong_log ค่าเริ่มต้น 8), hours: [เริ่ม,สิ้นสุด) ชั่วโมงที่จุดทำงาน, chance: โอกาสปรากฏ 0–1 (จุดลับ), type: \"strait\" = เขตช่องแคบ (ปิดกล้อง + เตือน)"
 }
