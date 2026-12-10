@@ -17,7 +17,7 @@ const $ = (id) => document.getElementById(id);
 const video = $('cam'), canvas = $('scene');
 const intro = $('intro'), msg = $('msg'), shutter = $('shutter'), toast = $('toast');
 const placeLayer = $('place'), replaceBtn = $('replace');
-const gpsChip = $('gps'), arrive = $('arrive'), styleSwitch = $('styleSwitch');
+const gpsChip = $('gps'), arrive = $('arrive'), styleSwitch = $('styleSwitch'), gaurArrow = $('gaurArrow');
 readTestPointFromUrl();
 
 // โหมดทดสอบ: เปิดด้วย ?debug=1 (ปิดด้วย ?debug=0) — ใช้งานจริงไม่แสดงข้อมูลระบบ (GPS/fps/ปุ่มจำลอง)
@@ -54,11 +54,12 @@ scene.add(flyGroup);
 // ---------- สัตว์สี่ขาที่จุดเช็คพอยต์ (กระทิงกินน้ำ) ----------
 const WATER_Y = -1.2;        // ผิวน้ำต่ำกว่าสายตาประมาณ (เมตร) — นั่งเรือ
 const GAUR_DIST = 6;         // ระยะห่าง (เมตร) — ไกลพอให้ปลอดภัยแบบสัตว์ป่าจริง
-const GAUR_BEARING = 0.5;    // เบี่ยงไปทางขวาของทิศที่มอง (เรเดียน)
+const GAUR_BEARING = 0.35;   // เบี่ยงไปทางซ้ายของทิศที่มอง (เรเดียน ≈20°) — มือถือแนวตั้งเห็นกว้างแค่ ±15° จึงมีลูกศรบอกทิศ
 const gaurHolder = new THREE.Group();
 gaurHolder.visible = false;
 scene.add(gaurHolder);
 let gaurShown = null, gaurAnim = null, gaurShadow = null;
+let gaurPlace = null;        // ตำแหน่ง/ทิศที่วางไว้ตอนถึงจุด — สลับสไตล์แล้วต้องอยู่ที่เดิม
 const ripples = [];          // วงน้ำกระเพื่อม (วงแหวนแบนบนผิวน้ำ)
 for (let i = 0; i < 6; i++) {
   const m = new THREE.Mesh(
@@ -182,7 +183,7 @@ async function showStyle(st) {
   const def = ANIMALS[CURRENT_ANIMAL].styles[st];
   try {
     if (flight) { showToast('รอนกลงเกาะก่อนนะ'); return; }
-    const regaur = gaurShown; hideGaur();   // กระทิงใช้โมเดลที่แก้ vertex เอง ต้องปล่อยก่อนเคลียร์แคช
+    const regaur = gaurShown; hideGaur(true);   // กระทิงใช้โมเดลที่แก้ vertex เอง ต้องปล่อยก่อนเคลียร์แคช (เก็บตำแหน่งไว้)
     if (activeModel) birdPivot.remove(activeModel);
     flyBob.clear();
     for (const k in modelCache) { disposeModel(modelCache[k]); delete modelCache[k]; } // ปล่อยทั้งท่ายืนและท่าบิน
@@ -198,7 +199,7 @@ async function showStyle(st) {
     style = st;
     localStorage.setItem('kyc_style', st);
     document.querySelectorAll('#styleSwitch button').forEach((b) => b.classList.toggle('on', b.dataset.style === st));
-    if (regaur) showGaur(regaur);
+    if (regaur) showGaur(regaur, true);
   } catch (e) {
     console.error(e);
     showToast('โหลดโมเดลไม่สำเร็จ');
@@ -274,6 +275,7 @@ function loop() {
   updateFlight(now);
   if (gaurAnim) gaurAnim.update(dt);
   updateRipples(now);
+  updateGaurArrow();
   renderer.render(scene, camera);
 }
 
@@ -493,23 +495,49 @@ function gazeDir() {
   return f.normalize();
 }
 
-async function showGaur(animalId) {
+// GLB ที่ผ่าน gltf-transform ถูกเก็บแบบ interleaved (ข้อมูลหลาย attribute สลับกันในบัฟเฟอร์เดียว)
+// แต่ QuadrupedAnimator เขียนทับ position/normal ตรงๆ ต้องเป็น BufferAttribute ธรรมดาที่เรียงติดกัน → แปลงก่อนใช้
+function deinterleave(root) {
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const g = o.geometry;
+    for (const name of Object.keys(g.attributes)) {
+      const a = g.attributes[name];
+      if (!a.isInterleavedBufferAttribute) continue;
+      const n = a.itemSize, arr = new a.array.constructor(a.count * n);
+      for (let i = 0; i < a.count; i++) {
+        arr[i * n] = a.getX(i);
+        if (n > 1) arr[i * n + 1] = a.getY(i);
+        if (n > 2) arr[i * n + 2] = a.getZ(i);
+        if (n > 3) arr[i * n + 3] = a.getW(i);
+      }
+      g.setAttribute(name, new THREE.BufferAttribute(arr, n, a.normalized));
+    }
+  });
+}
+
+async function showGaur(animalId, reuse = false) {
   const def = ANIMALS[animalId].styles[style];
   if (!def || !def.drink) return;
-  hideGaur();
+  hideGaur(true);
+  if (!reuse) gaurPlace = null;
   try {
     const model = await loadModel(animalId, style);
     // กันกรณีระหว่างโหลดผู้เล่นออกจากจุดไปแล้ว/สลับสไตล์
     if (gaurShown && gaurShown !== animalId) return;
+    deinterleave(model);
     const anim = new QuadrupedAnimator(model, def.drink.params || {});
     anim.onSip = (pos) => spawnRipple(pos);
-    // วางห่างไปทางขวาของทิศที่มอง
-    const f = gazeDir();
-    const ang = Math.atan2(f.x, f.z) + GAUR_BEARING;
-    const px = Math.sin(ang) * GAUR_DIST, pz = Math.cos(ang) * GAUR_DIST;
-    // หันหัว (anim.F = ทิศหัวในกรอบของโมเดล) เป็น 3/4 เข้าหาผู้เล่น เห็นท่าก้มกินน้ำชัด
-    const toPlayer = new THREE.Vector3(-px, 0, -pz).normalize();
-    const want = Math.atan2(toPlayer.x, toPlayer.z) + 0.6;
+    // วางห่างไปทางซ้ายของทิศที่มอง (ถ้าสลับสไตล์ ใช้ตำแหน่งเดิม)
+    if (!gaurPlace) {
+      const f = gazeDir();
+      const ang = Math.atan2(f.x, f.z) + GAUR_BEARING;
+      const px = Math.sin(ang) * GAUR_DIST, pz = Math.cos(ang) * GAUR_DIST;
+      // หันหัว (anim.F = ทิศหัวในกรอบของโมเดล) เป็น 3/4 เข้าหาผู้เล่น เห็นท่าก้มกินน้ำชัด
+      const toPlayer = new THREE.Vector3(-px, 0, -pz).normalize();
+      gaurPlace = { px, pz, want: Math.atan2(toPlayer.x, toPlayer.z) + 0.6 };
+    }
+    const { px, pz, want } = gaurPlace;
     gaurHolder.rotation.y = want - Math.atan2(anim.F[0], anim.F[2]);
     gaurHolder.position.set(px, WATER_Y, pz);
     gaurHolder.add(model);
@@ -528,7 +556,8 @@ async function showGaur(animalId) {
   }
 }
 
-function hideGaur() {
+function hideGaur(keepPlace = false) {
+  if (!keepPlace) gaurPlace = null;
   if (gaurAnim) { gaurAnim.onSip = null; gaurAnim = null; }
   const animalId = gaurShown;
   gaurShown = null;
@@ -540,6 +569,26 @@ function hideGaur() {
   for (const k in modelCache) {
     if (animalId ? k.startsWith(animalId + ':') : k.startsWith('gaur:')) { disposeModel(modelCache[k]); delete modelCache[k]; }
   }
+}
+
+// ลูกศรบอกทิศ: สัตว์ประจำจุดอยู่นอกจอ → ขึ้นป้ายที่ขอบซ้าย/ขวา ให้หันไปหา (ตามแผนเกม "มีลูกศรบอกทิศ")
+const arrowV = new THREE.Vector3();
+let arrowSide = '';
+function updateGaurArrow() {
+  let side = '';
+  if (gaurShown && gaurHolder.visible) {
+    arrowV.copy(gaurHolder.position).y += 0.7;
+    arrowV.applyMatrix4(camera.matrixWorldInverse);        // พิกัดในกรอบกล้อง
+    const behind = arrowV.z > 0;                           // กล้องมอง -Z → z>0 คืออยู่ข้างหลัง
+    arrowV.applyMatrix4(camera.projectionMatrix);          // → NDC (ต้องหารด้วย w ถ้าอยู่หน้า)
+    const inView = !behind && Math.abs(arrowV.x) < 0.85 && Math.abs(arrowV.y) < 0.95;
+    if (!inView) side = arrowV.x >= 0 && !behind ? 'right' : behind ? (Math.sign(arrowV.x) >= 0 ? 'left' : 'right') : 'left';
+  }
+  if (side === arrowSide) return;
+  arrowSide = side;
+  gaurArrow.hidden = !side;
+  gaurArrow.className = side;
+  if (side) gaurArrow.querySelector('b').textContent = ANIMALS[gaurShown].name;
 }
 
 // วงน้ำกระเพื่อม: ตอนจิบน้ำแต่ละครั้ง ปล่อย 2 วงเหลื่อมกันที่ตำแหน่งปากบนผิวน้ำ

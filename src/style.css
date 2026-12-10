@@ -47,3 +47,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b2a1e; fon
 /* ฟอนต์ตาม docs/ui-style.md: Noto Sans Thai (เนื้อหา) + Mitr (หัวข้อ/ปุ่ม) ฝังในแอป ใช้ออฟไลน์ได้ */
 html, body { font-family: 'Noto Sans Thai', system-ui, -apple-system, sans-serif; }
 #intro h1, #start, #styleSwitch button, #replace, #place p { font-family: Mitr, 'Noto Sans Thai', system-ui, sans-serif; }
+
+/* ลูกศรบอกทิศสัตว์นอกจอ */
+#gaurArrow { position: fixed; top: 46%; z-index: 6; display: flex; align-items: center; gap: 6px; padding: 8px 12px; border: 3px solid #5A3A22; background: #FFF8EA; color: #1F3D2B; box-shadow: 0 4px 0 #5A3A22; font-family: Mitr, 'Noto Sans Thai', system-ui, sans-serif; font-size: 1.05rem; animation: nudge 1s ease-in-out infinite; pointer-events: none; }
+#gaurArrow.right { right: 0; border-right: 0; border-radius: 18px 0 0 18px; }
+#gaurArrow.left { left: 0; border-left: 0; border-radius: 0 18px 18px 0; flex-direction: row-reverse; }
+#gaurArrow.left svg { transform: scaleX(-1); }
+@keyframes nudge { 0%, 100% { translate: 0 0; } 50% { translate: var(--nx, 0) 0; } }
+#gaurArrow.right { --nx: -6px; }
+#gaurArrow.left { --nx: 6px; }
