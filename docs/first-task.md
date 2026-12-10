@@ -8,7 +8,7 @@
 1. ตรวจว่ามี Node.js และ Git หรือยัง ถ้าไม่มีให้ติดตั้งด้วย winget (ถาม BL ก่อน)
 2. สร้างโปรเจกต์ด้วย Vite (JavaScript ธรรมดา) ในโฟลเดอร์นี้ และติดตั้ง three.js
    - ระวังอย่าเขียนทับ `CLAUDE.md`, `docs/`, `assets/`, `public/models/`
-3. โหลด `public/models/Hornbill_cute.glb` ด้วย GLTFLoader
+3. โหลด `public/models/hornbill_cute.glb` ด้วย GLTFLoader
 4. หน้าแรกมีปุ่มใหญ่ "เริ่มสำรวจ" เมื่อกด:
    - ขออนุญาตกล้องหลัง (`getUserMedia`, `facingMode: environment`) แสดงวิดีโอเต็มจอเป็นพื้นหลัง
    - ขออนุญาตเซนเซอร์การหมุน (`DeviceOrientationEvent.requestPermission()` สำหรับ iPhone)

@@ -1,19 +1,18 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { ANIMALS, MOTIONS, STYLES } from './animals.js';
 import { readTestPointFromUrl, loadCheckpoints, startGps, createAudio, saveTestPoint, getPositionOnce } from './gps.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('cam'), canvas = $('scene');
 const intro = $('intro'), msg = $('msg'), shutter = $('shutter'), toast = $('toast');
 const placeLayer = $('place'), replaceBtn = $('replace');
-const gpsChip = $('gps'), arrive = $('arrive');
+const gpsChip = $('gps'), arrive = $('arrive'), styleSwitch = $('styleSwitch');
 readTestPointFromUrl();
 
-const BIRD_HEIGHT = 0.9;   // ความสูงนกประมาณ (เมตร)
 const EYE_HEIGHT = 1.4;    // สมมติว่าถือมือถือสูงจากพื้นประมาณ (เมตร)
 const MIN_DIST = 1.2;      // วางนกใกล้สุด (เมตร)
 const MAX_DIST = 5;        // วางนกไกลสุด (เมตร)
-const HOP_EVERY = 3;       // กระโดดทุกกี่วินาที
 
 // ---------- three.js ----------
 const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
@@ -54,23 +53,51 @@ birdHolder.visible = false; // ซ่อนจนกว่าผู้เล่�
   birdHolder.add(mesh); // อยู่กับ holder ไม่ขยับตามท่ากระโดด
 })();
 
-new GLTFLoader().load(
-  import.meta.env.BASE_URL + 'models/Hornbill_cute.glb',
-  (gltf) => {
-    const model = gltf.scene;
-    // ปรับขนาดให้สูง ~BIRD_HEIGHT เมตร และวางเท้าไว้ที่ y=0
-    const box = new THREE.Box3().setFromObject(model);
-    const size = box.getSize(new THREE.Vector3());
-    const s = BIRD_HEIGHT / (size.y || 1);
-    model.scale.setScalar(s);
-    const box2 = new THREE.Box3().setFromObject(model);
-    const c = box2.getCenter(new THREE.Vector3());
-    model.position.set(-c.x, -box2.min.y, -c.z);
-    birdPivot.add(model);
-  },
-  undefined,
-  (e) => { console.error(e); msg.textContent = 'โหลดโมเดลนกไม่สำเร็จ'; }
-);
+// ---------- โหลดโมเดลจากรายชื่อสัตว์ (src/animals.js) ----------
+const CURRENT_ANIMAL = 'hornbill'; // เฟสนี้มีสัตว์ตัวเดียว
+let style = localStorage.getItem('kyc_style');
+if (!STYLES.includes(style)) style = 'cute';
+const modelCache = {};   // style -> Group (โหลดครั้งเดียวต่อสไตล์)
+let activeModel = null;
+let activeMotion = MOTIONS.bouncy;
+const loader = new GLTFLoader();
+
+function loadModel(animalId, st) {
+  const key = animalId + ':' + st;
+  if (modelCache[key]) return Promise.resolve(modelCache[key]);
+  const def = ANIMALS[animalId].styles[st];
+  return new Promise((resolve, reject) => {
+    loader.load(import.meta.env.BASE_URL + 'models/' + def.file, (gltf) => {
+      const model = gltf.scene;
+      // ปรับขนาดให้สูงตาม def.height เมตร และวางเท้าไว้ที่ y=0 กึ่งกลางที่ x,z=0
+      const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+      model.scale.setScalar(def.height / (size.y || 1));
+      const box = new THREE.Box3().setFromObject(model);
+      const c = box.getCenter(new THREE.Vector3());
+      model.position.set(-c.x, -box.min.y, -c.z);
+      modelCache[key] = model;
+      resolve(model);
+    }, undefined, reject);
+  });
+}
+
+async function showStyle(st) {
+  const def = ANIMALS[CURRENT_ANIMAL].styles[st];
+  try {
+    const model = await loadModel(CURRENT_ANIMAL, st);
+    if (activeModel) birdPivot.remove(activeModel);
+    birdPivot.add(model);   // ใช้ birdHolder เดิม -> นกอยู่ที่ตำแหน่งเดิม
+    activeModel = model;
+    activeMotion = MOTIONS[def.motion] || MOTIONS.bouncy;
+    style = st;
+    localStorage.setItem('kyc_style', st);
+    document.querySelectorAll('#styleSwitch button').forEach((b) => b.classList.toggle('on', b.dataset.style === st));
+  } catch (e) {
+    console.error(e);
+    showToast('โหลดโมเดลไม่สำเร็จ');
+  }
+}
+showStyle(style);
 
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
@@ -122,11 +149,7 @@ function updateCamera() {
 // ---------- นกขยับเอง ----------
 const clock = new THREE.Clock();
 function animateBird(t) {
-  birdPivot.rotation.z = Math.sin(t * 1.2) * 0.06;            // โยกตัวช้าๆ
-  birdPivot.rotation.y = Math.sin(t * 0.6) * 0.15;
-  const ph = (t % HOP_EVERY) / HOP_EVERY;                       // 0..1 ในแต่ละรอบ 3 วิ
-  const hopWindow = 0.2;                                        // กระโดดในช่วงต้นรอบ
-  birdPivot.position.y = ph < hopWindow ? Math.sin((ph / hopWindow) * Math.PI) * 0.25 : 0;
+  activeMotion(birdPivot, t);
 }
 
 function loop() {
@@ -173,6 +196,7 @@ $('start').addEventListener('click', async () => {
   haveYawOffset = false;
   intro.hidden = true;
   shutter.hidden = false;
+  styleSwitch.hidden = false;
   startPlacing();
   loop();
   beginGps(audio);
@@ -293,4 +317,14 @@ shutter.addEventListener('click', async () => {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   showToast('บันทึกรูปแล้ว');
+});
+
+// ---------- ปุ่มสลับ น่ารัก / สมจริง ----------
+document.querySelectorAll('#styleSwitch button').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const st = btn.dataset.style;
+    if (st === style) return;
+    if (!modelCache[CURRENT_ANIMAL + ':' + st]) showToast('กำลังโหลด…');
+    await showStyle(st);
+  });
 });
