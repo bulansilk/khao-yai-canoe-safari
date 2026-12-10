@@ -40,6 +40,17 @@ readTestPointFromUrl();
   if (dp === '0') localStorage.removeItem('kyc_debug');
 }
 const DEBUG = !!localStorage.getItem('kyc_debug');
+// แอปที่เซฟไว้หน้าโฮม (iPhone) ใช้ที่เก็บแยกจาก Safari และเปิดโดยไม่มี ?debug=1 → แตะโลโก้หน้าแรก 5 ครั้งภายใน 3 วินาทีเพื่อ เปิด/ปิด โหมดทดสอบ (แล้วโหลดหน้าใหม่)
+{
+  let taps = [];
+  const logo = document.getElementById('logo');
+  if (logo) logo.addEventListener('click', () => {
+    const now = Date.now(); taps = taps.filter((t) => now - t < 3000); taps.push(now);
+    if (taps.length < 5) return;
+    if (localStorage.getItem('kyc_debug')) localStorage.removeItem('kyc_debug'); else localStorage.setItem('kyc_debug', '1');
+    location.reload();
+  });
+}
 
 const EYE_HEIGHT = 1.4;    // สมมติว่าถือมือถือสูงจากพื้นประมาณ (เมตร)
 const MIN_DIST = 1.2;      // วางนกใกล้สุด (เมตร)
