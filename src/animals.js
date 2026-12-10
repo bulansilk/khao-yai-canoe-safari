@@ -21,6 +21,17 @@ export const ANIMALS = {
       real: { file: 'hornbill_real.glb', height: 0.8, motion: 'calm', fly: { file: 'hornbill_real_fly.glb', wings: { params: {} } } },
     },
   },
+  // ตะกอง (Chinese water dragon): ตัวขยับ src/takong.js (ผงกหัว หางกระดิก ด้วยการดัด vertex) — ฉากอยู่ที่ src/takongScene.js
+  //   length = ความยาวตัวจริงตามแนวนอนสุดท้าย (เมตร) ใช้แทน height เพราะตัวแบน ; tint = คูณสีพื้นผิว (สมจริง: เขียวเข้มขึ้นเล็กน้อย)
+  takong: {
+    name: 'ตะกอง',
+    styles: {
+      cute: { file: 'takong_cute.glb', length: 1.0, motion: 'still',
+        takong: { params: { headStart: 0.62, headEnd: 0.78, neckY: 0.55, headMinY: 0.35, tailRootT: 0.3, tailAmp: 0.11, bobPitch: 13 } } },
+      real: { file: 'takong_real.glb', length: 0.8, motion: 'still', tint: 0xc7e6be,
+        takong: { params: { tailAmp: 0.08, headStart: 0.8, headEnd: 0.91 } } },
+    },
+  },
   // ช้าง: แม่ + ลูก (2 สไตล์) ใช้ ElephantAnimator (src/elephant.js) — ดูฉากใน src/elephantScenes.js
   // TODO(BL): วางค่า params จากหน้าทดสอบที่ ele.params (แยก แม่/ลูก × cute/real) — {} = ใช้ค่าเริ่มต้น + เดางวงอัตโนมัติ
   // height ยังเป็นค่าประมาณ (ช้างเอเชียตัวเมียสูงที่ไหล่ ~2.2–2.5 ม., ลูก ~1.1–1.4 ม.)

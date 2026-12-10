@@ -22,7 +22,30 @@
       "approachMessage": "ชู่!! เงียบๆ นะ ครอบครัวช้างกำลังเล่นน้ำ",
       "scene": "elephant_play",
       "_todo": "ใส่พิกัดจริง (lat/lng) แล้วจุดนี้จะทำงาน — ตอนนี้เป็น null จึงถูกข้ามอยู่"
+    },
+    {
+      "id": "takong_log",
+      "name": "ตะกองผึ่งแดด (ก่อนช่องแคบหัวมุด)",
+      "lat": null,
+      "lng": null,
+      "radius": 30,
+      "approachRadius": 120,
+      "fleeRadius": 8,
+      "approachMessage": "ชู่!! เงียบๆ นะ ตะกองกำลังผึ่งแดดอยู่บนขอนไม้",
+      "scene": "takong_log",
+      "_todo": "ใส่พิกัดขอนไม้จริง — ต้องอยู่ ก่อนถึง ช่องแคบ และวง radius ห้ามทับเขตช่องแคบ (ระบบจะตัดจุดนี้ทิ้งถ้าทับ)"
+    },
+    {
+      "id": "strait_head_duck",
+      "name": "ช่องแคบหัวมุด",
+      "type": "strait",
+      "lat": null,
+      "lng": null,
+      "radius": 40,
+      "approachRadius": 100,
+      "approachMessage": "ใกล้ช่องแคบแล้ว เตรียมเก็บมือถือ ก้มหัวลอด",
+      "_todo": "ใส่พิกัดกลางช่องแคบ + radius ให้ครอบคลุมช่วงที่ต้องก้มหัว — ในเขตนี้เกมปิดกล้องและแสดงคำเตือน"
     }
   ],
-  "_fields": "id, name, lat, lng, radius (ม. ค่าเริ่มต้น 30), approachRadius (ม. ค่าเริ่มต้น 120), approachMessage, animal (เช่น gaur) หรือ scene (elephant_banana | elephant_play)"
+  "_fields": "id, name, lat, lng, radius (ม. ค่าเริ่มต้น 30), approachRadius (ม. ค่าเริ่มต้น 120), approachMessage, animal (เช่น gaur) หรือ scene (elephant_banana | elephant_play | takong_log), fleeRadius (ม. เฉพาะ takong_log ค่าเริ่มต้น 8), type: \"strait\" = เขตช่องแคบ (ปิดกล้อง + เตือน)"
 }

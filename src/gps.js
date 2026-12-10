@@ -37,7 +37,8 @@ export function getPositionOnce() {
 // จุดทดสอบจะแสดงอะไรตอนถึงจุด: ?testscene=elephant_banana|elephant_play (จำในมือถือ) ไม่ตั้ง = กระทิง
 function testTarget() {
   const sc = localStorage.getItem('kyc_test_scene');
-  return sc ? { scene: sc } : { animal: 'gaur' };
+  // ตะกอง: ปิดการหนีเพราะเข้าใกล้ (fleeRadius 0) — ยืนที่จุดทดสอบจะได้ไม่หนีทันที
+  return sc ? { scene: sc, fleeRadius: 0 } : { animal: 'gaur' };
 }
 
 export async function loadCheckpoints(baseUrl) {
@@ -45,13 +46,25 @@ export async function loadCheckpoints(baseUrl) {
   try {
     const r = await fetch(baseUrl + 'data/checkpoints.json', { cache: 'no-cache' });
     // จุดที่ยังไม่มีพิกัดจริง (lat/lng เป็น null) เป็นแค่แม่แบบ — ข้ามไป ไม่งั้นระยะจะคำนวณเป็น NaN
-    list = ((await r.json()).checkpoints || []).filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng));
+    list = dropOverlapping(((await r.json()).checkpoints || []).filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng)));
   } catch (e) { console.warn('โหลด checkpoints.json ไม่ได้', e); }
   try {
     const t = JSON.parse(localStorage.getItem(TEST_KEY) || 'null');
     if (t) list.push({ id: 'test', name: 'จุดทดสอบ', lat: t.lat, lng: t.lng, radius: 30, approachRadius: 100, approachMessage: 'ชู่!! เงียบๆ นะ ใกล้ถึงจุดแล้ว มีเพื่อนตัวใหญ่กำลังมา', type: 'test', ...testTarget() });
   } catch { /* ignore */ }
   return list;
+}
+
+// ความปลอดภัย: จุดถ่ายสัตว์ (animal/scene) ต้องอยู่ก่อนถึงช่องแคบ (type 'strait') — ถ้าวงของจุดถ่ายทับเขตช่องแคบ ตัดจุดนั้นทิ้ง
+// (ไม่ให้ผู้เล่นเปิดกล้องถ่ายสัตว์ในช่องแคบ) พร้อมเตือนใน console
+export function dropOverlapping(list) {
+  const zones = list.filter((c) => c.type === 'strait');
+  return list.filter((c) => {
+    if (c.type === 'strait' || !(c.animal || c.scene)) return true;
+    const bad = zones.find((z) => distanceM(c, z) < (c.radius || 30) + (z.radius || 40));
+    if (bad) console.warn(`[checkpoints] ตัดจุด "${c.name}" ออก: วงถ่ายภาพทับเขตช่องแคบ "${bad.name}" (ต้องอยู่ก่อนถึงช่องแคบ)`);
+    return !bad;
+  });
 }
 
 export function distanceM(a, b) {
@@ -126,9 +139,9 @@ export function startGps(checkpoints, { onStatus, onEnter, onApproach, onExit })
   return navigator.geolocation.watchPosition(
     (pos) => {
       const me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      let nearest = null, best = Infinity;
+      let nearest = null, best = Infinity; const dists = {};
       for (const c of checkpoints) {
-        const d = distanceM(me, c);
+        const d = distanceM(me, c); dists[c.id] = d;
         if (d < best) { best = d; nearest = c; }
         const r = c.radius || 30;
         const ar = c.approachRadius || 120; // ระยะ "ใกล้ถึงแล้ว"
@@ -137,7 +150,7 @@ export function startGps(checkpoints, { onStatus, onEnter, onApproach, onExit })
         if (!inside.has(c.id) && d <= r) { inside.add(c.id); onEnter(c); }
         else if (inside.has(c.id) && d > r + EXIT_MARGIN) { inside.delete(c.id); if (onExit) onExit(c); }
       }
-      onStatus({ state: 'ok', nearest, dist: best, acc: pos.coords.accuracy, inside: inside.has(nearest.id) });
+      onStatus({ state: 'ok', nearest, dist: best, acc: pos.coords.accuracy, inside: inside.has(nearest.id), dists });
     },
     () => onStatus({ state: 'denied' }),
     { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 }

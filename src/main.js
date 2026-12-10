@@ -10,7 +10,9 @@ import '@fontsource/noto-sans-thai/thai-600.css';
 import '@fontsource/noto-sans-thai/latin-600.css';
 import '@fontsource/noto-sans-thai/thai-700.css';
 import { QuadrupedAnimator } from './drink.js';
-import { createScenes, SCENES } from './elephantScenes.js';
+import { createScenes } from './elephantScenes.js';
+import { createTakongScene } from './takongScene.js';
+import { createHub } from './sceneHub.js';
 import { WingFlapper, LandingFlight } from './wings.js';
 import { createFeathers } from './feathers.js';
 import { ANIMALS, MOTIONS, STYLES } from './animals.js';
@@ -131,6 +133,10 @@ async function loadModel(animalId, st, variant = 'stand') {
   return new Promise((resolve, reject) => {
     loader.load(import.meta.env.BASE_URL + 'models/' + file, (gltf) => {
       const model = gltf.scene;
+      if (styleDef.tint != null && variant === 'stand') {   // ปรับโทนสี: คูณสีพื้นผิว (ใช้กับตะกองสมจริง ให้เขียวเข้มขึ้น)
+        const tint = new THREE.Color(styleDef.tint);
+        model.traverse((o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.color && m.color.multiply(tint)); });
+      }
       if (variant !== 'stand') {
         model.scale.setScalar(scaleCache[sKey]);
         if (variant === 'fly') {
@@ -141,7 +147,8 @@ async function loadModel(animalId, st, variant = 'stand') {
       } else {
         // ท่ายืน: ปรับให้สูงตาม height เมตร วางเท้าไว้ที่ y=0 กึ่งกลางที่ x,z=0
         const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
-        const sc = styleDef.height / (size.y || 1);
+        // length = ความยาวแนวนอน (ตัวแบนอย่างตะกอง) / height = ความสูง (สัตว์ทั่วไป)
+        const sc = styleDef.length ? styleDef.length / Math.max(size.x, size.z) : styleDef.height / (size.y || 1);
         model.scale.setScalar(sc);
         scaleCache[sKey] = sc;
         const box = new THREE.Box3().setFromObject(model);
@@ -266,6 +273,7 @@ function animateBird(t) {
 
 function loop() {
   requestAnimationFrame(loop);
+  if (paused) return;                      // ช่องแคบ: หยุดเรนเดอร์ทั้งหมด (ประหยัดแบตด้วย)
   frames++;
   updateCamera();
   const now = clock.getElapsedTime(), dt = Math.min(now - lastT, 0.1);
@@ -329,18 +337,20 @@ $('start').addEventListener('click', async () => {
 });
 
 // ---------- GPS แจ้งเตือนเมื่อเข้าใกล้จุด ----------
-let gpsWatch = null, gpsAudio = null;
+let gpsWatch = null, gpsAudio = null, takongCk = null;
 async function beginGps(audio) {
   gpsAudio = audio;
   if (gpsWatch !== null) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; }
   const checkpoints = await loadCheckpoints(import.meta.env.BASE_URL);
   gpsChip.hidden = !DEBUG; // ข้อมูลระบบแสดงเฉพาะโหมดทดสอบ
+  takongCk = checkpoints.find((x) => x.scene === 'takong_log') || null;   // จุดตะกอง: เข้าใกล้เกินระยะ (fleeRadius) → ตะกองหนี
   gpsWatch = startGps(checkpoints, {
     onStatus(st) {
       if (st.state === 'nopoints') gpsChip.textContent = 'ยังไม่มีจุดเช็คพอยต์ — แตะที่นี่เพื่อตั้งจุดทดสอบตรงที่ยืนอยู่';
       else if (st.state === 'waiting') gpsChip.textContent = 'กำลังหาตำแหน่ง…';
       else if (st.state === 'denied') gpsChip.textContent = 'ไม่ได้รับสิทธิ์ตำแหน่ง (ตั้งค่า > Safari > ตำแหน่ง)';
       else {
+        if (takongCk && st.dists && st.dists[takongCk.id] < (takongCk.fleeRadius ?? 8)) { const tk = scenes.impl((i) => i.fleeIfActive); if (tk) tk.fleeIfActive('close'); }
         const d = Math.round(st.dist), a = Math.round(st.acc);
         gpsChip.textContent = st.inside
           ? `อยู่ในจุด ${st.nearest.name} (GPS ±${a} ม.)`
@@ -348,8 +358,8 @@ async function beginGps(audio) {
       }
     },
     onApproach: (c) => handleApproach(c, audio),
-    onEnter: (c) => handleArrive(c, audio),
-    onExit: () => { hideGaur(); if (scenes) scenes.hide(); },
+    onEnter: (c) => (c.type === 'strait' ? enterStrait(c, audio) : handleArrive(c, audio)),
+    onExit: (c) => { if (c.type === 'strait') exitStrait(); else { hideGaur(); if (scenes) scenes.hide(); } },
   });
 }
 arrive.addEventListener('click', () => (arrive.hidden = true));
@@ -377,29 +387,58 @@ function showBanner({ icon, title, sub, cls }, ms) {
 
 // ใกล้ถึงจุด: เสียงเบาๆ + ข้อความ (กำหนดต่อจุดได้ใน checkpoints.json: approachMessage / approachRadius)
 function handleApproach(c, audio) {
+  if (straitOn) return;
   audio.soft();
   audio.play(soundUrl('call'));
   showBanner({ icon: 'hush', title: c.approachMessage || 'ใกล้ถึง ' + c.name + ' แล้ว', cls: 'approach' }, 8000);
   const def = ANIMALS[CURRENT_ANIMAL].styles[style];
   if (def.fly) loadFlySet(CURRENT_ANIMAL, style).catch(() => {}); // โหลดท่าบินรอไว้ล่วงหน้า
   if (c.animal && ANIMALS[c.animal] && c.animal !== CURRENT_ANIMAL) loadModel(c.animal, style).catch(() => {}); // และตัวสัตว์ประจำจุด
-  if (c.scene && SCENES[c.scene]) preloadScene(c.scene);   // หรือทั้งฉาก (ช้าง กล้วย ฯลฯ)
+  if (c.scene && scenes.has(c.scene)) preloadScene(c.scene);   // หรือทั้งฉาก (ช้าง กล้วย ฯลฯ)
 }
 
+// ---------- ช่องแคบหัวมุด: ความปลอดภัย ----------
+// เข้าเขตช่องแคบ (checkpoint type "strait") → ข้อความเตือนตัวใหญ่ + ปิดกล้องชั่วคราว (ภาพดำ ไม่ส่งเฟรม) + หยุดเรนเดอร์
+// จนกว่าจะออกจากเขต (GPS) — เผื่อ GPS หลุดใต้เรือนยอดไม้: มีปุ่ม "ผ่านช่องแคบแล้ว" โผล่หลัง 20 วินาที
+const straitEl = $('strait'), straitOk = $('straitOk');
+const camTracks = () => (video.srcObject ? video.srcObject.getVideoTracks() : []);
+function enterStrait(c, audio) {
+  if (straitOn) return;
+  straitOn = true; paused = true;
+  hideGaur(); if (scenes) scenes.hide();
+  if (flight) { disposeModel(flyPitch); flyPitch.clear(); flight = null; flyGroup.visible = false; }
+  birdHolder.visible = false; placeLayer.hidden = true; arrive.hidden = true; gaurArrow.hidden = true; replaceBtn.hidden = true;
+  shutter.hidden = true; styleSwitch.hidden = true;
+  camTracks().forEach((t) => { t.enabled = false; });      // ปิดกล้องชั่วคราว
+  video.hidden = true; canvas.hidden = true;
+  straitEl.hidden = false; straitOk.hidden = true;
+  audio.chime(); setTimeout(() => audio.chime(), 800);
+  clearTimeout(straitTimer); straitTimer = setTimeout(() => (straitOk.hidden = false), 20000);
+}
+function exitStrait() {
+  if (!straitOn) return;
+  straitOn = false; clearTimeout(straitTimer);
+  camTracks().forEach((t) => { t.enabled = true; });
+  video.hidden = false; canvas.hidden = false; straitEl.hidden = true;
+  shutter.hidden = false; styleSwitch.hidden = false; paused = false;
+  showBanner({ icon: 'canoe', title: 'ผ่านช่องแคบแล้ว', sub: 'เปิดกล้องได้อีกครั้ง', cls: 'arrive' }, 4000);
+}
+straitOk.addEventListener('click', exitStrait);
+
 function preloadScene(sceneId) {
-  const d = SCENES[sceneId];
-  [...new Set([...d.cast.map((x) => x.animal), ...(d.props || []).map((x) => x.animal)])].forEach((a) => loadModel(a, style).catch(() => {}));
+  scenes.animalsOf(sceneId).forEach((a) => loadModel(a, style).catch(() => {}));
 }
 
 // ถึงจุด: เสียงกริ่ง + ข้อความ + นกบินมาเกาะหัวเรือ
 function handleArrive(c, audio) {
+  if (straitOn) return;
   audio.chime();
   showBanner({ icon: 'canoe', title: 'ถึงจุดแล้ว! ' + c.name, sub: 'หยุดพายก่อน แล้วยกกล้อง', cls: 'arrive' }, 7000);
-  startFlight(audio);
+  startFlight(audio, c.scene === 'takong_log' ? -0.5 : 0);   // จุดตะกอง: นกเกาะเยื้องขวา (ลบ = ขวา) ไม่บังขอนไม้ที่ต้องเล็ง
   // สัตว์ประจำจุด (เช่น กระทิงกินน้ำ) ปรากฏหลังนกลงเกาะ — ถ้านกไม่มีท่าบิน landBird ก็จะเรียกทันที
   hideGaur();   // เคลียร์ของเก่า (และคิวเก่า) ก่อน แล้วค่อยตั้งคิวใหม่ — ห้ามสลับลำดับ ไม่งั้นคิวถูกล้างทิ้ง
   if (scenes) scenes.hide();
-  if (c.scene && SCENES[c.scene]) {            // จุดที่เป็นฉาก (ช้างกินกล้วย / ช้างเล่นน้ำ)
+  if (c.scene && scenes.has(c.scene)) {         // จุดที่เป็นฉาก (ช้างกินกล้วย / ช้างเล่นน้ำ)
     pendingScene = c.scene;
     scenes.lockPlace(c.scene);                 // ล็อกตำแหน่งตามทิศที่มองตอนถึงจุด (เหมือนที่นกเกาะ)
   } else {
@@ -424,9 +463,10 @@ let landedDir = null; // ทิศ (หน่วย) ที่นกเกาะ
 const smooth = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 const dummy = new THREE.Object3D();
 let landBounceAt = -1;
+let straitOn = false, paused = false, straitTimer = null;   // เขตช่องแคบ (ความปลอดภัย) — ต้องประกาศก่อน loop ทำงาน
 let pendingAnimal = null;
 
-async function startFlight(audio) {
+async function startFlight(audio, sideAngle = 0) {
   if (flight) return;
   placeLayer.hidden = true;
   replaceBtn.hidden = false;
@@ -435,6 +475,7 @@ async function startFlight(audio) {
   f.y = 0;
   if (f.lengthSq() < 0.01) f.set(0, 0, -1);
   f.normalize();
+  if (sideAngle) { const a = Math.atan2(f.x, f.z) + sideAngle; f.set(Math.sin(a), 0, Math.cos(a)); }   // เกาะเยื้องไปด้านข้าง ไม่บังสิ่งที่ผู้เล่นต้องเล็ง (เช่น ขอนไม้ของตะกอง)
   const perch = new THREE.Vector3(f.x * perchDist, perchY, f.z * perchDist);
   const faceYaw = Math.atan2(-perch.x, -perch.z); // หันหน้าเข้าหาผู้เล่น
 
@@ -592,7 +633,7 @@ let arrowSide = '';
 // เป้าหมายของลูกศร: กระทิง หรือ ฉากช้าง (คืนชื่อที่จะแสดง)
 function arrowTarget(out) {
   if (gaurShown && gaurHolder.visible) { out.copy(gaurHolder.position).y += 0.7; return ANIMALS[gaurShown].name; }
-  if (scenes && scenes.shown()) { scenes.targetWorld(out); return SCENES[scenes.activeId()].name; }
+  if (scenes && scenes.shown()) { scenes.targetWorld(out); return scenes.nameOf(scenes.activeId()); }
   return null;
 }
 function updateGaurArrow() {
@@ -633,14 +674,22 @@ function updateRipples(t) {
 }
 
 // ฉากช้าง 2 จุด (src/elephantScenes.js) — ส่งเครื่องมือที่ main.js มีอยู่แล้วให้ใช้ร่วมกัน
-scenes = createScenes({
+const logPlace = $('logPlace'), timerBar = $('timer');
+const sceneCtx = {
   scene, camera, waterY: WATER_Y, ANIMALS,
   getStyle: () => style, loadModel, deinterleave, disposeModel, createShadow, spawnRipple, gazeDir, showToast,
   now: () => clock.getElapsedTime(),
   releaseCache(prefixes) {
     for (const k in modelCache) if (prefixes.some((pf) => k.startsWith(pf))) { disposeModel(modelCache[k]); delete modelCache[k]; }
   },
-});
+  setLogHint: (on) => { logPlace.hidden = !on; },                       // ข้อความ "เล็งที่ขอนไม้แล้วแตะ"
+  setTimer: (frac) => {                                                  // แถบเวลาที่เหลือก่อนตะกองหนี
+    timerBar.hidden = frac == null;
+    if (frac != null) timerBar.firstElementChild.style.width = (frac * 100).toFixed(1) + '%';
+  },
+};
+scenes = createHub([createScenes(sceneCtx), createTakongScene(sceneCtx)]);
+logPlace.addEventListener('click', () => scenes.tap());
 
 function landBird(perch, faceYaw, audio) {
   birdHolder.position.copy(perch);
@@ -784,7 +833,7 @@ canvas.addEventListener('webglcontextrestored', () => { ctxState = 'restored'; s
 
 // เปิดแผงตรวจสอบด้วย ?debug=1 (ปิดด้วย ?debug=0) — ใช้หาสาเหตุภาพค้าง
 if (DEBUG) {
-  window.__kyc = { scenes: () => scenes, flight: () => (flight ? { mode: flight.wings.mode, t: +flight.lf.t.toFixed(2) } : null), feathers: () => feathers.active() };   // ให้สคริปต์ทดสอบ (tools/browser-check.mjs) อ่านสถานะฉากได้
+  window.__kyc = { scenes: () => scenes, takong: () => { const t = scenes.impl((i) => i.animator); return t ? t.animator() : null; }, tk: () => scenes.impl((i) => i.animator), strait: () => ({ on: straitOn, paused, camEnabled: camTracks().map((t) => t.enabled) }), flight: () => (flight ? { mode: flight.wings.mode, t: +flight.lf.t.toFixed(2) } : null), feathers: () => feathers.active() };   // ให้สคริปต์ทดสอบ (tools/browser-check.mjs) อ่านสถานะฉากได้
   const d = document.createElement('div');
   d.id = 'debug';
   document.body.appendChild(d);
@@ -792,6 +841,7 @@ if (DEBUG) {
   btns.id = 'debugBtns';
   btns.innerHTML = '<button id="simApproach">จำลอง: ใกล้ถึง</button><button id="simArrive">จำลอง: ถึงจุด</button><button id="simExit">ออกจากจุด</button>'
     + '<span class="br"></span><button id="simBanana">จำลอง: จุดกินกล้วย</button><button id="simPlay">จำลอง: จุดเล่นน้ำ</button>'
+    + '<span class="br"></span><button id="simTakong">จำลอง: จุดตะกอง</button><button id="simTakongNear">ตะกอง: เข้าใกล้เกิน</button><button id="simStrait">เข้าช่องแคบ</button><button id="simStraitOut">ผ่านช่องแคบ</button>'
     + '<span class="br"></span><button data-p="d-">เกาะ ใกล้</button><button data-p="d+">เกาะ ไกล</button><button data-p="y+">เกาะ สูง</button><button data-p="y-">เกาะ ต่ำ</button>';
   btns.querySelectorAll('button[data-p]').forEach((b) => b.addEventListener('click', () => {
     const [k, sgn] = [b.dataset.p[0], b.dataset.p[1] === '+' ? 1 : -1];
@@ -805,6 +855,11 @@ if (DEBUG) {
   const fake = { name: 'จุดทดสอบ (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ พี่กระทิงกำลังลงมากินน้ำ', animal: 'gaur' };
   $('simApproach').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fake, gpsAudio); });
   $('simExit').addEventListener('click', () => { hideGaur(); if (scenes) scenes.hide(); });
+  const fakeTakong = { name: 'จุดตะกอง (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ ตะกองกำลังผึ่งแดดอยู่บนขอนไม้ ค่อยๆ เข้าไป', scene: 'takong_log' };
+  $('simTakong').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeTakong, gpsAudio); setTimeout(() => handleArrive(fakeTakong, gpsAudio), 1500); });
+  $('simTakongNear').addEventListener('click', () => { const tk = scenes.impl((i) => i.fleeIfActive); if (tk) tk.fleeIfActive('close'); });
+  $('simStrait').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); enterStrait({ name: 'ช่องแคบหัวมุด (จำลอง)' }, gpsAudio); });
+  $('simStraitOut').addEventListener('click', () => exitStrait());
   const fakeBanana = { name: 'จุดกินกล้วยป่า (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ แม่ช้างกำลังกินกล้วยป่า', scene: 'elephant_banana' };
   const fakePlay = { name: 'จุดเล่นน้ำ (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ ครอบครัวช้างกำลังเล่นน้ำ', scene: 'elephant_play' };
   $('simBanana').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeBanana, gpsAudio); setTimeout(() => handleArrive(fakeBanana, gpsAudio), 1500); });

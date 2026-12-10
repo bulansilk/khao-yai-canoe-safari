@@ -249,6 +249,9 @@ export function createScenes(ctx) {
   }
 
   return {
+    has: (sid) => !!SCENES[sid],
+    nameOf: (sid) => SCENES[sid].name,
+    animalsOf: (sid) => [...new Set([...SCENES[sid].cast.map((c) => c.animal), ...(SCENES[sid].props || []).map((p) => p.animal)])],
     show, hide, hideKeepPlace, update, rareMoment,
     lockPlace(sceneId) { place = computePlace(SCENES[sceneId]); },
     activeId: () => id,

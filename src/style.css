@@ -58,3 +58,17 @@ html, body { font-family: 'Noto Sans Thai', system-ui, -apple-system, sans-serif
 #gaurArrow.left { --nx: 6px; }
 
 #arrive.rare .ico { background: #F2C14E; color: #5A3A22; }
+
+/* ตะกอง: เล็งที่ขอนไม้ + แถบเวลา */
+#logPlace { position: fixed; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#logReticle { width: 84px; height: 84px; border: 4px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
+#logPlace p { position: absolute; top: calc(120px + env(safe-area-inset-top)); margin: 0; padding: 10px 18px; border-radius: 16px; background: rgba(0,0,0,.6); color: #fff; text-align: center; font-size: 1.1rem; font-family: Mitr, 'Noto Sans Thai', system-ui, sans-serif; }
+#timer { position: fixed; left: 12px; top: calc(24px + env(safe-area-inset-top)); z-index: 6; width: min(42%, 200px); height: 16px; border: 3px solid #5A3A22; border-radius: 999px; background: #FFF8EA; overflow: hidden; box-shadow: 0 3px 0 #5A3A22; }
+#timer i { display: block; height: 100%; width: 100%; background: #E8833A; transition: width .2s linear; }
+
+/* ช่องแคบหัวมุด: คำเตือนเต็มจอ ตัวใหญ่ อ่านทีเดียวรู้เรื่อง (ปิดกล้องอยู่) */
+#strait { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; background: #8f2d17; color: #FFF8EA; font-family: Mitr, 'Noto Sans Thai', system-ui, sans-serif; }
+#strait .ico { width: 112px; height: 112px; display: grid; place-items: center; border: 5px solid #FFF8EA; border-radius: 50%; margin-bottom: 8px; color: #FFF8EA; background: #E8833A; box-shadow: 0 6px 0 #5A3A22; }
+#strait h2 { margin: 0; font-size: 3rem; line-height: 1.15; font-weight: 600; }
+#strait p { margin: 14px 0 0; font-size: 1.05rem; opacity: .9; font-family: 'Noto Sans Thai', system-ui, sans-serif; }
+#straitOk { margin-top: 22px; padding: 14px 30px; border: 3px solid #5A3A22; border-radius: 20px; background: #FFF8EA; color: #1F3D2B; font-size: 1.2rem; font-family: inherit; box-shadow: 0 5px 0 #5A3A22; }
