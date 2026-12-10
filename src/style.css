@@ -43,3 +43,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0b2a1e; fon
 @keyframes pop { 0% { opacity: 0; transform: translateX(-50%) scale(.6); } 100% { opacity: 1; transform: translateX(-50%) scale(1); } }
 #debugBtns { flex-wrap: wrap; max-width: 92%; }
 #debugBtns .br { flex-basis: 100%; height: 0; }
+
+/* ฟอนต์ตาม docs/ui-style.md: Noto Sans Thai (เนื้อหา) + Mitr (หัวข้อ/ปุ่ม) ฝังในแอป ใช้ออฟไลน์ได้ */
+html, body { font-family: 'Noto Sans Thai', system-ui, -apple-system, sans-serif; }
+#intro h1, #start, #styleSwitch button, #replace, #place p { font-family: Mitr, 'Noto Sans Thai', system-ui, sans-serif; }

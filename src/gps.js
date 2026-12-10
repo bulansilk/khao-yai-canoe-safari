@@ -39,7 +39,7 @@ export async function loadCheckpoints(baseUrl) {
   } catch (e) { console.warn('โหลด checkpoints.json ไม่ได้', e); }
   try {
     const t = JSON.parse(localStorage.getItem(TEST_KEY) || 'null');
-    if (t) list.push({ id: 'test', name: 'จุดทดสอบ', lat: t.lat, lng: t.lng, radius: 30, approachRadius: 100, approachMessage: 'ชู่!! เงียบๆ นะ ใกล้ถึงจุดแล้ว มีเพื่อนตัวใหญ่กำลังมา', type: 'test' });
+    if (t) list.push({ id: 'test', name: 'จุดทดสอบ', lat: t.lat, lng: t.lng, radius: 30, approachRadius: 100, approachMessage: 'ชู่!! เงียบๆ นะ ใกล้ถึงจุดแล้ว มีเพื่อนตัวใหญ่กำลังมา', animal: 'gaur', type: 'test' });
   } catch { /* ignore */ }
   return list;
 }
@@ -107,7 +107,7 @@ export function createAudio() {
 
 // onStatus({state:'nopoints'|'waiting'|'denied'|'ok', nearest, dist, acc, inside})
 // onEnter(checkpoint)
-export function startGps(checkpoints, { onStatus, onEnter, onApproach }) {
+export function startGps(checkpoints, { onStatus, onEnter, onApproach, onExit }) {
   if (!checkpoints.length) { onStatus({ state: 'nopoints' }); return null; }
   if (!navigator.geolocation) { onStatus({ state: 'denied' }); return null; }
   onStatus({ state: 'waiting' });
@@ -125,7 +125,7 @@ export function startGps(checkpoints, { onStatus, onEnter, onApproach }) {
         if (!approached.has(c.id) && d <= ar) { approached.add(c.id); if (d > r && onApproach) onApproach(c); }
         else if (approached.has(c.id) && d > ar + 20) approached.delete(c.id);
         if (!inside.has(c.id) && d <= r) { inside.add(c.id); onEnter(c); }
-        else if (inside.has(c.id) && d > r + EXIT_MARGIN) inside.delete(c.id);
+        else if (inside.has(c.id) && d > r + EXIT_MARGIN) { inside.delete(c.id); if (onExit) onExit(c); }
       }
       onStatus({ state: 'ok', nearest, dist: best, acc: pos.coords.accuracy, inside: inside.has(nearest.id) });
     },

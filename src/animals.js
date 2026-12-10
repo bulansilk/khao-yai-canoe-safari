@@ -6,6 +6,7 @@
 //   fly    : (ไม่บังคับ) { file, frames? } โมเดลท่าบิน ใช้สเกลเดียวกับท่ายืน — มีแล้วสัตว์จะบินเข้ามาลงเกาะตอนถึงจุด
 //            file = ท่ากลาง (ปีกกาง) ; frames = { up, down } ท่าปีกขึ้น/ปีกลง (ไม่บังคับ) ถ้ามีจะสลับ ขึ้น→กลาง→ลง→กลาง เป็นการกระพือจริง
 //            ท่าทุกท่าต้องส่งออกจากตัวเดียวกัน จุดอ้างอิงเดียวกัน (ลำตัวอยู่ที่เดิม) ไม่งั้นนกจะกระตุก
+//   drink  : (ไม่บังคับ) { params } สัตว์สี่ขาท่ากินน้ำด้วย QuadrupedAnimator (src/drink.js) — params = ค่าที่คัดลอกจากหน้าทดสอบ แยก cute / real
 //   sounds : (ไม่บังคับ) ที่ระดับสัตว์ { call, land } ชื่อไฟล์เสียงใน public/sounds/ (mp3 หรือ m4a) ไม่มีไฟล์ = เงียบ
 
 export const STYLES = ['cute', 'real'];
@@ -20,12 +21,21 @@ export const ANIMALS = {
       real: { file: 'hornbill_real.glb', height: 0.8, motion: 'calm', fly: { file: 'hornbill_real_fly.glb' } },
     },
   },
-  // ตัวอย่างสัตว์ตัวถัดไป:
-  // gaur: { name: 'กระทิง', styles: { cute: { file: 'gaur_cute.glb', height: 1.2, motion: 'bouncy' }, real: { ... } } },
+  gaur: {
+    name: 'กระทิง',
+    styles: {
+      // TODO(BL): วางค่า params จากหน้าทดสอบที่นี่ (แยก cute / real) — {} = ใช้ค่าเริ่มต้นของ DEFAULTS ใน drink.js ซึ่งอาจดัดคอไม่ตรงจุด
+      // height = ความสูงตัวในโลกจริง (เมตร) ยังเป็นค่าประมาณ: กระทิงจริงสูงที่ไหล่ราว 1.6–1.9 ม.
+      cute: { file: 'gaur_cute.glb', height: 1.3, motion: 'still', drink: { params: {} } },
+      real: { file: 'gaur_real.glb', height: 1.7, motion: 'still', drink: { params: {} } },
+    },
+  },
 };
 
 // ท่าทางด้วยโค้ด (โมเดลไม่มีกระดูก) — pivot คือกลุ่มที่ห่อโมเดล, t คือเวลาเป็นวินาที
 export const MOTIONS = {
+  // ไม่ขยับ (สัตว์ที่ใช้ QuadrupedAnimator ขยับเองอยู่แล้ว)
+  still(pivot) { pivot.rotation.set(0, 0, 0); pivot.position.y = 0; pivot.scale.setScalar(1); },
   // แบบน่ารัก: โยกตัว + กระโดดดึ๋งทุก 3 วินาที
   bouncy(pivot, t) {
     pivot.rotation.z = Math.sin(t * 1.2) * 0.06;
