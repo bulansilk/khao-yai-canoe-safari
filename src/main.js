@@ -11,6 +11,8 @@ import '@fontsource/noto-sans-thai/latin-600.css';
 import '@fontsource/noto-sans-thai/thai-700.css';
 import { QuadrupedAnimator } from './drink.js';
 import { createScenes, SCENES } from './elephantScenes.js';
+import { WingFlapper, LandingFlight } from './wings.js';
+import { createFeathers } from './feathers.js';
 import { ANIMALS, MOTIONS, STYLES } from './animals.js';
 import { readTestPointFromUrl, loadCheckpoints, startGps, createAudio, saveTestPoint, getPositionOnce } from './gps.js';
 
@@ -48,7 +50,10 @@ scene.add(sun);
 
 const flyGroup = new THREE.Group(); // ตำแหน่ง+ทิศทางตอนบิน
 const flyBob = new THREE.Group();   // ตัวสั่นปีก (หลอกว่ากระพือ)
+const flyPitch = new THREE.Group(); // เงยหัว/ก้มหัวตาม LandingFlight (pitch)
+flyBob.add(flyPitch);
 flyGroup.add(flyBob);
+const feathers = createFeathers(scene);   // ขนนกฟุ้งตอนลงเกาะ
 flyGroup.visible = false;
 scene.add(flyGroup);
 
@@ -115,17 +120,14 @@ const loader = new GLTFLoader();
 
 const scaleCache = {};   // 'animal:style' -> สเกลของท่ายืน (ท่าบินใช้สเกลเดียวกัน)
 const flyOffset = {};   // 'animal:style' -> ตำแหน่งกึ่งกลางของท่าบินท่ากลาง (ท่าปีกขึ้น/ลงใช้ค่าเดียวกัน ลำตัวจะไม่กระตุก)
-// variant: 'stand' | 'fly' (ท่ากลาง) | 'fly_up' | 'fly_down'
+// variant: 'stand' (ท่าเกาะ/ยืน) | 'fly' (ท่ากางปีก ใช้กับ WingFlapper)
 async function loadModel(animalId, st, variant = 'stand') {
   const key = animalId + ':' + st + ':' + variant;
   if (modelCache[key]) return modelCache[key];
   const styleDef = ANIMALS[animalId].styles[st];
   const sKey = animalId + ':' + st;
   if (variant !== 'stand' && !scaleCache[sKey]) await loadModel(animalId, st, 'stand');
-  if (variant === 'fly_up' || variant === 'fly_down') await loadModel(animalId, st, 'fly');
-  const file = variant === 'stand' ? styleDef.file
-    : variant === 'fly' ? styleDef.fly.file
-    : styleDef.fly.frames[variant.slice(4)];
+  const file = variant === 'stand' ? styleDef.file : styleDef.fly.file;
   return new Promise((resolve, reject) => {
     loader.load(import.meta.env.BASE_URL + 'models/' + file, (gltf) => {
       const model = gltf.scene;
@@ -154,18 +156,9 @@ async function loadModel(animalId, st, variant = 'stand') {
   });
 }
 
-// โหลดท่าบินทั้งชุด (ท่ากลาง + ท่าปีกขึ้น/ลงถ้ามี) คืนค่า { mid, poses|null }
+// โหลดโมเดลท่าบิน (ท่ากางปีกท่าเดียว — WingFlapper ดัดปีกให้กระพือเอง) คืนค่า { mid }
 async function loadFlySet(animalId, st) {
-  const fl = ANIMALS[animalId].styles[st].fly;
-  const mid = await loadModel(animalId, st, 'fly');
-  let poses = null;
-  if (fl.frames && fl.frames.up && fl.frames.down) {
-    try {
-      const up = await loadModel(animalId, st, 'fly_up'), down = await loadModel(animalId, st, 'fly_down');
-      poses = [up, mid, down, mid];
-    } catch { poses = null; } // ไม่มีไฟล์ท่าปีก ก็ใช้ท่ากลางตัวเดียว
-  }
-  return { mid, poses };
+  return { mid: await loadModel(animalId, st, 'fly') };
 }
 
 // คืนหน่วยความจำจอการ์ด (โมเดลละ ~64 MB) — iPhone มีจำกัด เก็บไว้ทีละโมเดลเดียว
@@ -190,7 +183,7 @@ async function showStyle(st) {
     const rescene = scenes && scenes.activeId(); if (rescene) scenes.hideKeepPlace();   // ฉากช้างก็ต้องปล่อยก่อนเคลียร์แคช
     const regaur = gaurShown; hideGaur(true);   // กระทิงใช้โมเดลที่แก้ vertex เอง ต้องปล่อยก่อนเคลียร์แคช (เก็บตำแหน่งไว้)
     if (activeModel) birdPivot.remove(activeModel);
-    flyBob.clear();
+    flyPitch.clear();
     for (const k in modelCache) { disposeModel(modelCache[k]); delete modelCache[k]; } // ปล่อยทั้งท่ายืนและท่าบิน
     activeModel = null;
     const model = await loadModel(CURRENT_ANIMAL, st);
@@ -278,7 +271,8 @@ function loop() {
   const now = clock.getElapsedTime(), dt = Math.min(now - lastT, 0.1);
   lastT = now;
   animateBird(now);
-  updateFlight(now);
+  updateFlight(now, dt);
+  feathers.update(dt);
   if (gaurAnim) gaurAnim.update(dt);
   if (scenes) scenes.update(dt, now);
   updateRipples(now);
@@ -421,7 +415,8 @@ function soundUrl(kind) {
 
 // ---------- นกบินมาเกาะหัวเรือ ----------
 // ไม่มีตำแหน่ง 3 มิติจริง: เกาะที่ "หน้าผู้เล่น" ตามทิศที่กล้องหันอยู่ตอนถึงจุด (เรือเคลื่อนที่ไปพร้อมผู้เล่น)
-const FLY_START_DIST = 7, FLY_START_Y = 1.6, FLIGHT_SEC = 3.4, FLAP_HZ = 3.5;
+const FLY_START_DIST = 10, FLY_START_Y = 1.8, FLIGHT_SEC = 6;   // LandingFlight: ร่อน/กระพือสลับ แล้วเงยหัวเบรกช่วงท้าย
+const DEG = Math.PI / 180;
 // ตำแหน่งเกาะ (ปรับสดได้ในโหมด ?debug=1 แล้วจะจำไว้ในมือถือ) — ค่าเริ่มต้น: ห่าง 1.7 ม. ต่ำกว่าสายตา 0.8 ม.
 let perchDist = 1.7, perchY = -0.8;
 try { const pv = JSON.parse(localStorage.getItem('kyc_perch') || 'null'); if (pv) { perchDist = pv.d; perchY = pv.y; } } catch { /* ignore */ }
@@ -450,58 +445,44 @@ async function startFlight(audio) {
   // ท่าบินอ้างอิงกึ่งกลางตัว ท่ายืนอ้างอิงเท้า → จุดลงของท่าบินต้องยกขึ้นครึ่งความสูงตัว ไม่งั้นนกจมแล้วเด้งตอนสลับ
   const landCenter = perch.clone().add(new THREE.Vector3(0, def.height * 0.5, 0));
 
-  // เริ่มบินจากด้านข้างไกลๆ และสูง
+  // เริ่มบินจากด้านข้างไกลๆ และสูง → LandingFlight (src/wings.js) พาไปลงที่หัวเรือ
   const side = (Math.random() < 0.5 ? -1 : 1) * 0.9;
   const ang = Math.atan2(f.x, f.z) + side;
-  const p0 = new THREE.Vector3(Math.sin(ang) * FLY_START_DIST, FLY_START_Y, Math.cos(ang) * FLY_START_DIST);
-  const p1 = p0.clone().add(landCenter).multiplyScalar(0.5).add(new THREE.Vector3(0, 1.4, 0));
-  flyBob.clear();
-  const all = fly.poses ? [...new Set(fly.poses)] : [fly.mid];
-  all.forEach((m) => { m.visible = false; flyBob.add(m); });
-  fly.mid.visible = true;
+  const start = new THREE.Vector3(Math.sin(ang) * FLY_START_DIST, FLY_START_Y, Math.cos(ang) * FLY_START_DIST);
+  const inst = fly.mid.clone(true);                       // ใช้สำเนา: WingFlapper โคลน geometry ของมันเอง
+  deinterleave(inst);                                     // GLB จาก gltf-transform เป็น interleaved — WingFlapper ต้องการแบบเรียงติดกัน
+  const wings = new WingFlapper(inst, (def.fly.wings || {}).params || {});
+  const fix = new THREE.Group(); fix.quaternion.copy(wings.forwardFix()); fix.add(inst);   // ห่อด้วย group แล้วหมุนให้หน้านก = +Z
+  flyPitch.clear(); flyPitch.add(fix);
+  flyPitch.rotation.set(0, 0, 0); flyBob.position.set(0, 0, 0);
+  const lf = new LandingFlight(start, landCenter, { duration: FLIGHT_SEC, curve: (Math.random() < 0.5 ? -1 : 1) * 1.2 });
   birdHolder.visible = false;      // ซ่อนท่ายืนระหว่างบิน
   flyGroup.visible = true;
-  flight = { t0: clock.getElapsedTime(), p0, p1, p2: landCenter, perch, faceYaw, audio, poses: fly.poses };
+  flight = { lf, wings, fix, scale: inst.scale.x, perch, landCenter, faceYaw, audio };
 }
 
-function updateFlight(t) {
+function updateFlight(t, dt) {
   if (flight) {
-    const { t0, p0, p1, p2, faceYaw } = flight;
-    const u = Math.min((t - t0) / FLIGHT_SEC, 1);
-    const s = 1 - Math.pow(1 - u, 2.2);           // ช้าลงตอนใกล้ลง
-    const pos = new THREE.Vector3()
-      .addScaledVector(p0, (1 - s) * (1 - s))
-      .addScaledVector(p1, 2 * (1 - s) * s)
-      .addScaledVector(p2, s * s);
-    const tan = new THREE.Vector3()
-      .addScaledVector(p0.clone().sub(p1), -2 * (1 - s))
-      .addScaledVector(p2.clone().sub(p1), 2 * s);
-    if (tan.lengthSq() < 1e-6) tan.set(0, 0, 1);
-    dummy.position.copy(pos);
-    dummy.lookAt(pos.clone().add(tan));           // หน้านก (+Z ของโมเดล) หันไปทางที่บิน
-    flyGroup.position.copy(pos);
+    const { lf, wings, landCenter, faceYaw } = flight;
+    const st = lf.update(dt);                              // { pos, dir, pitch (องศา), mode, freq, landed, t }
+    wings.mode = st.mode; wings.freqMul = st.freq || 1;    // ร่อน / กระพือ / เบรก(flare)
+    wings.update(dt);
+    flyGroup.position.copy(st.pos);
+    dummy.position.copy(st.pos);
+    dummy.lookAt(st.pos.clone().add(st.dir));              // holder.lookAt ตามทิศบิน (หน้านก +Z เพราะ forwardFix)
     const face = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, faceYaw, 0));
-    flyGroup.quaternion.copy(dummy.quaternion).slerp(face, smooth(0.8, 1, u));
-    // หลอกว่ากระพือปีก: โยกขึ้นลง + เอียงซ้ายขวา + ยืดหดเล็กน้อย
-    // ถ้ามีท่าปีกขึ้น/ลงจริง → สลับท่า (กระพือจริง) และลดการโยกหลอกลง; ถ้าไม่มี → หลอกด้วยการโยก/เอียง/ยืดหด
-    const poses = flight.poses, k = poses ? 0.35 : 1;
-    const amp = (1 - smooth(0.92, 1, u) * 0.6) * k, ph = t * 16;
-    if (poses) {
-      const idx = Math.floor(t * FLAP_HZ * 4) % 4;
-      poses.forEach((m) => (m.visible = false));
-      poses[idx].visible = true;
-    }
-    flyBob.position.y = Math.sin(ph) * 0.07 * amp;
-    flyBob.rotation.z = Math.sin(ph) * 0.28 * amp;
-    flyBob.scale.set(1, 1 + Math.sin(ph + 1.5) * 0.06 * amp, 1);
-    if (u >= 1) {
+    flyGroup.quaternion.copy(dummy.quaternion).slerp(face, smooth(0.82, 1, st.t));   // ท้ายทาง ค่อยๆ หันหน้าเข้าหาผู้เล่น
+    flyPitch.rotation.x = -st.pitch * DEG;                 // pitch + = เงยหัว (หมุนรอบแกน X ติดลบ)
+    flyBob.position.y = wings.bob * flight.scale;          // ตัวโยกสวนทางปีก (bob อยู่ในหน่วยโมเดล → คูณสเกล)
+    if (st.landed) {
       const { audio, perch } = flight;
       flight = null;
       flyGroup.visible = false;
-      flyBob.clear();
-      // ทิ้งท่าบินคืนหน่วยความจำ
-      for (const k in modelCache) if (k.includes(':fly')) { disposeModel(modelCache[k]); delete modelCache[k]; }
-      landBird(perch, faceYaw, audio);
+      disposeModel(flyPitch);                              // geometry/material ที่ WingFlapper โคลนไว้
+      flyPitch.clear(); flyBob.position.set(0, 0, 0); flyPitch.rotation.set(0, 0, 0);
+      for (const k in modelCache) if (k.includes(':fly')) { disposeModel(modelCache[k]); delete modelCache[k]; }   // ทิ้งท่าบินคืนหน่วยความจำ
+      feathers.burst(landCenter);                          // ขนนกฟุ้ง
+      landBird(perch, faceYaw, audio);                     // สลับเป็นท่าเกาะ (hornbill_*.glb แบบเดิม)
     }
   }
   // กระดอนเล็กๆ ตอนลงเกาะ
@@ -803,7 +784,7 @@ canvas.addEventListener('webglcontextrestored', () => { ctxState = 'restored'; s
 
 // เปิดแผงตรวจสอบด้วย ?debug=1 (ปิดด้วย ?debug=0) — ใช้หาสาเหตุภาพค้าง
 if (DEBUG) {
-  window.__kyc = { scenes: () => scenes };   // ให้สคริปต์ทดสอบ (tools/browser-check.mjs) อ่านสถานะฉากได้
+  window.__kyc = { scenes: () => scenes, flight: () => (flight ? { mode: flight.wings.mode, t: +flight.lf.t.toFixed(2) } : null), feathers: () => feathers.active() };   // ให้สคริปต์ทดสอบ (tools/browser-check.mjs) อ่านสถานะฉากได้
   const d = document.createElement('div');
   d.id = 'debug';
   document.body.appendChild(d);

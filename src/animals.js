@@ -4,8 +4,8 @@
 //   height : ความสูงตัวสัตว์ในโลกจริง (เมตร) — ใช้ย่อ/ขยายโมเดลให้พอดี
 //   motion : ชื่อท่าทางใน MOTIONS ด้านล่าง
 //   fly    : (ไม่บังคับ) { file, frames? } โมเดลท่าบิน ใช้สเกลเดียวกับท่ายืน — มีแล้วสัตว์จะบินเข้ามาลงเกาะตอนถึงจุด
-//            file = ท่ากลาง (ปีกกาง) ; frames = { up, down } ท่าปีกขึ้น/ปีกลง (ไม่บังคับ) ถ้ามีจะสลับ ขึ้น→กลาง→ลง→กลาง เป็นการกระพือจริง
-//            ท่าทุกท่าต้องส่งออกจากตัวเดียวกัน จุดอ้างอิงเดียวกัน (ลำตัวอยู่ที่เดิม) ไม่งั้นนกจะกระตุก
+//            file = ท่ากางปีกท่าเดียว (ไม่มีกระดูก) — ปีกกระพือด้วย WingFlapper (src/wings.js) ดัด vertex
+//            wings.params = ค่าที่คัดลอกจากหน้าทดสอบ แยก cute / real ({} = ค่าเริ่มต้น + เดาแกนปีกอัตโนมัติ)
 //   drink  : (ไม่บังคับ) { params } สัตว์สี่ขาท่ากินน้ำด้วย QuadrupedAnimator (src/drink.js) — params = ค่าที่คัดลอกจากหน้าทดสอบ แยก cute / real
 //   sounds : (ไม่บังคับ) ที่ระดับสัตว์ { call, land } ชื่อไฟล์เสียงใน public/sounds/ (mp3 หรือ m4a) ไม่มีไฟล์ = เงียบ
 
@@ -17,8 +17,8 @@ export const ANIMALS = {
     name: 'นกกก',
     sounds: { call: 'hornbill_call.mp3', land: 'hornbill_land.mp3' },
     styles: {
-      cute: { file: 'hornbill_cute.glb', height: 0.9, motion: 'bouncy', fly: { file: 'hornbill_cute_fly.glb' } },
-      real: { file: 'hornbill_real.glb', height: 0.8, motion: 'calm', fly: { file: 'hornbill_real_fly.glb' } },
+      cute: { file: 'hornbill_cute.glb', height: 0.9, motion: 'bouncy', fly: { file: 'hornbill_cute_fly.glb', wings: { params: {} } } },
+      real: { file: 'hornbill_real.glb', height: 0.8, motion: 'calm', fly: { file: 'hornbill_real_fly.glb', wings: { params: {} } } },
     },
   },
   // ช้าง: แม่ + ลูก (2 สไตล์) ใช้ ElephantAnimator (src/elephant.js) — ดูฉากใน src/elephantScenes.js
