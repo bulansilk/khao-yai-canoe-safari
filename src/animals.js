@@ -12,6 +12,13 @@
 export const STYLES = ['cute', 'real'];
 export const STYLE_LABEL = { cute: 'น่ารัก', real: 'สมจริง' };
 
+// พารามิเตอร์ TigerScene แยกไว้ให้ BL จูน (ดูค่าทั้งหมดและความหมายที่ TIGER_DEFAULTS ใน src/tiger.js)
+// cute: ค่าจากหน้าทดสอบของ BL ; real: ยังไม่ได้จูน = ค่าเริ่มต้น ; lieTurn (องศา) แก้ทิศถ้าหันผิดตอนเปลี่ยนเป็นท่านอน
+export const TIGER_PARAMS = {
+  cute: { legTop: 0.38, headStart: 0.7, lickHead: 0.55, walkSpeed: 0.45 },
+  real: {},
+};
+
 export const ANIMALS = {
   hornbill: {
     name: 'นกกก',
@@ -43,13 +50,14 @@ export const ANIMALS = {
           alert: { upPitch: 16, scanYaw: 28 } } },
     },
   },
-  // เสือโคร่ง (สัตว์ตำนาน จุดลับรอยเท้าเสือ ตอนเย็น-ค่ำ) — ตัวขยับ src/tiger.js, ฉาก src/tigerScene.js
-  //   จุดลับเสือ "สมจริงเท่านั้น" (แผนเกม) ฉากจึงใช้ real เสมอ ตัวน่ารักลงทะเบียนไว้ก่อน (ยังไม่ได้จูน params / ยังไม่มีฉากใช้)
+  // เสือโคร่ง (จุดลับรอยเท้าเสือ ตอนเย็น-ค่ำ): เดินจากตลิ่งมานอนเลียมือวนไป — คลาส TigerScene ใน src/tiger.js (BL), ฉากใน src/tigerScene.js
+  //   file = โมเดลเดิน (ยืน), lie.file = โมเดลนอนเลียมือ (สลับตามสไตล์) ; length = ความยาวแนวนอนของทั้งสองโมเดล (เมตร) normalize ให้เท่ากัน
+  //   params = TIGER_PARAMS ด้านบน (แยกไว้ให้ BL จูน) ; ถ้าเสือหันผิดทางตอนเปลี่ยนเป็นท่านอน ปรับ lieTurn (องศา)
   tiger: {
     name: 'เสือโคร่ง',
     styles: {
-      cute: { file: 'tiger_cute.glb', length: 1.6, motion: 'still', tiger: { params: {} } },
-      real: { file: 'tiger_real.glb', length: 2.8, motion: 'still', tiger: { params: { headStart: 0.66, headEnd: 0.92 } } },
+      cute: { file: 'tiger_cute.glb', lie: { file: 'tiger_lie_cute.glb' }, length: 1.7, motion: 'still', tiger: { params: TIGER_PARAMS.cute } },
+      real: { file: 'tiger_real.glb', lie: { file: 'tiger_lie_real.glb' }, length: 2.6, motion: 'still', tiger: { params: TIGER_PARAMS.real } },
     },
   },
   // ตะกอง (Chinese water dragon): ตัวขยับ src/takong.js (ผงกหัว หางกระดิก ด้วยการดัด vertex) — ฉากอยู่ที่ src/takongScene.js

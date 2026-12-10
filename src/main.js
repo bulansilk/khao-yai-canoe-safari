@@ -128,16 +128,16 @@ async function loadModel(animalId, st, variant = 'stand') {
   if (modelCache[key]) return modelCache[key];
   const styleDef = ANIMALS[animalId].styles[st];
   const sKey = animalId + ':' + st;
-  if (variant !== 'stand' && !scaleCache[sKey]) await loadModel(animalId, st, 'stand');
-  const file = variant === 'stand' ? styleDef.file : styleDef.fly.file;
+  if (variant === 'fly' && !scaleCache[sKey]) await loadModel(animalId, st, 'stand');
+  const file = variant === 'stand' ? styleDef.file : variant === 'lie' ? styleDef.lie.file : styleDef.fly.file;   // lie = โมเดลท่านอน (เสือ)
   return new Promise((resolve, reject) => {
     loader.load(import.meta.env.BASE_URL + 'models/' + file, (gltf) => {
       const model = gltf.scene;
-      if (styleDef.tint != null && variant === 'stand') {   // ปรับโทนสี: คูณสีพื้นผิว (ใช้กับตะกองสมจริง ให้เขียวเข้มขึ้น)
+      if (styleDef.tint != null && (variant === 'stand' || variant === 'lie')) {   // ปรับโทนสี: คูณสีพื้นผิว (ใช้กับตะกองสมจริง ให้เขียวเข้มขึ้น)
         const tint = new THREE.Color(styleDef.tint);
         model.traverse((o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.color && m.color.multiply(tint)); });
       }
-      if (variant !== 'stand') {
+      if (variant === 'fly') {
         model.scale.setScalar(scaleCache[sKey]);
         if (variant === 'fly') {
           flyOffset[sKey] = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3());
@@ -150,7 +150,7 @@ async function loadModel(animalId, st, variant = 'stand') {
         // length = ความยาวแนวนอน (ตัวแบนอย่างตะกอง) / height = ความสูง (สัตว์ทั่วไป)
         const sc = styleDef.length ? styleDef.length / Math.max(size.x, size.z) : styleDef.height / (size.y || 1);
         model.scale.setScalar(sc);
-        scaleCache[sKey] = sc;
+        if (variant === 'stand') scaleCache[sKey] = sc;   // โมเดลนอน normalize เองตามความยาว ไม่แตะสเกลของท่ายืน/ท่าบิน
         const box = new THREE.Box3().setFromObject(model);
         const c = box.getCenter(new THREE.Vector3());
         model.position.set(-c.x, -box.min.y, -c.z);
@@ -880,7 +880,7 @@ if (DEBUG) {
   btns.innerHTML = '<button id="simApproach">จำลอง: ใกล้ถึง</button><button id="simArrive">จำลอง: ถึงจุด</button><button id="simExit">ออกจากจุด</button>'
     + '<span class="br"></span><button id="simBanana">จำลอง: จุดกินกล้วย</button><button id="simPlay">จำลอง: จุดเล่นน้ำ</button>'
     + '<span class="br"></span><button id="simDeer">จำลอง: กวางม้า</button><button id="deerAlert">กวาง: ระวังภัยเดี๋ยวนี้</button>'
-    + '<span class="br"></span><button id="simTiger">จำลอง: เสือโคร่ง</button><button id="simTigerLook">เสือ: ไปช่วงมอง</button>'
+    + '<span class="br"></span><button id="simTiger">จำลอง: เสือโคร่ง</button><button id="simTigerLook">เสือ: ข้ามไปนอนเลีย</button>'
     + '<span class="br"></span><button id="simTakong">จำลอง: จุดตะกอง</button><button id="simTakongNear">ตะกอง: เข้าใกล้เกิน</button><button id="simStrait">เข้าช่องแคบ</button><button id="simStraitOut">ผ่านช่องแคบ</button>'
     + '<span class="br"></span><button data-p="d-">เกาะ ใกล้</button><button data-p="d+">เกาะ ไกล</button><button data-p="y+">เกาะ สูง</button><button data-p="y-">เกาะ ต่ำ</button>';
   btns.querySelectorAll('button[data-p]').forEach((b) => b.addEventListener('click', () => {
@@ -907,7 +907,7 @@ if (DEBUG) {
   $('deerAlert').addEventListener('click', () => { if (gaurBehavior) gaurBehavior.trigger(); });
   const fakeTiger = { name: 'รอยเท้าเสือ (จำลอง)', approachMessage: 'ชู่!! เงียบมาก… มีรอยเท้าใหญ่ริมตลิ่ง', scene: 'tiger_secret' };
   $('simTiger').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeTiger, gpsAudio); setTimeout(() => handleArrive(fakeTiger, gpsAudio), 1500); });
-  $('simTigerLook').addEventListener('click', () => { const tg = scenes.impl((i) => i.tigerAnimator); if (tg) tg.debugT(13.2); });
+  $('simTigerLook').addEventListener('click', () => { const tg = scenes.impl((i) => i.tigerAnimator); if (tg) tg.skipToLick(); });
   const fakeTakong = { name: 'จุดตะกอง (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ ตะกองกำลังผึ่งแดดอยู่บนขอนไม้ ค่อยๆ เข้าไป', scene: 'takong_log' };
   $('simTakong').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeTakong, gpsAudio); setTimeout(() => handleArrive(fakeTakong, gpsAudio), 1500); });
   $('simTakongNear').addEventListener('click', () => { const tk = scenes.impl((i) => i.fleeIfActive); if (tk) tk.fleeIfActive('close'); });
