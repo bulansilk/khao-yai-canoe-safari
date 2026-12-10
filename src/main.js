@@ -14,7 +14,6 @@ import { createScenes } from './elephantScenes.js';
 import { createTakongScene } from './takongScene.js';
 import { createHub } from './sceneHub.js';
 import { WingFlapper, LandingFlight } from './wings.js';
-import { createFeathers } from './feathers.js';
 import { ANIMALS, MOTIONS, STYLES } from './animals.js';
 import { readTestPointFromUrl, loadCheckpoints, startGps, createAudio, saveTestPoint, getPositionOnce } from './gps.js';
 
@@ -55,7 +54,6 @@ const flyBob = new THREE.Group();   // ตัวสั่นปีก (หลอ
 const flyPitch = new THREE.Group(); // เงยหัว/ก้มหัวตาม LandingFlight (pitch)
 flyBob.add(flyPitch);
 flyGroup.add(flyBob);
-const feathers = createFeathers(scene);   // ขนนกฟุ้งตอนลงเกาะ
 flyGroup.visible = false;
 scene.add(flyGroup);
 
@@ -280,7 +278,6 @@ function loop() {
   lastT = now;
   animateBird(now);
   updateFlight(now, dt);
-  feathers.update(dt);
   if (gaurAnim) gaurAnim.update(dt);
   if (scenes) scenes.update(dt, now);
   updateRipples(now);
@@ -504,7 +501,7 @@ async function startFlight(audio, sideAngle = 0) {
 
 function updateFlight(t, dt) {
   if (flight) {
-    const { lf, wings, landCenter, faceYaw } = flight;
+    const { lf, wings, faceYaw } = flight;
     const st = lf.update(dt);                              // { pos, dir, pitch (องศา), mode, freq, landed, t }
     wings.mode = st.mode; wings.freqMul = st.freq || 1;    // ร่อน / กระพือ / เบรก(flare)
     wings.update(dt);
@@ -522,7 +519,6 @@ function updateFlight(t, dt) {
       disposeModel(flyPitch);                              // geometry/material ที่ WingFlapper โคลนไว้
       flyPitch.clear(); flyBob.position.set(0, 0, 0); flyPitch.rotation.set(0, 0, 0);
       for (const k in modelCache) if (k.includes(':fly')) { disposeModel(modelCache[k]); delete modelCache[k]; }   // ทิ้งท่าบินคืนหน่วยความจำ
-      feathers.burst(landCenter);                          // ขนนกฟุ้ง
       landBird(perch, faceYaw, audio);                     // สลับเป็นท่าเกาะ (hornbill_*.glb แบบเดิม)
     }
   }
@@ -833,7 +829,7 @@ canvas.addEventListener('webglcontextrestored', () => { ctxState = 'restored'; s
 
 // เปิดแผงตรวจสอบด้วย ?debug=1 (ปิดด้วย ?debug=0) — ใช้หาสาเหตุภาพค้าง
 if (DEBUG) {
-  window.__kyc = { scenes: () => scenes, takong: () => { const t = scenes.impl((i) => i.animator); return t ? t.animator() : null; }, tk: () => scenes.impl((i) => i.animator), strait: () => ({ on: straitOn, paused, camEnabled: camTracks().map((t) => t.enabled) }), flight: () => (flight ? { mode: flight.wings.mode, t: +flight.lf.t.toFixed(2) } : null), feathers: () => feathers.active() };   // ให้สคริปต์ทดสอบ (tools/browser-check.mjs) อ่านสถานะฉากได้
+  window.__kyc = { scenes: () => scenes, takong: () => { const t = scenes.impl((i) => i.animator); return t ? t.animator() : null; }, tk: () => scenes.impl((i) => i.animator), strait: () => ({ on: straitOn, paused, camEnabled: camTracks().map((t) => t.enabled) }), flight: () => (flight ? { mode: flight.wings.mode, t: +flight.lf.t.toFixed(2) } : null) };   // ให้สคริปต์ทดสอบ (tools/browser-check.mjs) อ่านสถานะฉากได้
   const d = document.createElement('div');
   d.id = 'debug';
   document.body.appendChild(d);

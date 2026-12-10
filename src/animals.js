@@ -17,7 +17,9 @@ export const ANIMALS = {
     name: 'นกกก',
     sounds: { call: 'hornbill_call.mp3', land: 'hornbill_land.mp3' },
     styles: {
-      cute: { file: 'hornbill_cute.glb', height: 0.9, motion: 'bouncy', fly: { file: 'hornbill_cute_fly.glb', wings: { params: {} } } },
+      cute: { file: 'hornbill_cute.glb', height: 0.65, motion: 'bouncy',
+        // wings: หัวของนกน่ารักกว้าง ~27% ของครึ่งปีก ค่าเริ่มต้น shoulder 0.16 จึงดึงหัวยืดตอนกระพือ → เลื่อนจุดเริ่มปีกออกไป 0.32
+        fly: { file: 'hornbill_cute_fly.glb', wings: { params: { shoulder: 0.32, elbow: 0.62 } } } },
       real: { file: 'hornbill_real.glb', height: 0.8, motion: 'calm', fly: { file: 'hornbill_real_fly.glb', wings: { params: {} } } },
     },
   },
