@@ -72,7 +72,7 @@
 - `src/main.js` ตรรกะทั้งหมด (กล้อง, เซนเซอร์, ฉาก three.js, ท่าทางนก, ชัตเตอร์), `src/style.css`, `index.html`
 - ลิงก์ทดสอบบน iPhone: https://bulansilk.github.io/khao-yai-canoe-safari/ (push เข้า `main` แล้ว deploy อัตโนมัติผ่าน `.github/workflows/deploy.yml`)
 - การวางนก: หลังกดเริ่ม ผู้เล่นก้มกล้องมองพื้นแล้วแตะ → คำนวณจุดตัดพื้นจากมุมก้ม (สมมติถือมือถือสูง EYE_HEIGHT=1.4 ม., ระยะ 1.2–5 ม.) มีเงาใต้เท้า + ปุ่ม "วางนกใหม่"
-- GPS (`src/gps.js`): geofence รัศมี 30 ม. (ออกนอก +10 ม. ถึงแจ้งใหม่ได้) เสียงเตือน WebAudio + แบนเนอร์ภาษาไทย; จุดจริงอยู่ `public/data/checkpoints.json` (สาธารณะ); **จุดทดสอบส่วนตัวห้ามใส่ในโค้ด/repo** (repo เป็น Public) ตั้งผ่าน `?test=lat,lng` ครั้งเดียว เก็บใน localStorage ของมือถือ (`?test=clear` เพื่อลบ)
+- GPS (`src/gps.js`): geofence รัศมี 30 ม. (ออกนอก +10 ม. ถึงแจ้งใหม่ได้) เสียงเตือน WebAudio + แบนเนอร์ภาษาไทย; จุดจริงอยู่ `public/data/checkpoints.json` (สาธารณะ); **จุดทดสอบส่วนตัวห้ามใส่ในโค้ด/repo** (repo เป็น Public) ตั้งโดยแตะกล่อง GPS (ใช้ตำแหน่งที่ยืนอยู่) หรือ `?test=lat,lng` (ใช้ได้เฉพาะเบราว์เซอร์เดียวกัน — LINE in-app กับ Safari จำข้อมูลแยกกัน) เก็บใน localStorage ของมือถือ (`?test=clear` เพื่อลบ)
 - ชื่อไฟล์โมเดลจริงคือ `Hornbill_cute.glb` (H ตัวใหญ่) — GitHub Pages แยกตัวพิมพ์เล็ก/ใหญ่ ต้องสะกดให้ตรง
 - บทเรียน: `display:flex` ใน CSS ทับแอตทริบิวต์ `hidden` → มีกฎ `[hidden]{display:none !important}` ที่บรรทัดแรกของ style.css ห้ามลบ
 

@@ -17,6 +17,20 @@ export function readTestPointFromUrl() {
   if (q) history.replaceState(null, '', location.pathname);
 }
 
+export function saveTestPoint(lat, lng) {
+  localStorage.setItem(TEST_KEY, JSON.stringify({ lat, lng }));
+}
+
+export function getPositionOnce() {
+  return new Promise((resolve, reject) =>
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
+      reject,
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+    )
+  );
+}
+
 export async function loadCheckpoints(baseUrl) {
   let list = [];
   try {
@@ -62,11 +76,11 @@ export function createAudio() {
 // onStatus({state:'nopoints'|'waiting'|'denied'|'ok', nearest, dist, acc, inside})
 // onEnter(checkpoint)
 export function startGps(checkpoints, { onStatus, onEnter }) {
-  if (!checkpoints.length) { onStatus({ state: 'nopoints' }); return; }
-  if (!navigator.geolocation) { onStatus({ state: 'denied' }); return; }
+  if (!checkpoints.length) { onStatus({ state: 'nopoints' }); return null; }
+  if (!navigator.geolocation) { onStatus({ state: 'denied' }); return null; }
   onStatus({ state: 'waiting' });
   const inside = new Set();
-  navigator.geolocation.watchPosition(
+  return navigator.geolocation.watchPosition(
     (pos) => {
       const me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       let nearest = null, best = Infinity;

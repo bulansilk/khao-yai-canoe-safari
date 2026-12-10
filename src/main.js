@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { readTestPointFromUrl, loadCheckpoints, startGps, createAudio } from './gps.js';
+import { readTestPointFromUrl, loadCheckpoints, startGps, createAudio, saveTestPoint, getPositionOnce } from './gps.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('cam'), canvas = $('scene');
@@ -179,12 +179,15 @@ $('start').addEventListener('click', async () => {
 });
 
 // ---------- GPS แจ้งเตือนเมื่อเข้าใกล้จุด ----------
+let gpsWatch = null, gpsAudio = null;
 async function beginGps(audio) {
+  gpsAudio = audio;
+  if (gpsWatch !== null) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; }
   const checkpoints = await loadCheckpoints(import.meta.env.BASE_URL);
   gpsChip.hidden = false;
-  startGps(checkpoints, {
+  gpsWatch = startGps(checkpoints, {
     onStatus(st) {
-      if (st.state === 'nopoints') gpsChip.textContent = '📍 ยังไม่มีจุดเช็คพอยต์';
+      if (st.state === 'nopoints') gpsChip.textContent = '📍 ยังไม่มีจุดเช็คพอยต์ — แตะที่นี่เพื่อตั้งจุดทดสอบตรงที่ยืนอยู่';
       else if (st.state === 'waiting') gpsChip.textContent = '📍 กำลังหาตำแหน่ง…';
       else if (st.state === 'denied') gpsChip.textContent = '📍 ไม่ได้รับสิทธิ์ตำแหน่ง (ตั้งค่า > Safari > ตำแหน่ง)';
       else {
@@ -203,6 +206,21 @@ async function beginGps(audio) {
   });
 }
 arrive.addEventListener('click', () => (arrive.hidden = true));
+
+// แตะกล่อง GPS -> ตั้งตำแหน่งที่ยืนอยู่เป็นจุดทดสอบ (เก็บในมือถือเท่านั้น ไม่ขึ้น GitHub)
+gpsChip.addEventListener('click', async () => {
+  if (!confirm('ตั้งตำแหน่งที่คุณยืนอยู่ตอนนี้เป็น "จุดทดสอบ" ใช่ไหม?\n(เดินออกไปไกล 50 ม. แล้วเดินกลับมา จะมีเสียงเตือน)')) return;
+  try {
+    gpsChip.textContent = '📍 กำลังอ่านตำแหน่ง…';
+    const p = await getPositionOnce();
+    saveTestPoint(p.lat, p.lng);
+    showToast(`ตั้งจุดทดสอบแล้ว (GPS ±${Math.round(p.acc)} ม.)`);
+    beginGps(gpsAudio);
+  } catch {
+    showToast('อ่านตำแหน่งไม่ได้ ตรวจสิทธิ์ตำแหน่งในตั้งค่า');
+    beginGps(gpsAudio);
+  }
+});
 
 // ---------- วางนกบนพื้น ----------
 // ผู้เล่นก้มกล้องมองพื้นแล้วแตะ -> คำนวณจุดที่เส้นสายตาตัดพื้น (พื้นอยู่ต่ำกว่ามือถือ EYE_HEIGHT)
