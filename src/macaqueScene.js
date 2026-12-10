@@ -27,7 +27,7 @@ export function createMacaqueScene(ctx) {
     const inst = model.clone(true); ctx.deinterleave(inst);
     const anim = new MacaqueFamily(inst, (def.macaque || {}).params || {});
     const holder = new THREE.Group(); holder.add(inst);
-    const dist = def.dist || 5.5, a = th0 + BEARING, px = Math.sin(a) * dist, pz = Math.cos(a) * dist;
+    const dist = def.dist || 5, a = th0 + BEARING, px = Math.sin(a) * dist, pz = Math.cos(a) * dist;
     holder.position.set(px, waterY + BANK_H, pz);
     holder.rotation.y = Math.atan2(-px, -pz) + FACE_TURN;              // หน้าแม่ลิง (+Z ของโมเดล) หันเข้าหาผู้เล่นเฉียงเล็กน้อย
     const fp = model.userData.footprint; size = { w: Math.max(fp.x, fp.z), h: def.height };

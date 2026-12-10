@@ -57,11 +57,11 @@ export const ANIMALS = {
   macaque: {
     name: 'ลิงกัง',
     styles: {
-      cute: { file: 'macaque_grooming_cute.glb', height: 0.9, dist: 5.5, motion: 'still',
+      cute: { file: 'macaque_grooming_cute.glb', height: 1.3, dist: 5, motion: 'still',
         macaque: { params: { momSeeds: [[0, -0.5, -0.35], [0, 0.4, -0.1]], babySeeds: [[0, -0.7, 0.45], [0, -0.32, 0.41], [0, -0.1, 0.55], [0.18, -0.2, 0.42], [-0.18, -0.2, 0.42]],
           shoulder: [0.38, -0.07, -0.22], elbow: [0.4, -0.4, -0.1], hand: [0.22, -0.13, 0.33], handSeeds: [[0.1, -0.05, 0.38], [0.28, -0.08, 0.3]], handSeedUp: 0.06,
           mouth: [0, 0.07, 0.3], armRad: 0.13, neck: [0, -0.02, -0.15], neckY: -0.02, headMaxX: 0.8, breathOrigin: [0, -0.95, 0.45], reach: 0.28, eatBow: 17, eatTurn: 10 } } },
-      real: { file: 'macaque_grooming_real.glb', height: 0.75, dist: 5.5, motion: 'still',
+      real: { file: 'macaque_grooming_real.glb', height: 1.1, dist: 5, motion: 'still',
         macaque: { params: { momSeeds: [[0, -0.1, -0.35], [0, 0.6, -0.1]], babySeeds: [[0, -0.55, 0.35], [0, -0.2, 0.52], [0.14, -0.12, 0.42], [-0.14, -0.12, 0.42]],
           shoulder: [0.43, 0.45, -0.2], elbow: [0.5, -0.11, -0.26], hand: [0.19, 0.03, 0.42], handSeeds: [[0.07, 0.07, 0.46], [0.28, 0.05, 0.38]], handSeedUp: 0.06,
           mouth: [0, 0.36, 0.34], armRad: 0.17, neck: [0, 0.3, -0.12], neckY: 0.3, headMaxX: 0.42, breathOrigin: [0, -0.95, 0.4], reach: 0.24, eatBow: 25, eatTurn: 10 } } },
