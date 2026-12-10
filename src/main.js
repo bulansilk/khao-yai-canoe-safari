@@ -40,6 +40,7 @@ readTestPointFromUrl();
   if (dp === '0') localStorage.removeItem('kyc_debug');
 }
 const DEBUG = !!localStorage.getItem('kyc_debug');
+{ const b = document.getElementById('build'); if (b) b.textContent = 'เวอร์ชัน ' + __BUILD__ + (DEBUG ? ' · โหมดทดสอบ: เปิด' : ''); }   // ไว้เช็คว่าแอปเป็นของล่าสุด + เปิดโหมดทดสอบอยู่ไหม
 // แอปที่เซฟไว้หน้าโฮม (iPhone) ใช้ที่เก็บแยกจาก Safari และเปิดโดยไม่มี ?debug=1 → แตะโลโก้หน้าแรก 5 ครั้งภายใน 3 วินาทีเพื่อ เปิด/ปิด โหมดทดสอบ (แล้วโหลดหน้าใหม่)
 {
   let taps = [];
@@ -47,8 +48,10 @@ const DEBUG = !!localStorage.getItem('kyc_debug');
   if (logo) logo.addEventListener('click', () => {
     const now = Date.now(); taps = taps.filter((t) => now - t < 3000); taps.push(now);
     if (taps.length < 5) return;
-    if (localStorage.getItem('kyc_debug')) localStorage.removeItem('kyc_debug'); else localStorage.setItem('kyc_debug', '1');
-    location.reload();
+    const turnOn = !localStorage.getItem('kyc_debug');
+    if (turnOn) localStorage.setItem('kyc_debug', '1'); else localStorage.removeItem('kyc_debug');
+    showToast(turnOn ? 'เปิดโหมดทดสอบแล้ว กำลังโหลดใหม่…' : 'ปิดโหมดทดสอบแล้ว กำลังโหลดใหม่…');
+    setTimeout(() => location.reload(), 900);
   });
 }
 
