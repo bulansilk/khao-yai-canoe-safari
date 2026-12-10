@@ -10,6 +10,14 @@ const placeLayer = $('place'), replaceBtn = $('replace');
 const gpsChip = $('gps'), arrive = $('arrive'), styleSwitch = $('styleSwitch');
 readTestPointFromUrl();
 
+// โหมดทดสอบ: เปิดด้วย ?debug=1 (ปิดด้วย ?debug=0) — ใช้งานจริงไม่แสดงข้อมูลระบบ (GPS/fps/ปุ่มจำลอง)
+{
+  const dp = new URLSearchParams(location.search).get('debug');
+  if (dp === '1') localStorage.setItem('kyc_debug', '1');
+  if (dp === '0') localStorage.removeItem('kyc_debug');
+}
+const DEBUG = !!localStorage.getItem('kyc_debug');
+
 const EYE_HEIGHT = 1.4;    // สมมติว่าถือมือถือสูงจากพื้นประมาณ (เมตร)
 const MIN_DIST = 1.2;      // วางนกใกล้สุด (เมตร)
 const MAX_DIST = 3.5;      // วางนกไกลสุด (เมตร) ไกลกว่านี้นกจะเล็กเกินไป
@@ -70,20 +78,27 @@ let activeMotion = MOTIONS.bouncy;
 const loader = new GLTFLoader();
 
 const scaleCache = {};   // 'animal:style' -> สเกลของท่ายืน (ท่าบินใช้สเกลเดียวกัน)
+const flyOffset = {};   // 'animal:style' -> ตำแหน่งกึ่งกลางของท่าบินท่ากลาง (ท่าปีกขึ้น/ลงใช้ค่าเดียวกัน ลำตัวจะไม่กระตุก)
+// variant: 'stand' | 'fly' (ท่ากลาง) | 'fly_up' | 'fly_down'
 async function loadModel(animalId, st, variant = 'stand') {
   const key = animalId + ':' + st + ':' + variant;
   if (modelCache[key]) return modelCache[key];
   const styleDef = ANIMALS[animalId].styles[st];
   const sKey = animalId + ':' + st;
-  if (variant === 'fly' && !scaleCache[sKey]) await loadModel(animalId, st, 'stand');
-  const file = variant === 'fly' ? styleDef.fly.file : styleDef.file;
+  if (variant !== 'stand' && !scaleCache[sKey]) await loadModel(animalId, st, 'stand');
+  if (variant === 'fly_up' || variant === 'fly_down') await loadModel(animalId, st, 'fly');
+  const file = variant === 'stand' ? styleDef.file
+    : variant === 'fly' ? styleDef.fly.file
+    : styleDef.fly.frames[variant.slice(4)];
   return new Promise((resolve, reject) => {
     loader.load(import.meta.env.BASE_URL + 'models/' + file, (gltf) => {
       const model = gltf.scene;
-      if (variant === 'fly') {
-        // ท่าบิน: สเกลเท่าท่ายืน จุดอ้างอิงที่กึ่งกลางตัว
+      if (variant !== 'stand') {
         model.scale.setScalar(scaleCache[sKey]);
-        const c = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3());
+        if (variant === 'fly') {
+          flyOffset[sKey] = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3());
+        }
+        const c = flyOffset[sKey];
         model.position.set(-c.x, -c.y, -c.z);
       } else {
         // ท่ายืน: ปรับให้สูงตาม height เมตร วางเท้าไว้ที่ y=0 กึ่งกลางที่ x,z=0
@@ -101,6 +116,20 @@ async function loadModel(animalId, st, variant = 'stand') {
       resolve(model);
     }, undefined, reject);
   });
+}
+
+// โหลดท่าบินทั้งชุด (ท่ากลาง + ท่าปีกขึ้น/ลงถ้ามี) คืนค่า { mid, poses|null }
+async function loadFlySet(animalId, st) {
+  const fl = ANIMALS[animalId].styles[st].fly;
+  const mid = await loadModel(animalId, st, 'fly');
+  let poses = null;
+  if (fl.frames && fl.frames.up && fl.frames.down) {
+    try {
+      const up = await loadModel(animalId, st, 'fly_up'), down = await loadModel(animalId, st, 'fly_down');
+      poses = [up, mid, down, mid];
+    } catch { poses = null; } // ไม่มีไฟล์ท่าปีก ก็ใช้ท่ากลางตัวเดียว
+  }
+  return { mid, poses };
 }
 
 // คืนหน่วยความจำจอการ์ด (โมเดลละ ~64 MB) — iPhone มีจำกัด เก็บไว้ทีละโมเดลเดียว
@@ -259,17 +288,17 @@ async function beginGps(audio) {
   gpsAudio = audio;
   if (gpsWatch !== null) { navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; }
   const checkpoints = await loadCheckpoints(import.meta.env.BASE_URL);
-  gpsChip.hidden = false;
+  gpsChip.hidden = !DEBUG; // ข้อมูลระบบแสดงเฉพาะโหมดทดสอบ
   gpsWatch = startGps(checkpoints, {
     onStatus(st) {
-      if (st.state === 'nopoints') gpsChip.textContent = '📍 ยังไม่มีจุดเช็คพอยต์ — แตะที่นี่เพื่อตั้งจุดทดสอบตรงที่ยืนอยู่';
-      else if (st.state === 'waiting') gpsChip.textContent = '📍 กำลังหาตำแหน่ง…';
-      else if (st.state === 'denied') gpsChip.textContent = '📍 ไม่ได้รับสิทธิ์ตำแหน่ง (ตั้งค่า > Safari > ตำแหน่ง)';
+      if (st.state === 'nopoints') gpsChip.textContent = 'ยังไม่มีจุดเช็คพอยต์ — แตะที่นี่เพื่อตั้งจุดทดสอบตรงที่ยืนอยู่';
+      else if (st.state === 'waiting') gpsChip.textContent = 'กำลังหาตำแหน่ง…';
+      else if (st.state === 'denied') gpsChip.textContent = 'ไม่ได้รับสิทธิ์ตำแหน่ง (ตั้งค่า > Safari > ตำแหน่ง)';
       else {
         const d = Math.round(st.dist), a = Math.round(st.acc);
         gpsChip.textContent = st.inside
-          ? `📍 อยู่ในจุด ${st.nearest.name} (GPS ±${a} ม.)`
-          : `📍 ห่าง ${st.nearest.name} ${d} ม. (GPS ±${a} ม.)`;
+          ? `อยู่ในจุด ${st.nearest.name} (GPS ±${a} ม.)`
+          : `ห่าง ${st.nearest.name} ${d} ม. (GPS ±${a} ม.)`;
       }
     },
     onApproach: (c) => handleApproach(c, audio),
@@ -278,11 +307,22 @@ async function beginGps(audio) {
 }
 arrive.addEventListener('click', () => (arrive.hidden = true));
 
+const ICONS = {
+  // ไอคอนเส้น (stroke) ตาม docs/ui-style.md — ไม่ใช้อีโมจิ
+  hush: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3.5V17H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01" stroke-width="3"/></svg>',
+  canoe: '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 14h19l-3.2 4.5H5.7z"/><path d="M12 14V4.5"/><path d="M12 4.5l5 2.2-5 2.2"/></svg>',
+};
 let bannerTimer = null;
-function showBanner(html, cls, ms) {
-  arrive.className = cls;
-  arrive.innerHTML = html;
+function showBanner({ icon, title, sub, cls }, ms) {
+  arrive.className = cls || '';
+  arrive.replaceChildren();
+  const ico = document.createElement('span'); ico.className = 'ico'; ico.innerHTML = ICONS[icon];
+  const txt = document.createElement('span'); txt.className = 'txt';
+  const b = document.createElement('b'); b.textContent = title; txt.appendChild(b);
+  if (sub) { const sm = document.createElement('small'); sm.textContent = sub; txt.appendChild(sm); }
+  arrive.append(ico, txt);
   arrive.hidden = false;
+  arrive.style.animation = 'none'; void arrive.offsetWidth; arrive.style.animation = ''; // เล่นแอนิเมชันเด้งใหม่ทุกครั้ง
   clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => (arrive.hidden = true), ms);
 }
@@ -291,15 +331,15 @@ function showBanner(html, cls, ms) {
 function handleApproach(c, audio) {
   audio.soft();
   audio.play(soundUrl('call'));
-  showBanner(`🤫 ${c.approachMessage || 'ใกล้ถึง ' + c.name + ' แล้ว'}`, 'approach', 8000);
+  showBanner({ icon: 'hush', title: c.approachMessage || 'ใกล้ถึง ' + c.name + ' แล้ว', cls: 'approach' }, 8000);
   const def = ANIMALS[CURRENT_ANIMAL].styles[style];
-  if (def.fly) loadModel(CURRENT_ANIMAL, style, 'fly').catch(() => {}); // โหลดท่าบินรอไว้ล่วงหน้า
+  if (def.fly) loadFlySet(CURRENT_ANIMAL, style).catch(() => {}); // โหลดท่าบินรอไว้ล่วงหน้า
 }
 
 // ถึงจุด: เสียงกริ่ง + ข้อความ + นกบินมาเกาะหัวเรือ
 function handleArrive(c, audio) {
   audio.chime();
-  showBanner(`ถึงจุดแล้ว!<br /><b>${c.name}</b><br />หยุดพายก่อน แล้วยกกล้อง`, '', 7000);
+  showBanner({ icon: 'canoe', title: 'ถึงจุดแล้ว! ' + c.name, sub: 'หยุดพายก่อน แล้วยกกล้อง', cls: 'arrive' }, 7000);
   startFlight(audio);
 }
 
@@ -310,7 +350,11 @@ function soundUrl(kind) {
 
 // ---------- นกบินมาเกาะหัวเรือ ----------
 // ไม่มีตำแหน่ง 3 มิติจริง: เกาะที่ "หน้าผู้เล่น" ตามทิศที่กล้องหันอยู่ตอนถึงจุด (เรือเคลื่อนที่ไปพร้อมผู้เล่น)
-const PERCH_DIST = 1.7, PERCH_Y = -0.8, FLY_START_DIST = 7, FLY_START_Y = 1.6, FLIGHT_SEC = 3.4;
+const FLY_START_DIST = 7, FLY_START_Y = 1.6, FLIGHT_SEC = 3.4, FLAP_HZ = 3.5;
+// ตำแหน่งเกาะ (ปรับสดได้ในโหมด ?debug=1 แล้วจะจำไว้ในมือถือ) — ค่าเริ่มต้น: ห่าง 1.7 ม. ต่ำกว่าสายตา 0.8 ม.
+let perchDist = 1.7, perchY = -0.8;
+try { const pv = JSON.parse(localStorage.getItem('kyc_perch') || 'null'); if (pv) { perchDist = pv.d; perchY = pv.y; } } catch { /* ignore */ }
+let landedDir = null; // ทิศ (หน่วย) ที่นกเกาะอยู่ ใช้ย้ายตำแหน่งสดตอนปรับค่า
 const smooth = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 const dummy = new THREE.Object3D();
 let landBounceAt = -1;
@@ -324,24 +368,28 @@ async function startFlight(audio) {
   f.y = 0;
   if (f.lengthSq() < 0.01) f.set(0, 0, -1);
   f.normalize();
-  const perch = new THREE.Vector3(f.x * PERCH_DIST, PERCH_Y, f.z * PERCH_DIST);
+  const perch = new THREE.Vector3(f.x * perchDist, perchY, f.z * perchDist);
   const faceYaw = Math.atan2(-perch.x, -perch.z); // หันหน้าเข้าหาผู้เล่น
 
   const def = ANIMALS[CURRENT_ANIMAL].styles[style];
-  let flyModel = null;
-  if (def.fly) { try { flyModel = await loadModel(CURRENT_ANIMAL, style, 'fly'); } catch { /* ไม่มีท่าบินก็วางเลย */ } }
-  if (!flyModel || !activeModel) { landBird(perch, faceYaw, audio); return; }
+  let fly = null;
+  if (def.fly) { try { fly = await loadFlySet(CURRENT_ANIMAL, style); } catch { /* ไม่มีท่าบินก็วางเลย */ } }
+  if (!fly || !activeModel) { landBird(perch, faceYaw, audio); return; }
+  // ท่าบินอ้างอิงกึ่งกลางตัว ท่ายืนอ้างอิงเท้า → จุดลงของท่าบินต้องยกขึ้นครึ่งความสูงตัว ไม่งั้นนกจมแล้วเด้งตอนสลับ
+  const landCenter = perch.clone().add(new THREE.Vector3(0, def.height * 0.5, 0));
 
   // เริ่มบินจากด้านข้างไกลๆ และสูง
   const side = (Math.random() < 0.5 ? -1 : 1) * 0.9;
   const ang = Math.atan2(f.x, f.z) + side;
   const p0 = new THREE.Vector3(Math.sin(ang) * FLY_START_DIST, FLY_START_Y, Math.cos(ang) * FLY_START_DIST);
-  const p1 = p0.clone().add(perch).multiplyScalar(0.5).add(new THREE.Vector3(0, 1.4, 0));
+  const p1 = p0.clone().add(landCenter).multiplyScalar(0.5).add(new THREE.Vector3(0, 1.4, 0));
   flyBob.clear();
-  flyBob.add(flyModel);
+  const all = fly.poses ? [...new Set(fly.poses)] : [fly.mid];
+  all.forEach((m) => { m.visible = false; flyBob.add(m); });
+  fly.mid.visible = true;
   birdHolder.visible = false;      // ซ่อนท่ายืนระหว่างบิน
   flyGroup.visible = true;
-  flight = { t0: clock.getElapsedTime(), p0, p1, p2: perch, faceYaw, audio };
+  flight = { t0: clock.getElapsedTime(), p0, p1, p2: landCenter, perch, faceYaw, audio, poses: fly.poses };
 }
 
 function updateFlight(t) {
@@ -363,25 +411,36 @@ function updateFlight(t) {
     const face = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, faceYaw, 0));
     flyGroup.quaternion.copy(dummy.quaternion).slerp(face, smooth(0.8, 1, u));
     // หลอกว่ากระพือปีก: โยกขึ้นลง + เอียงซ้ายขวา + ยืดหดเล็กน้อย
-    const amp = 1 - smooth(0.85, 1, u) * 0.7, ph = t * 16;
+    // ถ้ามีท่าปีกขึ้น/ลงจริง → สลับท่า (กระพือจริง) และลดการโยกหลอกลง; ถ้าไม่มี → หลอกด้วยการโยก/เอียง/ยืดหด
+    const poses = flight.poses, k = poses ? 0.35 : 1;
+    const amp = (1 - smooth(0.92, 1, u) * 0.6) * k, ph = t * 16;
+    if (poses) {
+      const idx = Math.floor(t * FLAP_HZ * 4) % 4;
+      poses.forEach((m) => (m.visible = false));
+      poses[idx].visible = true;
+    }
     flyBob.position.y = Math.sin(ph) * 0.07 * amp;
     flyBob.rotation.z = Math.sin(ph) * 0.28 * amp;
     flyBob.scale.set(1, 1 + Math.sin(ph + 1.5) * 0.06 * amp, 1);
     if (u >= 1) {
-      const { audio } = flight;
+      const { audio, perch } = flight;
       flight = null;
       flyGroup.visible = false;
       flyBob.clear();
       // ทิ้งท่าบินคืนหน่วยความจำ
-      for (const k in modelCache) if (k.endsWith(':fly')) { disposeModel(modelCache[k]); delete modelCache[k]; }
-      landBird(p2, faceYaw, audio);
+      for (const k in modelCache) if (k.includes(':fly')) { disposeModel(modelCache[k]); delete modelCache[k]; }
+      landBird(perch, faceYaw, audio);
     }
   }
   // กระดอนเล็กๆ ตอนลงเกาะ
   if (landBounceAt >= 0) {
     const k = (t - landBounceAt) / 0.45;
     if (k >= 1) landBounceAt = -1;
-    else birdPivot.position.y += Math.sin(k * Math.PI) * 0.14;
+    else {
+      const w = Math.sin(k * Math.PI);
+      birdPivot.position.y += w * 0.1;
+      birdPivot.scale.multiply(new THREE.Vector3(1 + 0.06 * w, 1 - 0.12 * w, 1 + 0.06 * w)); // ยุบตัวนิดๆ ตอนแตะพื้น ให้รอยต่อนุ่ม
+    }
   }
 }
 
@@ -390,6 +449,7 @@ function landBird(perch, faceYaw, audio) {
   birdHolder.rotation.y = faceYaw;
   birdHolder.visible = true;
   landBounceAt = clock.getElapsedTime();
+  landedDir = new THREE.Vector3(perch.x, 0, perch.z).normalize();
   if (audio) audio.play(soundUrl('land'));
 }
 
@@ -397,7 +457,7 @@ function landBird(perch, faceYaw, audio) {
 gpsChip.addEventListener('click', async () => {
   if (!confirm('ตั้งตำแหน่งที่คุณยืนอยู่ตอนนี้เป็น "จุดทดสอบ" ใช่ไหม?\n(เดินออกไปไกล 50 ม. แล้วเดินกลับมา จะมีเสียงเตือน)')) return;
   try {
-    gpsChip.textContent = '📍 กำลังอ่านตำแหน่ง…';
+    gpsChip.textContent = 'กำลังอ่านตำแหน่ง…';
     const p = await getPositionOnce();
     saveTestPoint(p.lat, p.lng);
     showToast(`ตั้งจุดทดสอบแล้ว (GPS ±${Math.round(p.acc)} ม.)`);
@@ -432,6 +492,7 @@ placeLayer.addEventListener('click', () => {
 
 replaceBtn.addEventListener('click', () => {
   birdHolder.visible = false;
+  landedDir = null;
   startPlacing();
 });
 
@@ -500,16 +561,22 @@ canvas.addEventListener('webglcontextlost', (e) => {
 canvas.addEventListener('webglcontextrestored', () => { ctxState = 'restored'; showToast('ภาพ 3D กลับมาแล้ว'); });
 
 // เปิดแผงตรวจสอบด้วย ?debug=1 (ปิดด้วย ?debug=0) — ใช้หาสาเหตุภาพค้าง
-const dbgParam = new URLSearchParams(location.search).get('debug');
-if (dbgParam === '1') localStorage.setItem('kyc_debug', '1');
-if (dbgParam === '0') localStorage.removeItem('kyc_debug');
-if (localStorage.getItem('kyc_debug')) {
+if (DEBUG) {
   const d = document.createElement('div');
   d.id = 'debug';
   document.body.appendChild(d);
   const btns = document.createElement('div');
   btns.id = 'debugBtns';
-  btns.innerHTML = '<button id="simApproach">จำลอง: ใกล้ถึง</button><button id="simArrive">จำลอง: ถึงจุด</button>';
+  btns.innerHTML = '<button id="simApproach">จำลอง: ใกล้ถึง</button><button id="simArrive">จำลอง: ถึงจุด</button>'
+    + '<span class="br"></span><button data-p="d-">เกาะ ใกล้</button><button data-p="d+">เกาะ ไกล</button><button data-p="y+">เกาะ สูง</button><button data-p="y-">เกาะ ต่ำ</button>';
+  btns.querySelectorAll('button[data-p]').forEach((b) => b.addEventListener('click', () => {
+    const [k, sgn] = [b.dataset.p[0], b.dataset.p[1] === '+' ? 1 : -1];
+    if (k === 'd') perchDist = Math.min(4, Math.max(0.8, +(perchDist + sgn * 0.2).toFixed(2)));
+    else perchY = Math.min(0.6, Math.max(-1.6, +(perchY + sgn * 0.1).toFixed(2)));
+    localStorage.setItem('kyc_perch', JSON.stringify({ d: perchDist, y: perchY }));
+    if (landedDir && !flight && birdHolder.visible) birdHolder.position.set(landedDir.x * perchDist, perchY, landedDir.z * perchDist);
+    showToast(`เกาะ: ห่าง ${perchDist} ม. | สูง ${perchY} ม.`);
+  }));
   document.body.appendChild(btns);
   const fake = { name: 'จุดทดสอบ (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ พี่กระทิงกำลังลงมากินน้ำ' };
   $('simApproach').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fake, gpsAudio); });
@@ -518,7 +585,7 @@ if (localStorage.getItem('kyc_debug')) {
   setInterval(() => {
     const now = performance.now(), sec = (now - last) / 1000; last = now;
     const m = renderer.info.memory;
-    d.textContent = `fps ${Math.round(frames / sec)} | sensor ${Math.round(orientEvents / sec)}/s | webgl ${ctxState} | tex ${m.textures} geo ${m.geometries} | ${style}`;
+    d.textContent = `fps ${Math.round(frames / sec)} | sensor ${Math.round(orientEvents / sec)}/s | webgl ${ctxState} | tex ${m.textures} geo ${m.geometries} | ${style} | perch ${perchDist}/${perchY}`;
     frames = 0; orientEvents = 0;
   }, 1000);
 }
