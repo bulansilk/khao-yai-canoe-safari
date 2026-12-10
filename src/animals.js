@@ -23,6 +23,26 @@ export const ANIMALS = {
       real: { file: 'hornbill_real.glb', height: 0.8, motion: 'calm', fly: { file: 'hornbill_real_fly.glb', wings: { params: {} } } },
     },
   },
+  // กวางม้า (Sambar) กินน้ำ (QuadrupedAnimator ผ่าน drink.js) + ท่าเงยหัวหูตั้งระวังภัยเป็นระยะ (src/alert.js) ใช้กับ checkpoint {"animal":"deer"}
+  //   drink.axis: บังคับแกนลำตัว (ตัวน่ารักหูกางกว้างกว่าลำตัว animator เลือกแกนผิด) ; headMinY: ตัวกรองความสูงของหัว (กันขาหน้าถูกดัดตามหัว)
+  //   drink.sink:'muzzle' = ยืนจมลงจนจมูกแตะผิวน้ำตอนก้มสุด (หัวสูงเกินกว่าจะก้มถึงพื้น) ; muzzleYMax: จมูกอยู่ต่ำกว่าระดับนี้ (สัดส่วนความสูง) ; dist: ระยะวาง (ม.)
+  //   drink.ears: ส่วนที่เป็นหู (สัดส่วนของตัว) สำหรับท่าหูตั้ง ; drink.alert: จังหวะและท่าระวังภัย
+  //   height = ความสูงรวมเขา/หู: กวางม้าจริงสูงที่ไหล่ ~1.3 ม. (รวมเขา ~1.9 ม.) ค่าเป็นประมาณ
+  deer: {
+    name: 'กวางม้า',
+    styles: {
+      cute: { file: 'deer_cute.glb', height: 1.1, motion: 'still',
+        drink: { axis: 'z', headMinY: 0.47, sink: 'muzzle', muzzleYMax: 0.66, dist: 8,
+          params: { neckStart: 0.42, neckEnd: 0.62, pivotY: 0.55, maxPitch: 55 },
+          ears: { tMin: 0.4, latMin: 0.35, latMax: 1, yMin: 0.76, yMax: 1, roll: 34, swivel: 12 },
+          alert: { upPitch: 14, scanYaw: 28 } } },
+      real: { file: 'deer_real.glb', height: 1.8, motion: 'still',
+        drink: { sink: 'muzzle', muzzleYMax: 0.72, dist: 8,
+          params: { neckStart: 0.64, neckEnd: 0.84, pivotY: 0.58, maxPitch: 70 },
+          ears: { tMin: 0.8, latMin: 0.34, latMax: 1, yMin: 0.66, yMax: 0.75, roll: 30, swivel: 14 },
+          alert: { upPitch: 16, scanYaw: 28 } } },
+    },
+  },
   // เสือโคร่ง (สัตว์ตำนาน จุดลับรอยเท้าเสือ ตอนเย็น-ค่ำ) — ตัวขยับ src/tiger.js, ฉาก src/tigerScene.js
   //   จุดลับเสือ "สมจริงเท่านั้น" (แผนเกม) ฉากจึงใช้ real เสมอ ตัวน่ารักลงทะเบียนไว้ก่อน (ยังไม่ได้จูน params / ยังไม่มีฉากใช้)
   tiger: {

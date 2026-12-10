@@ -38,6 +38,7 @@ export function getPositionOnce() {
 function testTarget() {
   const sc = localStorage.getItem('kyc_test_scene');
   // ตะกอง: ปิดการหนีเพราะเข้าใกล้ (fleeRadius 0) — ยืนที่จุดทดสอบจะได้ไม่หนีทันที
+  if (sc && sc.startsWith('animal:')) return { animal: sc.slice(7), fleeRadius: 0 };   // เช่น ?testscene=animal:deer
   return sc ? { scene: sc, fleeRadius: 0 } : { animal: 'gaur' };
 }
 

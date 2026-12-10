@@ -13,6 +13,7 @@ import { QuadrupedAnimator } from './drink.js';
 import { createScenes } from './elephantScenes.js';
 import { createTakongScene } from './takongScene.js';
 import { createTigerScene } from './tigerScene.js';
+import { fixAxis, limitHeadByHeight, setMuzzle, EarPerk, AlertBehavior } from './alert.js';
 import { createHub } from './sceneHub.js';
 import { WingFlapper, LandingFlight } from './wings.js';
 import { ANIMALS, MOTIONS, STYLES } from './animals.js';
@@ -66,7 +67,7 @@ const GAUR_BEARING = 0.35;   // เบี่ยงไปทางซ้ายข
 const gaurHolder = new THREE.Group();
 gaurHolder.visible = false;
 scene.add(gaurHolder);
-let gaurShown = null, gaurAnim = null, gaurShadow = null;
+let gaurShown = null, gaurAnim = null, gaurShadow = null, gaurBehavior = null;   // gaurBehavior = ท่าระวังภัยของสัตว์ที่มี alert (กวาง)
 let gaurTimer = null, gaurEnterAt = -1;   // หน่วงให้กระทิงมาหลังนกลงเกาะ + จังหวะโผล่ (ค่อยๆ ขยายขึ้น)
 let scenes = null, pendingScene = null;   // ฉากช้าง (สร้างหลัง ripple/shadow พร้อม) — ต้องประกาศก่อน showStyle ถูกเรียกครั้งแรก
 let gaurPlace = null;        // ตำแหน่ง/ทิศที่วางไว้ตอนถึงจุด — สลับสไตล์แล้วต้องอยู่ที่เดิม
@@ -279,6 +280,7 @@ function loop() {
   lastT = now;
   animateBird(now);
   updateFlight(now, dt);
+  if (gaurBehavior) gaurBehavior.update(dt, gaurPlace ? gaurPlace.faceDeg : 0);   // ก่อน anim.update (ปรับท่าหัว/หูให้ animator)
   if (gaurAnim) gaurAnim.update(dt);
   if (scenes) scenes.update(dt, now);
   updateRipples(now);
@@ -455,7 +457,7 @@ function handleArrive(c, audio) {
     scenes.lockPlace(c.scene);                 // ล็อกตำแหน่งตามทิศที่มองตอนถึงจุด (เหมือนที่นกเกาะ)
   } else {
     pendingAnimal = c.animal && ANIMALS[c.animal] && c.animal !== CURRENT_ANIMAL ? c.animal : null;
-    if (pendingAnimal) gaurPlace = computeGaurPlace();
+    if (pendingAnimal) { const dd = ANIMALS[pendingAnimal].styles[style].drink; gaurPlace = computeGaurPlace(dd && dd.dist); }
   }
 }
 
@@ -579,12 +581,12 @@ function deinterleave(root) {
 }
 
 // ตำแหน่งกระทิง: ห่าง GAUR_DIST เบี่ยงซ้ายจากทิศที่มองอยู่ตอนนี้ หันหัวเป็น 3/4 เข้าหาผู้เล่น (เห็นท่าก้มกินน้ำชัด)
-function computeGaurPlace() {
+function computeGaurPlace(dist = GAUR_DIST) {
   const f = gazeDir();
   const ang = Math.atan2(f.x, f.z) + GAUR_BEARING;
-  const px = Math.sin(ang) * GAUR_DIST, pz = Math.cos(ang) * GAUR_DIST;
+  const px = Math.sin(ang) * dist, pz = Math.cos(ang) * dist;
   const toPlayer = new THREE.Vector3(-px, 0, -pz).normalize();
-  return { px, pz, want: Math.atan2(toPlayer.x, toPlayer.z) + 0.6 };
+  return { px, pz, want: Math.atan2(toPlayer.x, toPlayer.z) + 0.6, faceDeg: -0.6 * 180 / Math.PI };   // faceDeg = มุมที่หัวต้องหันไปหากล้องเทียบกับทิศหัวของตัว
 }
 
 async function showGaur(animalId, reuse = false) {
@@ -599,13 +601,29 @@ async function showGaur(animalId, reuse = false) {
     deinterleave(model);
     const anim = new QuadrupedAnimator(model, def.drink.params || {});
     anim.onSip = (pos) => spawnRipple(pos);
+    const dd = def.drink;
+    if (dd.axis) fixAxis(anim, dd.axis);                                  // บังคับแกนลำตัว (animator เดาผิดกับสัตว์หูกว้างกว่าตัว)
+    if (dd.headMinY != null) limitHeadByHeight(anim, dd.headMinY);        // ขาหน้าไม่ถูกดัดตามหัว
+    if (dd.muzzleYMax != null) setMuzzle(anim, dd.muzzleYMax);            // หาปลายจมูกเอง
+    let behavior = null;
+    if (dd.alert) behavior = new AlertBehavior(anim, new EarPerk(anim, dd.ears || {}), dd.alert);   // ท่าเงยหัวหูตั้งเป็นระยะ
     // วางห่างไปทางซ้ายของทิศที่มอง (ถ้าสลับสไตล์ ใช้ตำแหน่งเดิม)
-    if (!gaurPlace) gaurPlace = computeGaurPlace();
+    if (!gaurPlace) gaurPlace = computeGaurPlace(dd.dist);
     const { px, pz, want } = gaurPlace;
     // หันหัว: want = ทิศหัวที่ต้องการ, anim.F = ทิศหัวในกรอบของโมเดล
     gaurHolder.rotation.y = want - Math.atan2(anim.F[0], anim.F[2]);
     gaurHolder.position.set(px, WATER_Y, pz);
     gaurHolder.add(model);
+    gaurHolder.scale.setScalar(1);
+    if (dd.sink === 'muzzle' && anim.muzzle) {
+      // หัวสูงเกินกว่าจะก้มถึงพื้น: ยืนจมลงจนจมูกแตะผิวน้ำพอดีตอนก้มสุด (วัดจากท่าก้มสุดจริง ไม่เดา)
+      gaurHolder.updateMatrixWorld(true);
+      const keep = { ...anim.pose }, wasAuto = anim.auto;
+      anim.auto = false; anim.pose.pitch = anim.p.maxPitch; anim.pose.yaw = 0; anim.update(0); gaurHolder.updateMatrixWorld(true);
+      const sink = anim.muzzleWorld(new THREE.Vector3()).y - WATER_Y;       // จมูกลอยเหนือผิวน้ำเท่าไรตอนก้มสุด
+      Object.assign(anim.pose, keep); anim.auto = wasAuto;
+      gaurHolder.position.y = WATER_Y - sink + 0.03;
+    }
     // เงาใต้ตัว
     if (!gaurShadow) { gaurShadow = createShadow(); }
     const fp = model.userData.footprint;
@@ -615,7 +633,7 @@ async function showGaur(animalId, reuse = false) {
     gaurHolder.visible = true;
     gaurHolder.scale.setScalar(0.01);
     gaurEnterAt = clock.getElapsedTime();
-    gaurAnim = anim;
+    gaurAnim = anim; gaurBehavior = behavior;
     gaurShown = animalId;
   } catch (e) {
     console.error(e);
@@ -626,6 +644,7 @@ async function showGaur(animalId, reuse = false) {
 function hideGaur(keepPlace = false) {
   if (!keepPlace) { gaurPlace = null; pendingAnimal = null; pendingScene = null; clearTimeout(gaurTimer); }
   if (gaurAnim) { gaurAnim.onSip = null; gaurAnim = null; }
+  gaurBehavior = null;
   const animalId = gaurShown;
   gaurShown = null;
   gaurHolder.visible = false;
@@ -783,6 +802,13 @@ function drawVideoCover(ctx, w, h) {
 // ภาพหายาก: ถ่ายตอนช้างกำลังพ่นน้ำ (spraying) และปลายงวงอยู่ในกรอบ → คะแนนพิเศษ
 // (ยังไม่มีระบบคะแนนจริงในเกม — เก็บสถิติในมือถือ kyc_stats และใช้แต้มชั่วคราว RARE_BONUS)
 const RARE_BONUS = 50;
+const rareV = new THREE.Vector3();
+// สัตว์ที่มีท่าระวังภัย (กวาง): กำลังเงยหัวมองกล้อง (ท่า ★ "เงยหน้าหูตั้งมองกล้อง" ตามแผนเกม) และอยู่ในกรอบภาพ
+function gaurRare() {
+  if (!gaurBehavior || !gaurBehavior.facing || !gaurHolder.visible) return null;
+  rareV.copy(gaurHolder.position); rareV.y += 0.9; rareV.project(camera);
+  return (rareV.z < 1 && Math.abs(rareV.x) < 1 && Math.abs(rareV.y) < 1) ? { label: ANIMALS[gaurShown].name + 'เงยหน้าระวังภัย' } : null;
+}
 function awardPhoto(rare) {
   let st; try { st = JSON.parse(localStorage.getItem('kyc_stats') || 'null'); } catch { st = null; }
   st = st || { photos: 0, rare: 0, points: 0 };
@@ -793,7 +819,7 @@ function awardPhoto(rare) {
 }
 
 shutter.addEventListener('click', async () => {
-  const rare = scenes ? scenes.rareMoment() : null;   // ตัดสินตามจังหวะที่กดชัตเตอร์
+  const rare = (scenes ? scenes.rareMoment() : null) || gaurRare();   // ตัดสินตามจังหวะที่กดชัตเตอร์
   renderer.render(scene, camera);
   const w = canvas.width, h = canvas.height;
   const out = document.createElement('canvas');
@@ -845,7 +871,7 @@ canvas.addEventListener('webglcontextrestored', () => { ctxState = 'restored'; s
 
 // เปิดแผงตรวจสอบด้วย ?debug=1 (ปิดด้วย ?debug=0) — ใช้หาสาเหตุภาพค้าง
 if (DEBUG) {
-  window.__kyc = { scenes: () => scenes, takong: () => { const t = scenes.impl((i) => i.animator); return t ? t.animator() : null; }, tk: () => scenes.impl((i) => i.animator), tg: () => scenes.impl((i) => i.tigerAnimator), arrive: (c) => handleArrive(c, gpsAudio), strait: () => ({ on: straitOn, paused, camEnabled: camTracks().map((t) => t.enabled) }), flight: () => (flight ? { mode: flight.wings.mode, t: +flight.lf.t.toFixed(2) } : null) };   // ให้สคริปต์ทดสอบ (tools/browser-check.mjs) อ่านสถานะฉากได้
+  window.__kyc = { scenes: () => scenes, takong: () => { const t = scenes.impl((i) => i.animator); return t ? t.animator() : null; }, tk: () => scenes.impl((i) => i.animator), tg: () => scenes.impl((i) => i.tigerAnimator), deer: () => gaurBehavior, gaurAnim: () => gaurAnim, arrive: (c) => handleArrive(c, gpsAudio), strait: () => ({ on: straitOn, paused, camEnabled: camTracks().map((t) => t.enabled) }), flight: () => (flight ? { mode: flight.wings.mode, t: +flight.lf.t.toFixed(2) } : null) };   // ให้สคริปต์ทดสอบ (tools/browser-check.mjs) อ่านสถานะฉากได้
   const d = document.createElement('div');
   d.id = 'debug';
   document.body.appendChild(d);
@@ -853,6 +879,7 @@ if (DEBUG) {
   btns.id = 'debugBtns';
   btns.innerHTML = '<button id="simApproach">จำลอง: ใกล้ถึง</button><button id="simArrive">จำลอง: ถึงจุด</button><button id="simExit">ออกจากจุด</button>'
     + '<span class="br"></span><button id="simBanana">จำลอง: จุดกินกล้วย</button><button id="simPlay">จำลอง: จุดเล่นน้ำ</button>'
+    + '<span class="br"></span><button id="simDeer">จำลอง: กวางม้า</button><button id="deerAlert">กวาง: ระวังภัยเดี๋ยวนี้</button>'
     + '<span class="br"></span><button id="simTiger">จำลอง: เสือโคร่ง</button><button id="simTigerLook">เสือ: ไปช่วงมอง</button>'
     + '<span class="br"></span><button id="simTakong">จำลอง: จุดตะกอง</button><button id="simTakongNear">ตะกอง: เข้าใกล้เกิน</button><button id="simStrait">เข้าช่องแคบ</button><button id="simStraitOut">ผ่านช่องแคบ</button>'
     + '<span class="br"></span><button data-p="d-">เกาะ ใกล้</button><button data-p="d+">เกาะ ไกล</button><button data-p="y+">เกาะ สูง</button><button data-p="y-">เกาะ ต่ำ</button>';
@@ -868,6 +895,9 @@ if (DEBUG) {
   const fake = { name: 'จุดทดสอบ (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ พี่กระทิงกำลังลงมากินน้ำ', animal: 'gaur' };
   $('simApproach').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fake, gpsAudio); });
   $('simExit').addEventListener('click', () => { hideGaur(); if (scenes) scenes.hide(); });
+  const fakeDeer = { name: 'โป่งกวาง (จำลอง)', approachMessage: 'ชู่!! เงียบๆ นะ กวางม้ากำลังลงมากินน้ำ', animal: 'deer' };
+  $('simDeer').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeDeer, gpsAudio); setTimeout(() => handleArrive(fakeDeer, gpsAudio), 1500); });
+  $('deerAlert').addEventListener('click', () => { if (gaurBehavior) gaurBehavior.trigger(); });
   const fakeTiger = { name: 'รอยเท้าเสือ (จำลอง)', approachMessage: 'ชู่!! เงียบมาก… มีรอยเท้าใหญ่ริมตลิ่ง', scene: 'tiger_secret' };
   $('simTiger').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeTiger, gpsAudio); setTimeout(() => handleArrive(fakeTiger, gpsAudio), 1500); });
   $('simTigerLook').addEventListener('click', () => { const tg = scenes.impl((i) => i.tigerAnimator); if (tg) tg.debugT(13.2); });
