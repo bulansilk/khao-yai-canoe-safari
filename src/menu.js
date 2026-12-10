@@ -1,5 +1,6 @@
 // menu.js — ปุ่มเมนูกลม (กล่องไอเทม / สมุดแสตมป์) + 2 หน้าที่เปิดทับเกม
 // รูปไอคอนอยู่ public/ui/ (ตัดจากชีตด้วย tools/slice-ui.py) · ข้อมูลของที่เก็บ = src/collection.js
+import { openGuide, initGuide } from './guide.js';
 import { REWARDS, ZONE_ITEMS, STAMPS, uiUrl, has, countOf } from './collection.js';
 
 const $ = (id) => document.getElementById(id);
@@ -33,6 +34,8 @@ const open = (page, render) => { render(); $(page).hidden = false; };
 
 export function initMenu() {
   $('openItems').addEventListener('click', () => open('pageItems', renderItems));
+  initGuide();
+  $('openGuide').addEventListener('click', openGuide);
   $('openStamps').addEventListener('click', () => open('pageStamps', renderStamps));
   document.querySelectorAll('.page [data-close]').forEach((b) => b.addEventListener('click', () => { b.closest('.page').hidden = true; }));
   document.querySelectorAll('#pageItems .tabs button').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; renderItems(); }));

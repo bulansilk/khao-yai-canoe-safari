@@ -101,7 +101,8 @@ button.plank:active { transform: translateY(3px) scale(.97); filter: drop-shadow
 #msg:empty { display: none; }
 
 /* เมนูในเกม (ซ้ายล่าง ข้างปุ่มชัตเตอร์) */
-#menuBar { position: fixed; left: 12px; bottom: calc(26px + env(safe-area-inset-bottom)); z-index: 5; display: flex; gap: 10px; }
+#menuBar { position: fixed; left: 12px; bottom: calc(26px + env(safe-area-inset-bottom)); z-index: 5; display: flex; flex-direction: column-reverse; gap: 8px; }
+#menuBar .round { width: 54px; height: 54px; }
 
 /* หน้ากล่องไอเทม / สมุดแสตมป์ */
 .page { position: fixed; inset: 0; z-index: 12; display: flex; flex-direction: column; align-items: center; gap: 10px; overflow-y: auto; -webkit-overflow-scrolling: touch;
@@ -121,3 +122,52 @@ button.plank:active { transform: translateY(3px) scale(.97); filter: drop-shadow
 .tile small { font-size: .78rem; font-family: 'Noto Sans Thai', system-ui, sans-serif; opacity: .8; }
 .tile.locked img { filter: grayscale(1) brightness(.35) contrast(.9); opacity: .55; }
 .tile.locked span { opacity: .55; }
+
+/* ---------- สมุดภาคสนาม (src/guide.js) ---------- */
+.page.guide { padding: calc(10px + env(safe-area-inset-top)) 28px calc(10px + env(safe-area-inset-bottom)) 10px; gap: 0; overflow: hidden; z-index: 12;
+  background: radial-gradient(ellipse at 20% 8%, #b9d98c 0, transparent 45%), radial-gradient(ellipse at 85% 90%, #e8c98a 0, transparent 50%), linear-gradient(#8fb677, #6f9a63 55%, #8a8a63); }
+.gbook { position: relative; flex: 1; min-height: 0; width: 100%; max-width: 460px; margin: 22px 0 78px; padding: 12px 30px 12px 8px; border-radius: 12px;
+  background: linear-gradient(90deg, #4c8a3a 0, #5f9f48 30px, #66a84d 100%); box-shadow: 0 8px 18px rgba(30, 50, 20, .45), inset 0 0 0 2px #3f7430; display: flex; }
+.gbook::before { content: ''; position: absolute; inset: 5px; border: 2px dashed rgba(240, 255, 210, .5); border-radius: 9px; pointer-events: none; }
+.gspine { flex: none; width: 22px; margin-right: 6px; border-radius: 6px 0 0 6px; background: repeating-linear-gradient(0deg, rgba(0,0,0,.1) 0 2px, transparent 2px 22px), rgba(30, 80, 30, .35); }
+.gpaper { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: 4px 8px 8px 4px; overflow: hidden;
+  background: linear-gradient(rgba(150, 175, 150, .28) 1px, transparent 1px) 0 0 / 100% 18px, linear-gradient(90deg, rgba(150, 175, 150, .28) 1px, transparent 1px) 0 0 / 18px 100%, #f8f0d8;
+  box-shadow: inset 4px 0 8px rgba(120, 90, 40, .25), inset 0 0 0 1px rgba(120, 90, 40, .25); }
+.gcorner { position: absolute; right: 22px; width: 44px; height: 44px; border: 11px solid #a8713a; z-index: 2; box-shadow: 0 2px 3px rgba(0,0,0,.35); }
+.gcorner.tr { top: -4px; border-left: 0; border-bottom: 0; border-radius: 0 16px 0 0; }
+.gcorner.br { bottom: -4px; border-left: 0; border-top: 0; border-radius: 0 0 16px 0; }
+.gprog { flex: none; display: flex; align-items: center; gap: 6px; padding: 10px 12px 8px 8px; }
+.gsticker { flex: none; width: 54px; height: 54px; object-fit: contain; margin: -4px 0 -4px 0;
+  filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 2px 3px rgba(0,0,0,.35)); }
+.gbranch { position: relative; flex: 1; height: 30px; }
+.gbranch svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gbranch i { position: absolute; left: 1.2%; top: 49%; height: 7px; width: 0; max-width: 96%; border-radius: 4px; background: linear-gradient(#8ddc4c, #4fae2c); transition: width .4s; }
+.gprog b { min-width: 42px; text-align: right; font: 600 1.05rem Mitr, 'Noto Sans Thai', sans-serif; color: #5A3A22; }
+.ggrid { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; display: grid; grid-template-columns: repeat(3, 1fr); align-content: start; gap: 16px 8px; padding: 6px 18px 22px 12px; }
+.gempty { grid-column: 1 / -1; text-align: center; color: #5A3A22; font-family: 'Noto Sans Thai', sans-serif; font-weight: 600; }
+.gcell { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.gcard { position: relative; display: block; width: 100%; aspect-ratio: 370 / 474; padding: 0; border: 0; background: url(/ui/card_normal.png) center / 100% 100% no-repeat; filter: drop-shadow(0 3px 2px rgba(60, 40, 15, .35)); }
+.gcard.gold { background-image: url(/ui/card_gold.png); }
+.gcard.locked { background-image: url(/ui/card_locked.png); }
+.gcard:active { transform: scale(.97); }
+.gphoto { position: absolute; left: 12.4%; top: 30.2%; width: 75.1%; height: 50.2%; object-fit: cover; border-radius: 5%; pointer-events: none; }
+.gsil { position: absolute; left: 14%; top: 14%; width: 72%; height: 50%; object-fit: contain; opacity: .5; pointer-events: none; }
+.gstars { position: absolute; left: 0; right: 0; top: 81.5%; height: 13%; display: flex; align-items: center; justify-content: center; gap: 1px;
+  font-size: clamp(11px, 3.7vw, 16px); line-height: 1; color: #f5b400; -webkit-text-stroke: .6px #a86a00; text-shadow: 0 1px 0 rgba(120, 70, 0, .4); }
+.gstars s { text-decoration: none; color: #d8c9a4; -webkit-text-stroke: .6px #b9a77c; text-shadow: none; }
+.gname { position: relative; width: 110%; margin-top: -6px; aspect-ratio: 500 / 298; background: url(/ui/card_name.png) center / 100% 100% no-repeat; pointer-events: none; }
+.gname span { position: absolute; left: 13.8%; top: 32.9%; width: 65.6%; height: 36.6%; display: grid; place-items: center; white-space: nowrap; color: #5A3A22;
+  font: 600 clamp(.6rem, 2.9vw, .82rem) Mitr, 'Noto Sans Thai', sans-serif; }
+#guideLeaves { position: absolute; right: -24px; top: 78px; z-index: 3; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+#guideLeaves button { position: relative; width: 70px; min-height: 40px; border: 0; padding: 4px 6px 4px 14px; background: linear-gradient(135deg, #8bd35a, #4f9a2e);
+  border-radius: 4px 22px 4px 22px; box-shadow: 0 3px 0 rgba(30, 70, 20, .5), inset 0 2px 0 rgba(255, 255, 255, .35); color: #fff; font: 600 .66rem/1.15 Mitr, 'Noto Sans Thai', sans-serif; text-shadow: 0 1px 0 rgba(20, 60, 10, .6); text-align: center; transition: transform .1s; }
+#guideLeaves button.on { transform: translateX(-10px); background: linear-gradient(135deg, #ffe27a, #e9a928); color: #5A3A22; text-shadow: none; }
+.page.guide > .round.back { position: absolute; left: 14px; bottom: calc(10px + env(safe-area-inset-bottom)); }
+.gdetail { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(20, 35, 15, .65); padding: 20px; }
+.gdcard { width: min(88vw, 340px); display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; color: #fff8ea; }
+.gcard.big { width: 100%; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .5)); }
+.gcard.big .gstars { font-size: 1.5rem; }
+.gdcard h3 { margin: 4px 0 0; font: 600 1.4rem Mitr, 'Noto Sans Thai', sans-serif; }
+.gdcard p { margin: 0; font: 600 1rem/1.5 'Noto Sans Thai', system-ui, sans-serif; padding: 0 6px; }
+.gdbtns { display: flex; gap: 12px; margin-top: 2px; }
+.gdbtns .plank { width: 104px; font-size: 1.15rem; }

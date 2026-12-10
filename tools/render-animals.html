@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>render animals</title>
+<canvas id="c" width="512" height="512"></canvas>
+<script type="module">
+// เรนเดอร์ภาพ 2D ของสัตว์จากโมเดล .glb (มุมข้าง ฉากหลังโปร่งใส) — ใช้โดย tools/render-animals.mjs
+//   sil = เงาดำ (การ์ดล็อกในสมุดภาคสนาม)   color = ภาพสี (สติกเกอร์ความคืบหน้า)
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(512, 512, false); renderer.setClearColor(0x000000, 0);
+const loader = new GLTFLoader();
+window.renderModel = async (file, mode, yaw = Math.PI / 2) => {
+  const gltf = await loader.loadAsync('/public/models/' + file);
+  const scene = new THREE.Scene(), model = gltf.scene;
+  if (mode === 'sil') model.traverse((o) => { if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ color: 0x000000 }); });
+  else { scene.add(new THREE.AmbientLight(0xffffff, 1.4)); const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(2, 3, 4); scene.add(d); }
+  model.rotation.y = yaw; scene.add(model); model.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(model), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+  const half = Math.max(s.x, s.y, s.z) * 0.56;
+  const cam = new THREE.OrthographicCamera(-half, half, half, -half, -100, 100);
+  cam.position.set(c.x, c.y, c.z + 10); cam.lookAt(c);
+  renderer.render(scene, cam);
+  const url = canvas.toDataURL('image/png');
+  model.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+  return url;
+};
+window.ready = true;
+</script>

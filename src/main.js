@@ -15,6 +15,7 @@ import { createTakongScene } from './takongScene.js';
 import { createTigerScene } from './tigerScene.js';
 import { initMenu, setMenuVisible } from './menu.js';
 import { collectAll, clearAll } from './collection.js';
+import { SPECIES, PHOTO_W, PHOTO_H, recordShot, seedDemo, clearGuide } from './guide.js';
 import { createMacaqueScene } from './macaqueScene.js';
 import { fixAxis, limitHeadByHeight, setMuzzle, EarPerk, AlertBehavior } from './alert.js';
 import { createHub } from './sceneHub.js';
@@ -824,6 +825,62 @@ function awardPhoto(rare) {
   if (rare) showBanner({ icon: 'star', title: 'ภาพหายาก!', sub: `${rare.label} +${RARE_BONUS} แต้มพิเศษ`, cls: 'rare' }, 6000);
 }
 
+// ---------- สมุดภาคสนาม: ตัดสินว่าภาพที่ถ่ายมีสัตว์ตัวไหน กี่ดาว (เกณฑ์ตาม docs/game-design.md) ----------
+// ★ สัตว์อยู่ในกรอบภาพเกิน 70% · ★★ ใกล้กึ่งกลาง (|x|,|y| < 0.5) และใหญ่ ≥ 15% ของจอ · ★★★ ถ่ายตอนทำท่าพิเศษ (ภาพหายาก)
+const SPECIES_IDS = new Set(SPECIES.map((x) => x.id));
+const projV = new THREE.Vector3(), projBox = new THREE.Box3();
+function ndcRect(box) {   // กล่อง 3D ในโลก → สี่เหลี่ยมบนจอ (NDC -1..1); null ถ้ามีมุมอยู่หลังกล้อง
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let i = 0; i < 8; i++) {
+    projV.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(camera);
+    if (projV.z > 1) return null;
+    x0 = Math.min(x0, projV.x); x1 = Math.max(x1, projV.x); y0 = Math.min(y0, projV.y); y1 = Math.max(y1, projV.y);
+  }
+  return { x0, y0, x1, y1 };
+}
+function pointBox(p, size) { return projBox.setFromCenterAndSize(p, new THREE.Vector3(size, size, size)); }
+function subjectsInView() {
+  const list = [];
+  const add = (id, rect, special) => { if (rect && SPECIES_IDS.has(id) && !list.some((x) => x.id === id)) list.push({ id, rect, special }); };
+  if (flyGroup.visible) add('hornbill', ndcRect(projBox.setFromObject(flyGroup)), false);
+  else if (birdHolder.visible) add('hornbill', ndcRect(projBox.setFromObject(birdHolder)), false);
+  if (gaurShown && gaurHolder.visible) add(gaurShown, ndcRect(projBox.setFromObject(gaurHolder)), true);
+  if (scenes && scenes.shown()) {
+    scenes.targetWorld(arrowV);
+    for (const a of scenes.animalsOf(scenes.activeId())) {
+      const id = a === 'elephant_calf' ? 'elephant' : a, def = ANIMALS[a] && ANIMALS[a].styles[style];
+      if (def) add(id, ndcRect(pointBox(arrowV, (def.length || def.height || 1) * 1.1)), true);
+    }
+  }
+  return list;
+}
+// คืนดาว 0 = ไม่ถือว่าถ่ายได้ (อยู่ในกรอบไม่ถึง 70%)
+function shotStars(r, rare) {
+  const w = r.x1 - r.x0, h = r.y1 - r.y0, area = w * h;
+  if (area <= 0) return 0;
+  const ox = Math.max(0, Math.min(1, r.x1) - Math.max(-1, r.x0)), oy = Math.max(0, Math.min(1, r.y1) - Math.max(-1, r.y0));
+  if (ox * oy / area < 0.7) return 0;
+  if (rare) return 3;
+  const cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
+  return Math.max(w, h) / 2 >= 0.15 && Math.abs(cx) < 0.5 && Math.abs(cy) < 0.5 ? 2 : 1;
+}
+function recordGuide(full, W, H, rare) {
+  const made = [];
+  for (const sub of subjectsInView()) {
+    const stars = shotStars(sub.rect, rare && sub.special);
+    if (!stars) continue;
+    const r = sub.rect, bw = (r.x1 - r.x0) / 2 * W, bh = (r.y1 - r.y0) / 2 * H;
+    const cx = ((r.x0 + r.x1) / 2 + 1) / 2 * W, cy = (1 - (r.y0 + r.y1) / 2) / 2 * H;
+    const k = PHOTO_W / PHOTO_H;
+    let cw = Math.min(Math.max(bw * 1.5, bh * 1.5 * k, W * 0.35), W, H * k), ch = cw / k;
+    const x = Math.min(Math.max(cx - cw / 2, 0), W - cw), y = Math.min(Math.max(cy - ch / 2, 0), H - ch);
+    const c = document.createElement('canvas'); c.width = PHOTO_W; c.height = PHOTO_H;
+    c.getContext('2d').drawImage(full, x, y, cw, ch, 0, 0, PHOTO_W, PHOTO_H);
+    if (recordShot(sub.id, c.toDataURL('image/jpeg', 0.78), stars, rare && sub.special)) made.push(SPECIES.find((q) => q.id === sub.id).name);
+  }
+  return made;
+}
+
 shutter.addEventListener('click', async () => {
   const rare = (scenes ? scenes.rareMoment() : null) || gaurRare();   // ตัดสินตามจังหวะที่กดชัตเตอร์
   renderer.render(scene, camera);
@@ -837,6 +894,8 @@ shutter.addEventListener('click', async () => {
   const blob = await new Promise((res) => out.toBlob(res, 'image/jpeg', 0.92));
   if (!blob) { showToast('ถ่ายรูปไม่สำเร็จ'); return; }
   awardPhoto(rare);
+  const fresh = recordGuide(out, w, h, rare);
+  if (fresh.length) showToast(`เจอ${fresh.join(' ')}ครั้งแรก! เก็บลงสมุดภาคสนามแล้ว`);
   const file = new File([blob], `khao-yai-hornbill-${Date.now()}.jpg`, { type: 'image/jpeg' });
 
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -877,7 +936,7 @@ canvas.addEventListener('webglcontextrestored', () => { ctxState = 'restored'; s
 
 // เปิดแผงตรวจสอบด้วย ?debug=1 (ปิดด้วย ?debug=0) — ใช้หาสาเหตุภาพค้าง
 if (DEBUG) {
-  window.__kyc = { scenes: () => scenes, takong: () => { const t = scenes.impl((i) => i.animator); return t ? t.animator() : null; }, tk: () => scenes.impl((i) => i.animator), tg: () => scenes.impl((i) => i.tigerAnimator), mq: () => scenes.impl((i) => i.macaque), deer: () => gaurBehavior, gaurAnim: () => gaurAnim, arrive: (c) => handleArrive(c, gpsAudio), strait: () => ({ on: straitOn, paused, camEnabled: camTracks().map((t) => t.enabled) }), flight: () => (flight ? { mode: flight.wings.mode, t: +flight.lf.t.toFixed(2) } : null) };   // ให้สคริปต์ทดสอบ (tools/browser-check.mjs) อ่านสถานะฉากได้
+  window.__kyc = { placeBird: (x, z) => { birdHolder.position.set(x, -EYE_HEIGHT, z); birdHolder.visible = true; placeLayer.hidden = true; }, scenes: () => scenes, takong: () => { const t = scenes.impl((i) => i.animator); return t ? t.animator() : null; }, tk: () => scenes.impl((i) => i.animator), tg: () => scenes.impl((i) => i.tigerAnimator), mq: () => scenes.impl((i) => i.macaque), deer: () => gaurBehavior, gaurAnim: () => gaurAnim, arrive: (c) => handleArrive(c, gpsAudio), strait: () => ({ on: straitOn, paused, camEnabled: camTracks().map((t) => t.enabled) }), flight: () => (flight ? { mode: flight.wings.mode, t: +flight.lf.t.toFixed(2) } : null) };   // ให้สคริปต์ทดสอบ (tools/browser-check.mjs) อ่านสถานะฉากได้
   const d = document.createElement('div');
   d.id = 'debug';
   document.body.appendChild(d);
@@ -888,7 +947,7 @@ if (DEBUG) {
     + '<span class="br"></span><button id="simDeer">จำลอง: กวางม้า</button><button id="deerAlert">กวาง: ระวังภัยเดี๋ยวนี้</button>'
     + '<span class="br"></span><button id="simMacaque">จำลอง: ลิงกัง</button><button id="macaqueEat">ลิง: กินเหาเดี๋ยวนี้</button>'
     + '<span class="br"></span><button id="simTiger">จำลอง: เสือโคร่ง</button><button id="simTigerLook">เสือ: ข้ามไปนอนหลับ</button><button id="simTigerWake">เสือ: ผู้เล่นเข้าใกล้ (ตื่น)</button><button id="simTigerAway">เสือ: ผู้เล่นออกห่าง (หลับ)</button>'
-    + '<span class="br"></span><button id="giveAll">ได้ไอเทม+แสตมป์ครบ</button><button id="giveNone">ล้างไอเทม+แสตมป์</button>'
+    + '<span class="br"></span><button id="guideSeed">สมุดภาคสนาม: ภาพตัวอย่าง</button><button id="guideClear">ล้างสมุดภาคสนาม</button><button id="giveAll">ได้ไอเทม+แสตมป์ครบ</button><button id="giveNone">ล้างไอเทม+แสตมป์</button>'
     + '<span class="br"></span><button id="simTakong">จำลอง: จุดตะกอง</button><button id="simTakongNear">ตะกอง: เข้าใกล้เกิน</button><button id="simStrait">เข้าช่องแคบ</button><button id="simStraitOut">ผ่านช่องแคบ</button>'
     + '<span class="br"></span><button data-p="d-">เกาะ ใกล้</button><button data-p="d+">เกาะ ไกล</button><button data-p="y+">เกาะ สูง</button><button data-p="y-">เกาะ ต่ำ</button>';
   btns.querySelectorAll('button[data-p]').forEach((b) => b.addEventListener('click', () => {
@@ -918,6 +977,8 @@ if (DEBUG) {
   $('macaqueEat').addEventListener('click', () => { const m = scenes.impl((i) => i.macaque); const a = m && m.macaque(); if (a) { a._eat.next = 0; a._eat.t = 1; } });   // บังคับกินเหาทันที
   const fakeTiger = { name: 'รอยเท้าเสือ (จำลอง)', approachMessage: 'ชู่!! เงียบมาก… มีรอยเท้าใหญ่ริมตลิ่ง', scene: 'tiger_secret' };
   $('simTiger').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeTiger, gpsAudio); setTimeout(() => handleArrive(fakeTiger, gpsAudio), 1500); });
+  $('guideSeed').addEventListener('click', async () => { await seedDemo(); showToast('ใส่ภาพตัวอย่างลงสมุดภาคสนามแล้ว'); });
+  $('guideClear').addEventListener('click', () => { clearGuide(); showToast('ล้างสมุดภาคสนามแล้ว'); });
   $('giveAll').addEventListener('click', () => { collectAll(); showToast('ได้ไอเทมและแสตมป์ครบแล้ว (ทดสอบ)'); });
   $('giveNone').addEventListener('click', () => { clearAll(); showToast('ล้างไอเทมและแสตมป์แล้ว'); });
   $('simTigerLook').addEventListener('click', () => { const tg = scenes.impl((i) => i.tigerAnimator); if (tg) tg.skipToSleep(); });

@@ -30,6 +30,8 @@ SHEETS = [
         'zone_coffee_branch', 'zone_paw_pendant', 'zone_flower_wreath',
         'zone_atv', 'zone_paddle', 'zone_feather']),
     # แสตมป์: แถว1 กาแฟ ช้าง ดอกไม้ / แถว2 (สำรอง) ATV(กลาง) / แถว3 แคนู ดาว ; ที่ซ้ำ/เกินเก็บเป็น spare_*
+    # กรอบการ์ดสมุดภาคสนาม: ปกติ / ทอง (แสงเรืองถูกตัดออก) / ล็อก (ลบเงาคนออก) / ป้ายชื่อไม้
+    ('card_frames.png', 2, 2, 'flood', ['card_normal', 'card_gold', 'card_locked', 'card_name']),
     ('stamps_sheet.png', 3, 3, 'flood', [
         'stamp_coffee', 'stamp_elephant', 'stamp_flower',
         'spare_flower', 'stamp_atv', 'spare_hornbill',
@@ -37,22 +39,22 @@ SHEETS = [
 ]
 
 
-def near_white(rgb, tol):
+def near_white(rgb, tol, sat=22):
     # ขาว/เทาอ่อน: ทุกช่องสูง และสีไม่จัด (ต่างกันระหว่างช่องน้อย)
     mn = rgb.min(axis=2).astype(int)
     mx = rgb.max(axis=2).astype(int)
-    return (mn >= 255 - tol) & ((mx - mn) <= 22)
+    return (mn >= 255 - tol) & ((mx - mn) <= sat)
 
 
-def remove_flood(im):
+def remove_flood(im, tol=34, sat=22):
     rgb = np.array(im.convert('RGB'))
-    bg = near_white(rgb, 34)
+    bg = near_white(rgb, tol, sat)
     lab, _ = ndi.label(bg)
     border = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
     sizes = ndi.sum(bg, lab, range(1, lab.max() + 1))
     big = [i + 1 for i, sz in enumerate(sizes) if sz > 1500]       # ช่องขาวก้อนใหญ่ที่ถูกล้อมไว้ (เช่น ในสายกล้องส่องทางไกล) ก็ลบด้วย
     bgc = np.isin(lab, list(border) + big)
-    bgc = ndi.binary_dilation(bgc, iterations=1) & near_white(rgb, 60)   # กินขอบเทาจางๆ รอบชิ้น 1px
+    bgc = ndi.binary_dilation(bgc, iterations=1) & near_white(rgb, tol + 26, max(sat, 22))   # กินขอบเทาจางๆ รอบชิ้น 1px
     fg = ~bgc
     fg = ndi.binary_opening(fg, iterations=1) | ndi.binary_erosion(fg, iterations=2)  # ตัดเศษเงาเส้นบาง
     alpha = ndi.gaussian_filter(fg.astype(float), 0.8)                                # ขอบนุ่ม
@@ -67,6 +69,25 @@ def remove_alpha(im):
     a_safe = np.maximum(a, 1e-3)[..., None]
     out = np.clip((rgb - 255 * (1 - a[..., None])) / a_safe, 0, 255)   # ถอดสีขาวที่ผสมอยู่ออก
     return Image.fromarray(np.dstack([out.astype(np.uint8), (a * 255).astype(np.uint8)]), 'RGBA')
+
+
+def clean_locked(rgba):
+    # การ์ดล็อกต้นฉบับมีเงาคนวาดมาด้วย → ลบเงาให้เหลือพื้นไม้เรียบ (ใส่เงาสัตว์ตัวนั้นด้วย CSS แทน) เก็บกุญแจไว้
+    a = np.array(rgba)
+    rgb = a[..., :3].astype(int)
+    lum = rgb.sum(axis=2) / 3
+    win = np.zeros(lum.shape, bool); win[585:895, 120:410] = True            # ช่องภาพของการ์ดล็อกในชีต
+    dark = win & (lum < 62)                                                    # เงาคือส่วนที่เข้มกว่าพื้นช่อง
+    dark = ndi.binary_dilation(dark, iterations=3) & win                       # กินขอบเงาที่เป็นไล่สีด้วย
+    bright = (lum > 105) & win
+    holes = ndi.binary_fill_holes(bright) & ~bright                            # ช่องเล็กๆ ในตัวกุญแจ = รูกุญแจ (เข้มเหมือนเงา) ต้องเก็บไว้
+    hl, hn = ndi.label(holes)
+    for k in range(1, hn + 1):
+        if (hl == k).sum() < 1200:
+            dark[hl == k] = False
+    bgcol = np.median(rgb[win & (lum >= 62) & (lum < 95)].reshape(-1, 3), axis=0)
+    a[..., :3][dark] = bgcol.astype(np.uint8)
+    return Image.fromarray(a, 'RGBA')
 
 
 def crop_cell(rgba, r, c, rows, cols):
@@ -96,6 +117,11 @@ def main():
     for fname, rows, cols, mode, names in SHEETS:
         im = Image.open(os.path.join(SRC, fname))
         rgba = remove_flood(im) if mode == 'flood' else remove_alpha(im)
+        if fname == 'card_frames.png':
+            rgba = clean_locked(rgba)
+            gold = remove_flood(im, 56, 255)                       # การ์ดทอง: ตัดแสงเรืองจางๆ รอบกรอบทิ้งด้วย (ใช้เกณฑ์หลวมกว่า)
+            gx = im.size[0] // 2
+            rgba.paste(gold.crop((gx, 0, im.size[0], im.size[1] // 2)), (gx, 0))
         for i, name in enumerate(names):
             r, c = divmod(i, cols)
             piece = crop_cell(rgba, r, c, rows, cols)

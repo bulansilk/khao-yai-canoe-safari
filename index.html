@@ -55,8 +55,34 @@
   <button id="shutter" hidden aria-label="ถ่ายรูป"></button>
   <div id="menuBar" hidden>
     <button id="openItems" class="round" aria-label="กล่องไอเทม"><img src="/ui/icon_chest.png" alt="" /></button>
-    <button id="openStamps" class="round" aria-label="สมุดแสตมป์"><img src="/ui/icon_book.png" alt="" /></button>
+    <button id="openGuide" class="round" aria-label="สมุดภาคสนาม"><img src="/ui/icon_book.png" alt="" /></button>
+    <button id="openStamps" class="round" aria-label="สมุดแสตมป์"><img src="/ui/stamp_star.png" alt="" /></button>
   </div>
+
+  <section id="pageGuide" class="page guide" hidden>
+    <div class="gbook">
+      <div class="gspine"></div>
+      <div class="gpaper">
+        <div class="gprog">
+          <img class="gsticker" src="/ui/animals/hornbill_color.png" alt="" />
+          <div class="gbranch">
+            <svg viewBox="0 0 300 44" preserveAspectRatio="none" aria-hidden="true"><path d="M2 26 C60 22 120 28 180 24 S270 20 298 22" fill="none" stroke="#6d4322" stroke-width="10" stroke-linecap="round"/><path d="M110 26 L132 6 M200 24 L218 40 M250 21 L270 8" fill="none" stroke="#6d4322" stroke-width="5" stroke-linecap="round"/><ellipse cx="136" cy="6" rx="9" ry="5" fill="#5aa13a" transform="rotate(-35 136 6)"/><ellipse cx="274" cy="7" rx="9" ry="5" fill="#5aa13a" transform="rotate(-35 274 7)"/><ellipse cx="222" cy="41" rx="9" ry="5" fill="#5aa13a" transform="rotate(30 222 41)"/></svg>
+            <i id="guideFill"></i>
+          </div>
+          <b id="guideCount">0/7</b>
+        </div>
+        <div id="guideGrid" class="ggrid"></div>
+      </div>
+      <i class="gcorner tr"></i><i class="gcorner br"></i>
+      <nav id="guideLeaves"></nav>
+    </div>
+    <button class="round back" data-close aria-label="กลับ"><img src="/ui/icon_back.png" alt="" /></button>
+    <div id="guideDetail" class="gdetail" hidden>
+      <div class="gdcard"><div class="gcard big"></div><h3></h3><p></p>
+        <div class="gdbtns"><button class="plank green" data-share><span>แชร์</span></button><button class="plank wood" data-dclose><span>ปิด</span></button></div>
+      </div>
+    </div>
+  </section>
 
   <section id="pageItems" class="page" hidden>
     <header><button class="round back" data-close aria-label="กลับ"><img src="/ui/icon_back.png" alt="" /></button>
