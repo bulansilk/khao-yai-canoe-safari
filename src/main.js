@@ -54,11 +54,13 @@ scene.add(flyGroup);
 // ---------- สัตว์สี่ขาที่จุดเช็คพอยต์ (กระทิงกินน้ำ) ----------
 const WATER_Y = -1.2;        // ผิวน้ำต่ำกว่าสายตาประมาณ (เมตร) — นั่งเรือ
 const GAUR_DIST = 6;         // ระยะห่าง (เมตร) — ไกลพอให้ปลอดภัยแบบสัตว์ป่าจริง
+const GAUR_DELAY_MS = 1500;  // นกลงเกาะแล้วรอกี่มิลลิวินาที กระทิงถึงจะโผล่
 const GAUR_BEARING = 0.35;   // เบี่ยงไปทางซ้ายของทิศที่มอง (เรเดียน ≈20°) — มือถือแนวตั้งเห็นกว้างแค่ ±15° จึงมีลูกศรบอกทิศ
 const gaurHolder = new THREE.Group();
 gaurHolder.visible = false;
 scene.add(gaurHolder);
 let gaurShown = null, gaurAnim = null, gaurShadow = null;
+let gaurTimer = null, gaurEnterAt = -1;   // หน่วงให้กระทิงมาหลังนกลงเกาะ + จังหวะโผล่ (ค่อยๆ ขยายขึ้น)
 let gaurPlace = null;        // ตำแหน่ง/ทิศที่วางไว้ตอนถึงจุด — สลับสไตล์แล้วต้องอยู่ที่เดิม
 const ripples = [];          // วงน้ำกระเพื่อม (วงแหวนแบนบนผิวน้ำ)
 for (let i = 0; i < 6; i++) {
@@ -276,6 +278,11 @@ function loop() {
   if (gaurAnim) gaurAnim.update(dt);
   updateRipples(now);
   updateGaurArrow();
+  if (gaurEnterAt >= 0) {                      // โผล่: ขยายจากเท้า 0.8 วินาที (เด้งนิดๆ)
+    const k = Math.min((now - gaurEnterAt) / 0.8, 1), c1 = 1.70158;
+    gaurHolder.scale.setScalar(Math.max(0.01, 1 + (c1 + 1) * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2)));
+    if (k >= 1) gaurEnterAt = -1;
+  }
   renderer.render(scene, camera);
 }
 
@@ -383,7 +390,10 @@ function handleArrive(c, audio) {
   audio.chime();
   showBanner({ icon: 'canoe', title: 'ถึงจุดแล้ว! ' + c.name, sub: 'หยุดพายก่อน แล้วยกกล้อง', cls: 'arrive' }, 7000);
   startFlight(audio);
-  if (c.animal && ANIMALS[c.animal] && c.animal !== CURRENT_ANIMAL) showGaur(c.animal); // สัตว์ประจำจุด (เช่น กระทิงกินน้ำ)
+  // สัตว์ประจำจุด (เช่น กระทิงกินน้ำ) ปรากฏหลังนกลงเกาะ — ถ้านกไม่มีท่าบิน landBird ก็จะเรียกทันที
+  hideGaur();   // เคลียร์ของเก่า (และคิวเก่า) ก่อน แล้วค่อยตั้งคิวใหม่ — ห้ามสลับลำดับ ไม่งั้นคิวถูกล้างทิ้ง
+  pendingAnimal = c.animal && ANIMALS[c.animal] && c.animal !== CURRENT_ANIMAL ? c.animal : null;
+  if (pendingAnimal) gaurPlace = computeGaurPlace();   // ล็อกตำแหน่งตามทิศที่มองตอนถึงจุด (เหมือนที่นกเกาะ)
 }
 
 function soundUrl(kind) {
@@ -401,6 +411,7 @@ let landedDir = null; // ทิศ (หน่วย) ที่นกเกาะ
 const smooth = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
 const dummy = new THREE.Object3D();
 let landBounceAt = -1;
+let pendingAnimal = null;
 
 async function startFlight(audio) {
   if (flight) return;
@@ -516,6 +527,15 @@ function deinterleave(root) {
   });
 }
 
+// ตำแหน่งกระทิง: ห่าง GAUR_DIST เบี่ยงซ้ายจากทิศที่มองอยู่ตอนนี้ หันหัวเป็น 3/4 เข้าหาผู้เล่น (เห็นท่าก้มกินน้ำชัด)
+function computeGaurPlace() {
+  const f = gazeDir();
+  const ang = Math.atan2(f.x, f.z) + GAUR_BEARING;
+  const px = Math.sin(ang) * GAUR_DIST, pz = Math.cos(ang) * GAUR_DIST;
+  const toPlayer = new THREE.Vector3(-px, 0, -pz).normalize();
+  return { px, pz, want: Math.atan2(toPlayer.x, toPlayer.z) + 0.6 };
+}
+
 async function showGaur(animalId, reuse = false) {
   const def = ANIMALS[animalId].styles[style];
   if (!def || !def.drink) return;
@@ -529,15 +549,9 @@ async function showGaur(animalId, reuse = false) {
     const anim = new QuadrupedAnimator(model, def.drink.params || {});
     anim.onSip = (pos) => spawnRipple(pos);
     // วางห่างไปทางซ้ายของทิศที่มอง (ถ้าสลับสไตล์ ใช้ตำแหน่งเดิม)
-    if (!gaurPlace) {
-      const f = gazeDir();
-      const ang = Math.atan2(f.x, f.z) + GAUR_BEARING;
-      const px = Math.sin(ang) * GAUR_DIST, pz = Math.cos(ang) * GAUR_DIST;
-      // หันหัว (anim.F = ทิศหัวในกรอบของโมเดล) เป็น 3/4 เข้าหาผู้เล่น เห็นท่าก้มกินน้ำชัด
-      const toPlayer = new THREE.Vector3(-px, 0, -pz).normalize();
-      gaurPlace = { px, pz, want: Math.atan2(toPlayer.x, toPlayer.z) + 0.6 };
-    }
+    if (!gaurPlace) gaurPlace = computeGaurPlace();
     const { px, pz, want } = gaurPlace;
+    // หันหัว: want = ทิศหัวที่ต้องการ, anim.F = ทิศหัวในกรอบของโมเดล
     gaurHolder.rotation.y = want - Math.atan2(anim.F[0], anim.F[2]);
     gaurHolder.position.set(px, WATER_Y, pz);
     gaurHolder.add(model);
@@ -548,6 +562,8 @@ async function showGaur(animalId, reuse = false) {
     gaurShadow.rotation.z = 0;
     gaurHolder.add(gaurShadow);
     gaurHolder.visible = true;
+    gaurHolder.scale.setScalar(0.01);
+    gaurEnterAt = clock.getElapsedTime();
     gaurAnim = anim;
     gaurShown = animalId;
   } catch (e) {
@@ -557,7 +573,7 @@ async function showGaur(animalId, reuse = false) {
 }
 
 function hideGaur(keepPlace = false) {
-  if (!keepPlace) gaurPlace = null;
+  if (!keepPlace) { gaurPlace = null; pendingAnimal = null; clearTimeout(gaurTimer); }
   if (gaurAnim) { gaurAnim.onSip = null; gaurAnim = null; }
   const animalId = gaurShown;
   gaurShown = null;
@@ -618,6 +634,11 @@ function landBird(perch, faceYaw, audio) {
   birdHolder.visible = true;
   landBounceAt = clock.getElapsedTime();
   landedDir = new THREE.Vector3(perch.x, 0, perch.z).normalize();
+  if (pendingAnimal) {
+    const id = pendingAnimal; pendingAnimal = null;
+    clearTimeout(gaurTimer);
+    gaurTimer = setTimeout(() => showGaur(id, true), GAUR_DELAY_MS);
+  }
   if (audio) audio.play(soundUrl('land'));
 }
 
@@ -754,7 +775,7 @@ if (DEBUG) {
   setInterval(() => {
     const now = performance.now(), sec = (now - last) / 1000; last = now;
     const m = renderer.info.memory;
-    d.textContent = `fps ${Math.round(frames / sec)} | sensor ${Math.round(orientEvents / sec)}/s | webgl ${ctxState} | tex ${m.textures} geo ${m.geometries} | ${style} | perch ${perchDist}/${perchY}`;
+    d.textContent = `fps ${Math.round(frames / sec)} | sensor ${Math.round(orientEvents / sec)}/s | webgl ${ctxState} | tex ${m.textures} geo ${m.geometries} | ${style} | gaur ${gaurShown || '-'} | perch ${perchDist}/${perchY}`;
     frames = 0; orientEvents = 0;
   }, 1000);
 }
