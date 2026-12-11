@@ -7,13 +7,14 @@ import { mediaPage } from './media.js';
 import { itemsPage } from './items.js';
 import { zonesPage } from './zones.js';
 import { guidePage } from './guide.js';
+import { overviewPage } from './overview.js';
 
 const app = $('#app');
 let me = null;
 
 async function boot() {
   try { me = await api('GET', '/auth/me'); } catch { me = null; }
-  me ? shell('checkpoints') : loginView();
+  me ? shell('overview') : loginView();
 }
 
 function loginView() {
@@ -32,8 +33,8 @@ function loginView() {
 let dirtyHint = null;
 function shell(tab) {
   const body = h('div');
-  const tabs = [['checkpoints', 'จุดพบสัตว์ + แผนที่'], ['animals', 'สัตว์'], ['items', 'ไอเทม/แสตมป์'], ['zones', 'โซน'], ['media', 'คลังไฟล์'], ['publish', 'เผยแพร่'], ['guide', 'คู่มือ']];
-  const pages = { checkpoints: checkpointsPage, animals: animalsPage, items: itemsPage, zones: zonesPage, media: mediaPage, publish: publishPage, guide: guidePage };
+  const tabs = [['overview', 'ภาพรวมเกม'], ['checkpoints', 'จุดพบสัตว์ + แผนที่'], ['animals', 'สัตว์'], ['items', 'ไอเทม/แสตมป์'], ['zones', 'โซน'], ['media', 'คลังไฟล์'], ['publish', 'เผยแพร่'], ['guide', 'คู่มือ']];
+  const pages = { checkpoints: checkpointsPage, animals: animalsPage, items: itemsPage, zones: zonesPage, media: mediaPage, publish: publishPage, guide: guidePage, overview: overviewPage };
   const nav = h('nav', null, tabs.map(([k, t]) => h('button', { class: k === tab ? 'on' : '', onclick: () => shell(k) }, t)));
   const out = h('button', { onclick: async () => { await api('POST', '/auth/logout'); me = null; loginView(); } }, 'ออก');
   app.replaceChildren(h('div', { class: 'top' }, h('b', null, '🛶 Khaoyai Canoe Safari'), nav, h('span', { class: 'hint' }, `${me.name || ''} (${me.role === 'owner' ? 'เจ้าของ' : 'ผู้แก้ไข'})`), out), body);
