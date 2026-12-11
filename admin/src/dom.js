@@ -10,3 +10,5 @@ export function h(tag, props, ...kids) {
 }
 export const $ = (s, r = document) => r.querySelector(s);
 export function toast(msg, bad) { const t = h('div', { class: 'toast' + (bad ? ' bad' : '') }, msg); document.body.append(t); setTimeout(() => t.remove(), bad ? 6000 : 2500); }
+// replaceChildren แต่ข้าม null/false (replaceChildren เดิมจะพิมพ์คำว่า "null" ลงหน้า)
+export const put = (el, ...kids) => el.replaceChildren(...kids.flat().filter((x) => x != null && x !== false));

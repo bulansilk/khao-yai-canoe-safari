@@ -1,0 +1,11 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "NIXPACKS",
+    "buildCommand": "npm --prefix admin ci && npm --prefix admin run build && npm --prefix server ci"
+  },
+  "deploy": {
+    "startCommand": "npm --prefix server run migrate && npm --prefix server run start",
+    "healthcheckPath": "/health"
+  }
+}

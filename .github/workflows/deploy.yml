@@ -21,6 +21,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_CONFIG_URL: ${{ vars.KYC_CONFIG_URL }}   # ตั้งใน GitHub → Settings → Variables (เว้นว่าง = เกมไม่ดึง config จากแอดมิน)
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

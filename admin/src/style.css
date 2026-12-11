@@ -20,3 +20,4 @@ button.danger { background:#4a1f1b; border-color:#7a2f28 } button:disabled { opa
 .card ul { margin:6px 0 0; padding-left:20px } table { width:100%; border-collapse:collapse } td,th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); font-size:14px }
 .toast { position:fixed; right:16px; bottom:16px; background:#1d3526; border:1px solid var(--acc); padding:10px 14px; border-radius:10px; z-index:9999; white-space:pre-wrap } .toast.bad { background:#3a1b18; border-color:var(--bad) }
 .cp > * { min-width:0 } .form input:not([type=checkbox]),.form select,.form textarea { width:100% }
+.viewwrap { position:relative; min-width:0 } .viewhost { position:absolute; inset:0 } .viewinfo { position:absolute; left:10px; bottom:8px; background:#0b130ecc; padding:4px 8px; border-radius:6px }

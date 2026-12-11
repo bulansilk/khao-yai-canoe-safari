@@ -1,7 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { api } from './api.js';
-import { h, toast } from './dom.js';
+import { h, toast, put } from './dom.js';
 
 const SCENE_LABEL = { elephant_banana: 'ช้างกินกล้วยป่า', elephant_play: 'ช้างเล่นน้ำ', takong_log: 'ตะกองบนขอนไม้', tiger_secret: 'เสือโคร่ง (จุดลับ)', macaque_family: 'ลิงกังหาเหา', gibbon_secret: 'ชะนีห้อยโหน', pier_finish: 'จุดสิ้นสุด (โชว์ AR)' };
 const ANIMAL_LABEL = { gaur: 'กระทิง', deer: 'กวางม้า', hornbill: 'นกกก', macaque: 'ลิงกัง', tiger: 'เสือโคร่ง', gibbon: 'ชะนี', takong: 'ตะกอง', elephant: 'ช้าง', elephant_calf: 'ลูกช้าง', wild_banana: 'กล้วยป่า' };
@@ -9,7 +9,7 @@ const TYPE_LABEL = { '': 'จุดปกติ', strait: 'เขตช่อง
 const DEFAULT_VIEW = [14.43, 101.37];
 
 export async function checkpointsPage(root, ctx) {
-  let list = [], meta = { scenes: [], animals: [] }, sel = null, pickMode = false, isNew = false;
+  let list = [], zones = [], meta = { scenes: [], animals: [] }, sel = null, pickMode = false, isNew = false;
   const listEl = h('div', { class: 'list' }), mapEl = h('div', { id: 'map' }), formEl = h('div', { class: 'form' });
   root.replaceChildren(h('div', { class: 'cp' }, listEl, mapEl, formEl));
 
@@ -19,7 +19,7 @@ export async function checkpointsPage(root, ctx) {
   setTimeout(() => map.invalidateSize(), 50);
 
   async function load(keepSel) {
-    [list, meta] = await Promise.all([api('GET', '/checkpoints'), api('GET', '/meta')]);
+    [list, meta, zones] = await Promise.all([api('GET', '/checkpoints'), api('GET', '/meta'), api('GET', '/zones')]);
     if (!keepSel || !list.find((c) => c.id === sel)) sel = list[0] ? list[0].id : null;
     render();
   }
@@ -27,7 +27,7 @@ export async function checkpointsPage(root, ctx) {
   const located = (c) => Number.isFinite(c.lat) && Number.isFinite(c.lng);
 
   function renderList() {
-    listEl.replaceChildren(
+    put(listEl, 
       h('div', { style: 'display:flex;gap:6px;margin-bottom:8px' }, h('button', { class: 'pri', onclick: () => { isNew = true; sel = null; renderForm(); renderMap(); } }, '+ เพิ่มจุด'), h('span', { class: 'hint', style: 'align-self:center' }, 'ลำดับ = ลำดับในรายการ')),
       ...list.map((c, i) => h('div', { class: 'row' + (c.id === sel ? ' sel' : '') + (c.enabled ? '' : ' off'), onclick: () => { sel = c.id; isNew = false; render(); if (located(c)) map.panTo([c.lat, c.lng]); } },
         h('span', { class: 'no' }, i + 1),
@@ -76,7 +76,7 @@ export async function checkpointsPage(root, ctx) {
   let F = {};
   function renderForm() {
     const c = isNew ? { enabled: true } : cur();
-    if (!c) { formEl.replaceChildren(h('div', { class: 'hint' }, 'ยังไม่มีจุด — กด "+ เพิ่มจุด"')); return; }
+    if (!c) { put(formEl, h('div', { class: 'hint' }, 'ยังไม่มีจุด — กด "+ เพิ่มจุด"')); return; }
     const opt = (v, t, s) => h('option', { value: v, selected: s === v }, t);
     const num = (v) => (v == null ? '' : v);
     F = {
@@ -91,6 +91,7 @@ export async function checkpointsPage(root, ctx) {
       hFrom: h('input', { type: 'number', min: 0, max: 24, value: c.hours ? c.hours[0] : '' }), hTo: h('input', { type: 'number', min: 0, max: 24, value: c.hours ? c.hours[1] : '' }),
       chance: h('input', { type: 'number', step: '0.05', min: 0, max: 1, value: num(c.chance) }),
       fleeRadius: h('input', { type: 'number', min: 0, value: num(c.fleeRadius) }),
+      zone: h('select', null, h('option', { value: '' }, '— ไม่อยู่ในโซน —'), zones.map((z) => opt(z.id, z.name + (z.status === 'open' ? '' : ' [' + z.status + ']'), c.zone_id))),
       enabled: h('input', { type: 'checkbox', checked: c.enabled !== false }),
     };
     $lat = F.lat; $lng = F.lng;
@@ -98,13 +99,13 @@ export async function checkpointsPage(root, ctx) {
     setPick(false);
     for (const k of ['lat', 'lng', 'radius', 'approachRadius']) F[k].addEventListener('input', preview);
     const tip = h('div', { class: 'hint' }, 'วงเขียว = ระยะ "ถึงจุด" (radius) · วงเหลือง = ระยะ "เตือนใกล้ถึง" (approachRadius)');
-    formEl.replaceChildren(
+    put(formEl, 
       h('h3', { style: 'margin:0' }, isNew ? 'จุดใหม่' : c.name),
       isNew ? lab('id', F.id) : null, lab('ชื่อจุด', F.name),
       h('div', { class: 'two' }, lab('ละติจูด', F.lat), lab('ลองจิจูด', F.lng)), pickBtn,
       h('div', { class: 'two' }, lab('radius (ม.)', F.radius), lab('เตือนใกล้ถึง (ม.)', F.approachRadius)), tip,
       lab('ข้อความตอนใกล้ถึง', F.approachMessage),
-      lab('ฉากที่เปิด (แม่แบบ)', F.scene), lab('สัตว์ (ถ้าไม่ใช้ฉาก)', F.animal), lab('ประเภทจุด', F.type),
+      lab('โซน', F.zone), lab('ฉากที่เปิด (แม่แบบ)', F.scene), lab('สัตว์ (ถ้าไม่ใช้ฉาก)', F.animal), lab('ประเภทจุด', F.type),
       h('div', { class: 'two' }, lab('ปรากฏตั้งแต่ชั่วโมง', F.hFrom), lab('ถึงชั่วโมง (ไม่รวม)', F.hTo)),
       h('div', { class: 'two' }, lab('โอกาสปรากฏ 0–1', F.chance), lab('ระยะหนี (ม.) ตะกอง', F.fleeRadius)),
       h('label', { style: 'display:flex;gap:8px;align-items:center' }, F.enabled, 'เปิดใช้จุดนี้'),
@@ -119,7 +120,7 @@ export async function checkpointsPage(root, ctx) {
       name: F.name.value.trim(), lat: numOrU(F.lat), lng: numOrU(F.lng), radius: numOrU(F.radius), approachRadius: numOrU(F.approachRadius),
       approachMessage: F.approachMessage.value.trim() || undefined, scene: F.scene.value || undefined, animal: F.animal.value || undefined, type: F.type.value || undefined,
       hours: F.hFrom.value !== '' && F.hTo.value !== '' ? [Number(F.hFrom.value), Number(F.hTo.value)] : undefined,
-      chance: numOrU(F.chance), fleeRadius: numOrU(F.fleeRadius), enabled: F.enabled.checked,
+      chance: numOrU(F.chance), fleeRadius: numOrU(F.fleeRadius), enabled: F.enabled.checked, zone_id: F.zone.value || null,
     };
     try {
       if (isNew) { body.id = F.id.value.trim(); await api('POST', '/checkpoints', body); sel = body.id; isNew = false; }

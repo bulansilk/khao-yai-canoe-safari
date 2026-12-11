@@ -10,7 +10,7 @@ const path = require('path'); const fs = require('fs'); const { pathToFileURL } 
   // ไฟล์ที่มากับเกม (ให้เลือกในแอดมิน)
   const pub = path.join(__dirname, '..', '..', 'public');
   const ls = (d, re) => (fs.existsSync(path.join(pub, d)) ? fs.readdirSync(path.join(pub, d)).filter((f) => re.test(f)).sort() : []);
-  out.builtin = { models: ls('models', /\.glb$/), sounds: ls('sounds', /\.(mp3|m4a)$/) };
+  out.builtin = { models: ls('models', /\.glb$/), sounds: ls('sounds', /\.(mp3|m4a)$/), ui: ls('ui', /\.png$/).map((f) => f.replace(/\.png$/, '')) };
   fs.writeFileSync(path.join(__dirname, '..', 'data', 'animal-defaults.json'), JSON.stringify(out, null, 1));
   console.log('animals:', Object.keys(out.animals).join(','), '| models', out.builtin.models.length, 'sounds', out.builtin.sounds.length);
 })();
