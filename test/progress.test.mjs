@@ -43,7 +43,7 @@ assert.equal(JSON.parse(mem.kyc_stats).points, P.levelInfo().points);
 P.resetProgress(); for (const k of Object.keys(mem)) if (k !== 'kyc_progress' && k !== 'kyc_stats') delete mem[k];
 P.startTrip(); let allCount = 0, done = 0;
 const tally = (e) => { done += e.filter((x) => x.type === 'mission').length; allCount += e.filter((x) => x.type === 'missionsAll').length; };
-for (let i = 0; i < 4; i++) for (const id of ['elephant', 'gaur', 'tiger', 'hornbill', 'deer', 'macaque', 'takong', 'gibbon']) { tally(P.onTap(id).events); tally(P.onShots([{ id, stars: 3, rare: true }], 8)); }
+for (let i = 0; i < 4; i++) for (const id of ['elephant', 'gaur', 'tiger', 'hornbill', 'deer', 'macaque', 'takong', 'gibbon']) { tally(P.onTap(id).events); tally(P.onShots([{ id, stars: 3, rare: true }], i % 2 ? 18 : 8)); }
 for (const c of 'abcdefgh') tally(P.onArrive(c));
 tally(P.onFinish());
 assert.equal(done, 5, 'ภารกิจสำเร็จครบ 5 ข้อ ข้อละครั้ง'); assert.equal(allCount, 1, 'โบนัสครบทุกข้อครั้งเดียว');
