@@ -2,7 +2,7 @@
 //   ลำดับ: เลือกฉาก+สไตล์ → ข้อความความเป็นส่วนตัว → กล้องหน้า (หรือเลือกรูปจากอัลบั้ม) → จัดตำแหน่ง ลาก/ถ่างสองนิ้ว → นับถอยหลัง 3-2-1 → ชัตเตอร์ → ถ่ายใหม่/บันทึก/แชร์/กรอบ+สติกเกอร์
 //   ตัดตัวคน: MediaPipe Tasks Vision ImageSegmenter (selfie_segmenter) — ไลบรารี+wasm โหลดจาก jsdelivr, ตัวโมเดล .tflite อยู่ในโปรเจกต์ (public/models/selfie_segmenter.tflite)
 //   ประมวลผลบนเครื่องเท่านั้น ไม่มีการส่งภาพขึ้นเซิร์ฟเวอร์ · มาสก์ขนาด 256px (ขนาดอินพุตของโมเดล) ขยายด้วย bilinear ขอบจึงนุ่ม ~3–4px ที่ 1080 (ไม่ใช้ ctx.filter เพราะ iOS Safari ไม่รองรับ)
-//   ภาพที่ถ่ายเก็บใน IndexedDB (photodb.js) ให้หน้าสรุปทริปและโปสการ์ดใช้ · ฉากโชว์อำลา (finale_show_*) ยังไม่ใช้ในหน้านี้
+//   ภาพที่ถ่ายเก็บใน IndexedDB (photodb.js) ให้หน้าสรุปทริปและโปสการ์ดใช้ · ฉากโชว์อำลา (finale_show_*) เป็นฉากที่ 9 + ใช้เป็นพื้นหน้าจบทริป (finale.js)
 import { addPhoto } from './photodb.js';
 import { has } from './collection.js';
 import { openDecorate } from './decorate.js';
@@ -36,10 +36,13 @@ export const SPOT_SCENES = [
     tone: { cute: { tint: '255,225,170', alpha: 0.08, dark: 0 }, real: { tint: '255,225,170', alpha: 0.08, dark: 0.04 } } },
   { id: 'hanbok', name: 'มุมฮันบก', file: 'scene7_hanbok', group: 'park', zones: ['cafe'],
     tone: { cute: { tint: '255,170,150', alpha: 0.13, dark: 0.03 }, real: { tint: '255,165,140', alpha: 0.15, dark: 0.08 } } },     // ฉากยามเย็นสีชมพู
+  // ฉากโชว์อำลา (เวทีสัตว์โชว์ยามเย็น / ท่าไม้ยามค่ำ): ปลดล็อกด้วยแสตมป์ "เที่ยวครบทุกโซน" · ใช้ร่วมกับหน้าจบทริป (finale.js)
+  { id: 'finale', name: 'ฉากโชว์อำลา', file: 'finale_show', group: 'finale', zones: ['all'],
+    tone: { cute: { tint: '255,170,120', alpha: 0.13, dark: 0.05 }, real: { tint: '255,195,130', alpha: 0.1, dark: 0.2 } } },
   { id: 'roundhouse', name: 'บ้านประตูกลม', file: 'scene8_roundhouse', group: 'park', zones: ['cafe'],
     tone: { cute: { tint: '255,225,170', alpha: 0.08, dark: 0 }, real: { tint: '255,220,160', alpha: 0.1, dark: 0.04 } } },
 ];
-const GROUPS = [['boat', 'ระหว่างพายเรือ'], ['park', 'กิจกรรมในสวน']];
+const GROUPS = [['boat', 'ระหว่างพายเรือ'], ['park', 'กิจกรรมในสวน'], ['finale', 'ปิดท้ายทริป']];
 const POSE_DEFAULT = { stand: { base: 0.92, scale: 1 }, sit: { base: 0.8, scale: 0.9, crop: 0.58 } };
 
 const $ = (id) => document.getElementById(id);
@@ -375,9 +378,14 @@ export function initPhotoSpot() {
   renderCards(); syncStyleUi();
 }
 
-export function openPhotoSpot() {
+// sceneId (ไม่บังคับ) = ข้ามไปฉากนั้นเลย (ใช้จากหน้าจบทริป) ไม่ใส่ = หน้าเลือกฉาก
+export function openPhotoSpot(sceneId) {
   if (!root) initPhotoSpot();
   try { style = localStorage.getItem('kyc_style') === 'real' ? 'real' : 'cute'; } catch { /* ข้าม */ }   // เริ่มด้วยสไตล์ที่ผู้เล่นเลือกไว้ในเกม
-  renderCards(); $('spotNote').hidden = true; setView('select'); syncStyleUi(); root.hidden = false;
+  renderCards(); $('spotNote').hidden = true; setView('select');
+  const k = typeof sceneId === 'string' ? SPOT_SCENES.findIndex((q) => q.id === sceneId) : -1;
+  if (k >= 0) { sceneIdx = k; pose = SPOT_SCENES[k].pose || 'stand'; place.offX = place.offY = 0; place.scale = 1; syncStyleUi(); setView('privacy'); }
+  else syncStyleUi();
+  root.hidden = false;
   window.dispatchEvent(new CustomEvent('kyc:selfie', { detail: 'open' }));        // main.js ปล่อยกล้องหลังชั่วคราว (iPhone เปิดสองกล้องพร้อมกันไม่ได้)
 }

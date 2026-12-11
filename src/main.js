@@ -985,7 +985,7 @@ if (DEBUG) {
     + '<span class="br"></span><button id="simMacaque">จำลอง: ลิงกัง</button><button id="macaqueEat">ลิง: กินเหาเดี๋ยวนี้</button>'
     + '<span class="br"></span><button id="simTiger">จำลอง: เสือโคร่ง</button><button id="simTigerLook">เสือ: ข้ามไปนอนหลับ</button><button id="simTigerWake">เสือ: ผู้เล่นเข้าใกล้ (ตื่น)</button><button id="simTigerAway">เสือ: ผู้เล่นออกห่าง (หลับ)</button>'
     + '<span class="br"></span><button id="guideSeed">สมุดภาคสนาม: ภาพตัวอย่าง</button><button id="guideClear">ล้างสมุดภาคสนาม</button><button id="giveAll">ได้ไอเทม+แสตมป์ครบ</button><button id="giveNone">ล้างไอเทม+แสตมป์</button>'
-    + '<span class="br"></span><button id="simGibbon">จำลอง: ชะนีห้อยโหน</button><button id="simGibbonHang">ชะนี: ข้ามไปห้อย</button>'
+    + '<span class="br"></span><button id="simFinale">จำลอง: ฉากโชว์อำลา</button><button id="simGibbon">จำลอง: ชะนีห้อยโหน</button><button id="simGibbonHang">ชะนี: ข้ามไปห้อย</button>'
     + '<span class="br"></span><button id="simTakong">จำลอง: จุดตะกอง</button><button id="simTakongNear">ตะกอง: เข้าใกล้เกิน</button><button id="simStrait">เข้าช่องแคบ</button><button id="simStraitOut">ผ่านช่องแคบ</button>'
     + '<span class="br"></span><button data-p="d-">เกาะ ใกล้</button><button data-p="d+">เกาะ ไกล</button><button data-p="y+">เกาะ สูง</button><button data-p="y-">เกาะ ต่ำ</button>';
   btns.querySelectorAll('button[data-p]').forEach((b) => b.addEventListener('click', () => {
@@ -1020,6 +1020,7 @@ if (DEBUG) {
   $('giveAll').addEventListener('click', () => { collectAll(); showToast('ได้ไอเทมและแสตมป์ครบแล้ว (ทดสอบ)'); });
   $('giveNone').addEventListener('click', () => { clearAll(); showToast('ล้างไอเทมและแสตมป์แล้ว'); });
   const fakeGibbon = { name: 'ชะนี (จำลอง)', approachMessage: 'ชู่!! ได้ยินเสียงชะนีร้องอยู่บนยอดไม้', scene: 'gibbon_secret' };
+  $('simFinale').addEventListener('click', () => window.dispatchEvent(new CustomEvent('kyc:finale')));
   $('simGibbon').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeGibbon, gpsAudio); setTimeout(() => handleArrive(fakeGibbon, gpsAudio), 1500); });
   $('simGibbonHang').addEventListener('click', () => { const g = scenes.impl((i) => i.gibbonSkipToHang); if (g) g.gibbonSkipToHang(); });
   $('simTigerLook').addEventListener('click', () => { const tg = scenes.impl((i) => i.tigerAnimator); if (tg) tg.skipToSleep(); });

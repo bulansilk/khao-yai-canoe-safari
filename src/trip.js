@@ -127,7 +127,7 @@ export function closeTrip() { document.querySelectorAll('.tripPage').forEach((p)
 
 export function initTrip() {
   page('pageMap', 'mapPage', `<div class="mapframe" id="mapFrame"></div>
-    <div class="tripbar">${BACK}<button class="plank wood" data-go="pageSafety"><span>ความปลอดภัย</span></button><button class="plank green" data-go="pageSummary"><span>สรุปทริป</span></button></div>
+    <div class="tripbar">${BACK}<button class="plank wood" data-go="pageSafety"><span>ความปลอดภัย</span></button><button class="plank green" data-go="pageSummary"><span>สรุปทริป</span></button><button class="plank orange" data-finale><span>จบทริป</span></button></div>
     <div class="mapcount" id="mapCount"></div>`);
   page('pageSafety', 'safetyPage', `<h2 class="plank wood"><span>ข้อควรรู้ก่อนพาย</span></h2><div class="sgrid" id="safetyGrid"></div>
     <p class="snote">สัตว์ในแอปเป็นของเสมือน ถ้าเจอสัตว์จริงห้ามเข้าใกล้ ห้ามให้อาหาร</p><div class="tripbar">${BACK}</div>`);
@@ -141,16 +141,19 @@ export function initTrip() {
   cardPage('pagePostcard', 'postcardCanvas', 'พิมพ์ชื่อเพื่อใส่ในโปสการ์ด'); cardPage('pageCert', 'certCanvas', 'พิมพ์ชื่อเพื่อใส่ในใบประกาศ');
   buildSafety();
   const draw = { pagePostcard: () => drawPostcard($('postcardCanvas')), pageCert: () => drawCertificate($('certCanvas')) };
+  const goPage = (to) => {
+    if (to === 'pageSummary') renderSummary();
+    if (draw[to]) { document.querySelectorAll('#' + to + ' .pname').forEach((i) => { i.value = playerName(); }); draw[to](); }
+    show(to);
+  };
+  window.addEventListener('kyc:trip', (e) => goPage(e.detail));                // หน้าจบทริปขอเปิดสรุปทริป/ใบประกาศ
   const prev = { pageSafety: 'pageMap', pageSummary: 'pageMap', pagePostcard: 'pageSummary', pageCert: 'pageSummary', pageMap: null };
   document.body.addEventListener('click', (e) => {
     const p = e.target.closest('.tripPage'); if (!p) return;
     if (e.target.closest('[data-back]')) { const to = prev[p.id]; if (to) { if (to === 'pageMap') renderMap(); show(to); } else closeTrip(); return; }
+    if (e.target.closest('[data-finale]')) { closeTrip(); window.dispatchEvent(new CustomEvent('kyc:finale')); return; }   // เปิดหน้าจบทริป (finale.js)
     const go = e.target.closest('[data-go]');
-    if (go) {
-      const to = go.dataset.go; if (to === 'pageSummary') renderSummary();
-      if (draw[to]) { document.querySelectorAll('#' + to + ' .pname').forEach((i) => { i.value = playerName(); }); draw[to](); }
-      show(to); return;
-    }
+    if (go) { goPage(go.dataset.go); return; }
     const cv = p.querySelector('canvas');
     if (cv && (e.target.closest('[data-save]') || e.target.closest('[data-share]'))) exportCanvas(cv, `khao-yai-${p.id === 'pageCert' ? 'certificate' : 'postcard'}-${Date.now()}.png`, e.target.closest('[data-share]') ? 'share' : 'save');
   });
