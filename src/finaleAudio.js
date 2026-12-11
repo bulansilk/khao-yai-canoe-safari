@@ -110,7 +110,8 @@ export function beat() {
     const phase = Math.min(1, (now - onset.last) / Math.max(0.3, Math.min(1.1, onset.interval)));
     return { phase, index: onset.idx, level: lv };
   }
-  const t = musicStart ? ctx.currentTime - musicStart : performance.now() / 1000;   // ยังไม่มีเสียง/ไม่มี AudioContext → ใช้นาฬิกาเวลาแทน ให้สัตว์ยังขยับตามจังหวะเดียวกัน
+  // ยังไม่มีเสียง / AudioContext ถูกบล็อก (iPhone: เวลาของ AudioContext ที่ถูกพักจะ "หยุดเดิน") → ใช้นาฬิกาเวลาแทน ให้สัตว์ยังขยับตามจังหวะเดียวกัน
+  const t = (musicStart && ctx && ctx.state === 'running') ? ctx.currentTime - musicStart : performance.now() / 1000;
   const b = Math.max(0, t) / BEAT;
   return { phase: b - Math.floor(b), index: Math.floor(b), level: lv };
 }

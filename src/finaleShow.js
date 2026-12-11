@@ -73,6 +73,8 @@ function buildDom(style, found) {
       <p class="fsSnd">มีเสียงประกอบ — ปิดโหมดเงียบที่สวิตช์ข้างเครื่องและเพิ่มเสียงก่อนนะ</p>
       <button class="plank green" data-go="cam"><span>เริ่มโชว์ + ถ่ายรูปหมู่</span></button>
       <button class="plank orange" data-go="nocam"><span>เริ่มโชว์ (ไม่ถ่ายรูป)</span></button>
+      <button class="plank wood" data-go="demo"><span>ดูตัวอย่าง: สัตว์มาครบทุกตัว</span></button>
+      <p class="fsHint">สัตว์ที่ยังไม่เคยถ่ายรูปได้จะเป็นเงาดำ — ปุ่ม "ดูตัวอย่าง" ให้ทุกตัวออกมาเต้นให้ดู (ไม่ถ่ายรูปหมู่)</p>
       <button class="fsLink" data-go="later">ไว้ทีหลัง</button></div></div>`;
   document.body.append(el); return el;
 }
@@ -180,7 +182,7 @@ export async function startFinaleShow(ctx) {
     el.querySelector('.fsStart').addEventListener('click', async (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.go === 'later') { cleanup(false); res(); return; }
-      S.wantCam = b.dataset.go === 'cam'; q('.fsStart').hidden = true; q('.fsLoad').hidden = false;
+      S.wantCam = b.dataset.go === 'cam'; S.demo = b.dataset.go === 'demo'; q('.fsStart').hidden = true; q('.fsLoad').hidden = false;
       snd.unlock(); window.dispatchEvent(new CustomEvent('kyc:selfie', { detail: 'open' }));      // ปล่อยกล้องหลัง/พักเกม (iPhone เปิดสองกล้องพร้อมกันไม่ได้)
       try { await begin(ctx); } catch (err) { console.error(err); cleanup(true); }
       res();
@@ -190,6 +192,7 @@ export async function startFinaleShow(ctx) {
 
 async function begin(ctx) {
   const { el, q, style } = S;
+  if (S.demo) { S.foundIds = SPECIES.map((s) => s.id); S.hiddenIds = []; }                // โหมดตัวอย่าง: สัตว์ครบทุกตัวออกมาเต้น (ไม่ผูกกับสมุดภาคสนาม)
   const camP = S.wantCam ? selfie.start(style) : Promise.resolve(false);
   // --- three.js ---
   const gl = q('.fsGl'), fx = q('.fsFx');

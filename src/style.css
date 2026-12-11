@@ -296,3 +296,5 @@ button.plank:active { transform: translateY(3px) scale(.97); filter: drop-shadow
 @keyframes fsPop2 { from { opacity: 0; transform: translate(-50%, -40%) rotate(-12deg) scale(.7); } to { opacity: 1; } }
 .fsCard .fsSnd { color: #b13a2f; font-size: .85rem; }
 .fsCard .fsSnd { color: #b13a2f; font-size: .85rem; }
+.fsCard .fsHint { font-size: .78rem; color: #7a6446; }
+.fsCard .plank.wood { width: 220px; font-size: .9rem; }
