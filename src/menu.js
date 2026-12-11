@@ -2,6 +2,7 @@
 // รูปไอคอนอยู่ public/ui/ (ตัดจากชีตด้วย tools/slice-ui.py) · ข้อมูลของที่เก็บ = src/collection.js
 import { openGuide, initGuide } from './guide.js';
 import { initTrip, openMap, closeTrip } from './trip.js';
+import { openPhotoSpot } from './photospot.js';
 import { REWARDS, ZONE_ITEMS, STAMPS, uiUrl, has, countOf } from './collection.js';
 
 const $ = (id) => document.getElementById(id);
@@ -37,6 +38,7 @@ export function initMenu() {
   $('openItems').addEventListener('click', () => open('pageItems', renderItems));
   initGuide(); initTrip();
   $('openMap').addEventListener('click', openMap);
+  $('openSpot').addEventListener('click', openPhotoSpot);
   $('openGuide').addEventListener('click', openGuide);
   $('openStamps').addEventListener('click', () => open('pageStamps', renderStamps));
   document.querySelectorAll('.page [data-close]').forEach((b) => b.addEventListener('click', () => { b.closest('.page').hidden = true; }));

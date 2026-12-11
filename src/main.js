@@ -31,6 +31,14 @@ const intro = $('intro'), msg = $('msg'), shutter = $('shutter'), toast = $('toa
 const placeLayer = $('place'), replaceBtn = $('replace');
 const gpsChip = $('gps'), arrive = $('arrive'), styleSwitch = $('styleSwitch'), gaurArrow = $('gaurArrow');
 initMenu();
+// "ถ่ายรูปกับฉาก" ใช้กล้องหน้า — iPhone เปิดกล้องหน้ากับกล้องหลังพร้อมกันไม่ได้ จึงปล่อยกล้องหลังของเกมตอนเข้าหน้านั้น แล้วเปิดคืนตอนออก
+{
+  let released = false;
+  window.addEventListener('kyc:selfie', async (e) => {
+    if (e.detail === 'open') { const s = video.srcObject; if (s) { s.getTracks().forEach((t) => t.stop()); video.srcObject = null; released = true; } }
+    else if (e.detail === 'close' && released) { released = false; try { await startCamera(); } catch { showToast('เปิดกล้องหลังไม่สำเร็จ ลองกดวางนกใหม่หรือรีเฟรชหน้านะ'); } }
+  });
+}
 readTestPointFromUrl();
 
 // โหมดทดสอบ: เปิดด้วย ?debug=1 (ปิดด้วย ?debug=0) — ใช้งานจริงไม่แสดงข้อมูลระบบ (GPS/fps/ปุ่มจำลอง)

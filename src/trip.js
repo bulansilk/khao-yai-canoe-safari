@@ -3,6 +3,7 @@
 //   โปสการ์ด/ใบประกาศ: เติมชื่อผู้เล่น + วันที่ + สถิติด้วย canvas ทับแม่แบบ (postcard.jpg, certificate.jpg) แล้วบันทึกเป็น PNG / แชร์
 //   ชื่อผู้เล่นเก็บใน localStorage 'kyc_player'
 import { SPECIES, guideData } from './guide.js';
+import { listPhotos, latestPhoto } from './photodb.js';
 import { shareBlob, canvasToBlob, downloadBlob, loadImage, drawCover, roundRectPath, uiPath } from './share.js';
 
 const $ = (id) => document.getElementById(id);
@@ -53,8 +54,20 @@ function renderSummary() {
   const k = tripStars();
   $('sumStars').innerHTML = [0, 1, 2].map((i) => `<i class="${i < k ? 'on' : ''}">★</i>`).join('');
   $('sumFill').style.width = (n / total * 100) + '%'; $('sumCount').textContent = `${n}/${total}`;
+  fillSpotRow();
   $('sumChips').innerHTML = [['icon_camera', st.photos || 0, 'รูปที่ถ่าย'], ['icon_book', `${n}/${total}`, 'สัตว์ที่พบ'], ['stamp_star', st.rare || 0, 'ภาพหายาก'], ['reward_medal', st.points || 0, 'แต้ม']]
     .map(([ic, v, lb]) => `<div class="chip"><img src="${uiPath(ic + '.png')}" alt=""><b>${v}</b><small>${lb}</small></div>`).join('');
+}
+
+// ภาพ "ถ่ายรูปกับฉาก" ล่าสุด (จาก IndexedDB) แสดงเป็นแถบเล็กใต้โพลารอยด์สัตว์ — ไม่มีภาพก็ซ่อนแถบ
+let spotUrls = [];
+async function fillSpotRow() {
+  const row = $('sumSpot'); spotUrls.forEach((u) => URL.revokeObjectURL(u)); spotUrls = [];
+  const list = await listPhotos(4);
+  row.hidden = !list.length; row.replaceChildren();
+  if (!list.length) return;
+  const t = document.createElement('b'); t.textContent = 'ภาพถ่ายกับฉาก'; row.append(t);
+  for (const p of list) { const u = URL.createObjectURL(p.blob); spotUrls.push(u); const im = new Image(); im.src = u; im.alt = ''; row.append(im); }
 }
 
 // ---------- canvas: โปสการ์ด / ใบประกาศ ----------
@@ -70,8 +83,14 @@ const template = (name) => (tpl[name] ||= loadImage(uiPath(name + '.jpg')));
 async function drawPostcard(canvas) {
   await fonts(); const t = await template('postcard'); canvas.width = t.naturalWidth; canvas.height = t.naturalHeight;
   const g = canvas.getContext('2d'); g.drawImage(t, 0, 0);
-  const fav = favorite();
-  if (fav) {                                              // ภาพหน้าโปสการ์ด = ภาพที่ดีที่สุดที่ผู้เล่นถ่ายได้ (แทนภาพวาดในแม่แบบ)
+  const fav = favorite(), spot = await latestPhoto();
+  if (spot) {                                             // ภาพหน้าโปสการ์ด = ภาพ "ถ่ายรูปกับฉาก" ล่าสุดของผู้เล่น (ตัวคนอยู่ด้านล่างภาพ จึงชิดขอบล่างตอนครอป)
+    const url = URL.createObjectURL(spot.blob);
+    try {
+      const im = await loadImage(url), k = Math.max(544 / im.naturalWidth, 624 / im.naturalHeight), dw = im.naturalWidth * k, dh = im.naturalHeight * k;
+      g.save(); roundRectPath(g, 108, 72, 544, 624, 34); g.clip(); g.drawImage(im, 108 + (544 - dw) / 2, 72 + 624 - dh, dw, dh); g.restore();
+    } finally { URL.revokeObjectURL(url); }
+  } else if (fav) {                                       // ไม่มี → ใช้ภาพสัตว์ที่ดีที่สุดที่ถ่ายได้ (แทนภาพวาดในแม่แบบ)
     const im = await loadImage(fav.rec.img);
     g.save(); roundRectPath(g, 108, 72, 544, 624, 34); g.clip(); drawCover(g, im, 108, 72, 544, 624); g.restore();
   }
@@ -113,7 +132,7 @@ export function initTrip() {
   page('pageSafety', 'safetyPage', `<h2 class="plank wood"><span>ข้อควรรู้ก่อนพาย</span></h2><div class="sgrid" id="safetyGrid"></div>
     <p class="snote">สัตว์ในแอปเป็นของเสมือน ถ้าเจอสัตว์จริงห้ามเข้าใกล้ ห้ามให้อาหาร</p><div class="tripbar">${BACK}</div>`);
   page('pageSummary', 'sumPage', `<div class="sumtop"><img src="${uiPath('fieldguide/sticker_hekzgo.png')}" alt=""><h2 class="ribbon"><span>สรุปทริปของฉัน</span></h2></div>
-    <div class="sumpaper"><div class="polgrid" id="polGrid"></div></div>
+    <div class="sumpaper"><div class="polgrid" id="polGrid"></div><div class="spotrow" id="sumSpot" hidden></div></div>
     <div class="sumpanel"><div class="sumstars" id="sumStars"></div><div class="sumbar"><i id="sumFill"></i></div><b class="sumcount" id="sumCount"></b><div class="sumchips" id="sumChips"></div></div>
     <div class="tripbar">${BACK}<button class="plank green" data-go="pagePostcard"><span>โปสการ์ด</span></button><button class="plank orange" data-go="pageCert"><span>ใบประกาศ</span></button></div>`);
   const cardPage = (id, cv, ph) => page(id, 'cardPage', `<canvas id="${cv}"></canvas>

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
+    "dev:https": "node tools/dev-https.mjs",
     "build": "vite build",
     "preview": "vite preview --host"
   },

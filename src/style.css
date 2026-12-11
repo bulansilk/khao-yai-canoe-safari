@@ -213,3 +213,49 @@ button.plank:active { transform: translateY(3px) scale(.97); filter: drop-shadow
 .dthumb.on { border-color: #ffd24a; background: rgba(255, 210, 74, .22); }
 .dthumb img { width: 54px; height: 54px; object-fit: contain; } .dthumb i { font-style: normal; width: 54px; height: 54px; display: grid; place-items: center; font-size: 1.6rem; } .dthumb span { font: 600 .62rem 'Noto Sans Thai', sans-serif; }
 .dbtns { flex: none; display: flex; gap: 10px; } .dbtns .plank { width: 92px; font-size: 1rem; }
+
+/* ---------- ถ่ายรูปกับฉาก (src/photospot.js) ---------- */
+#menuBar { gap: 6px; }
+#menuBar .round { width: 50px; height: 50px; }
+.page.spot { z-index: 13; background: #16251a; padding: 0; gap: 0; overflow: hidden; justify-content: center; color: #f4ead6; font-family: Mitr, 'Noto Sans Thai', system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+#spotVideo { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }   /* ต้องอยู่ใน DOM และไม่ display:none ไม่งั้น iOS ไม่เล่นวิดีโอ */
+#spotSelect, #spotCamera, #spotResult { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); }
+#spotSelect[hidden], #spotCamera[hidden], #spotResult[hidden] { display: none; }
+#spotSelect { background: radial-gradient(ellipse at 50% 0, #2d5a3a, #16251a 70%); position: relative; }
+#spotSelect h2 { margin: 0; width: 230px; font-size: 1.15rem; }
+.sptop { position: absolute; left: 12px; top: calc(10px + env(safe-area-inset-top)); }
+.sptop .round { width: 50px; height: 50px; }
+.spstyle { display: flex; border-radius: 99px; overflow: hidden; background: rgba(0, 0, 0, .4); }
+.spstyle button { border: 0; padding: 9px 20px; font: 600 .95rem Mitr, sans-serif; background: transparent; color: #f4ead6; }
+.spstyle button.on { background: #ffb300; color: #3a2400; }
+.spstyle.mini button { padding: 6px 14px; font-size: .8rem; }
+.spcards { display: flex; gap: 10px; width: 100%; max-width: 460px; justify-content: center; }
+.spcard { flex: 1; min-width: 0; padding: 6px 6px 8px; border: 3px solid #8a5a2b; border-radius: 16px; background: #fff3d6; box-shadow: 0 5px 0 #4a2c14; display: flex; flex-direction: column; gap: 6px; align-items: center; transition: transform .1s; }
+.spcard:active { transform: translateY(3px); }
+.spcard img { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 10px; }
+.spcard span { font: 600 .78rem/1.2 Mitr, sans-serif; color: #5a3a22; text-align: center; }
+.spsub { margin: 0; max-width: 380px; text-align: center; font: 600 .9rem 'Noto Sans Thai', sans-serif; opacity: .9; }
+.sppriv { position: absolute; inset: 0; background: rgba(8, 18, 10, .8); display: grid; place-items: center; padding: 20px; z-index: 2; }
+.spbox { width: min(340px, 92vw); display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px 18px; border-radius: 20px; background: #fff3d6; color: #5a3a22; text-align: center; border: 4px solid #8a5a2b; box-shadow: 0 6px 0 #4a2c14; }
+.spbox b { font: 600 1.2rem Mitr, sans-serif; } .spbox p { margin: 0; font: 600 1rem/1.5 'Noto Sans Thai', sans-serif; }
+.spbox .plank { width: 190px; font-size: 1.05rem; }
+.spnote { color: #b13a2f; }
+.splink { border: 0; background: none; color: #f4ead6; text-decoration: underline; font: 600 .9rem 'Noto Sans Thai', sans-serif; padding: 8px; } .spbox .splink { color: #5a3a22; } .splink.big { font-size: 1rem; }
+.spstage { position: relative; flex: none; width: min(100vw - 28px, calc((100dvh - 210px) * 9 / 16)); aspect-ratio: 9 / 16; border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 8px 22px rgba(0, 0, 0, .55); }
+.spstage canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+#spotCount { position: absolute; inset: 0; display: grid; place-items: center; font: 600 9rem Mitr, sans-serif; color: #fff; text-shadow: 0 6px 0 rgba(0, 0, 0, .4), 0 0 30px rgba(0, 0, 0, .5); pointer-events: none; }
+#spotCount.tick { animation: sptick 1s ease-out; }
+@keyframes sptick { 0% { transform: scale(1.5); opacity: 0; } 20% { opacity: 1; } 100% { transform: scale(.85); opacity: .9; } }
+#spotFlash { position: absolute; inset: 0; background: #fff; pointer-events: none; opacity: 0; }
+#spotFlash.go { animation: spflash .5s ease-out; }
+@keyframes spflash { 0% { opacity: 1; } 100% { opacity: 0; } }
+.spstatus { position: absolute; left: 10px; right: 10px; top: 10px; margin: 0; padding: 8px 12px; border-radius: 12px; background: rgba(0, 0, 0, .6); font: 600 .9rem 'Noto Sans Thai', sans-serif; text-align: center; }
+.sphint { margin: 0; font: 600 .82rem 'Noto Sans Thai', sans-serif; opacity: .85; text-align: center; } .sphint b { font-family: Mitr, sans-serif; color: #ffd24a; }
+.spbar { display: flex; align-items: center; justify-content: center; gap: 26px; }
+.spbar .round { width: 52px; height: 52px; }
+#spotShutter { width: 74px; height: 74px; border-radius: 50%; border: 5px solid #fff; background: rgba(255, 255, 255, .35); } #spotShutter:active { background: #fff; } #spotShutter:disabled { opacity: .5; }
+.spbar.res { gap: 10px; } .spbar.res .plank { width: 104px; font-size: .95rem; }
+#spotShot { flex: 0 1 auto; max-width: min(100vw - 28px, calc((100dvh - 190px) * 9 / 16)); max-height: calc(100dvh - 190px); border-radius: 14px; box-shadow: 0 8px 22px rgba(0, 0, 0, .55); }
+.spotrow { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 2px dashed #c9a96a; }
+.spotrow b { flex: none; font: 700 .72rem Mitr, 'Noto Sans Thai', sans-serif; color: #5a3a22; }
+.spotrow img { flex: 1; min-width: 0; height: 64px; object-fit: cover; object-position: bottom; border-radius: 6px; border: 2px solid #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, .3); }
