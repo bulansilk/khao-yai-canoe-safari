@@ -1,0 +1,85 @@
+// ประกอบ "ฉบับร่าง" จากตาราง → snapshot config (schema 1 ตรงกับ src/config.js ฝั่งเกม) + ตรวจก่อนเผยแพร่
+const pool = require('../db');
+
+const ID_RE = /^[a-z0-9_]{1,40}$/;
+// แม่แบบฉากที่โค้ดเกมรองรับ (เพิ่มเมื่อผมเขียนแม่แบบใหม่ในเกม)
+const SCENES = ['elephant_banana', 'elephant_play', 'takong_log', 'tiger_secret', 'macaque_family', 'gibbon_secret', 'pier_finish'];
+const BUILTIN_ANIMALS = ['gaur', 'deer', 'hornbill', 'macaque', 'tiger', 'gibbon', 'takong', 'elephant', 'elephant_calf', 'wild_banana'];
+const TYPES = ['strait', 'finale'];
+const num = (v) => typeof v === 'number' && Number.isFinite(v);
+
+function distanceM(a, b) {
+  const R = 6371000, d = Math.PI / 180, dLat = (b.lat - a.lat) * d, dLng = (b.lng - a.lng) * d;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * d) * Math.cos(b.lat * d) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+// ตรวจจุดเดียว — คืนรายการข้อความผิดพลาด (ว่าง = ผ่าน)
+function checkCheckpoint(c, id) {
+  const e = [];
+  if (!ID_RE.test(String(id))) e.push('id ต้องเป็น a-z 0-9 _ ไม่เกิน 40 ตัว');
+  if (typeof c.name !== 'string' || !c.name.trim() || c.name.length > 80) e.push('ต้องมีชื่อจุด (ไม่เกิน 80 ตัวอักษร)');
+  if ((c.lat == null) !== (c.lng == null)) e.push('lat/lng ต้องใส่คู่กัน');
+  if (c.lat != null) {
+    if (!num(c.lat) || !num(c.lng) || Math.abs(c.lat) > 90 || Math.abs(c.lng) > 180) e.push('พิกัดไม่ถูกต้อง');
+    // เกมนี้ใช้ที่เขาใหญ่เท่านั้น — พิกัดนอกประเทศไทยแทบแน่ใจว่าสลับ lat/lng หรือพิมพ์ผิด
+    else if (c.lat < 5 || c.lat > 21 || c.lng < 97 || c.lng > 106) e.push('พิกัดอยู่นอกประเทศไทย — สลับ lat/lng หรือเปล่า?');
+  }
+  if (c.radius != null && (!num(c.radius) || c.radius < 5 || c.radius > 500)) e.push('radius ต้อง 5–500 ม.');
+  if (c.approachRadius != null && (!num(c.approachRadius) || c.approachRadius < (c.radius || 30) || c.approachRadius > 1000)) e.push('approachRadius ต้อง ≥ radius และไม่เกิน 1000 ม.');
+  if (c.scene != null && !SCENES.includes(c.scene)) e.push(`ไม่รู้จักแม่แบบฉาก "${c.scene}"`);
+  if (c.type != null && !TYPES.includes(c.type)) e.push(`type ต้องเป็น ${TYPES.join('/')}`);
+  if (c.approachMessage != null && (typeof c.approachMessage !== 'string' || c.approachMessage.length > 200)) e.push('approachMessage ยาวเกิน 200 ตัวอักษร');
+  if (c.hours != null && !(Array.isArray(c.hours) && c.hours.length === 2 && c.hours.every((h) => Number.isInteger(h) && h >= 0 && h <= 24))) e.push('hours ต้องเป็น [เริ่ม, สิ้นสุด] ชั่วโมง 0–24');
+  if (c.chance != null && (!num(c.chance) || c.chance < 0 || c.chance > 1)) e.push('chance ต้อง 0–1');
+  return e;
+}
+
+async function buildDraft() {
+  const [cps, ans, its] = await Promise.all([
+    pool.query(`SELECT c.checkpoint_id, c.data, c.zone_id FROM checkpoints c LEFT JOIN zones z USING(zone_id)
+                WHERE c.enabled AND (z.zone_id IS NULL OR z.status = 'open') ORDER BY COALESCE(z.sort_no, 0), c.sort_no, c.checkpoint_id`),
+    pool.query('SELECT animal_id, data FROM animals ORDER BY animal_id'),
+    pool.query('SELECT kind, item_id, data FROM items ORDER BY kind, sort_no, item_id'),
+  ]);
+  const cfg = { schema: 1 };
+  cfg.checkpoints = cps.rows.map((r) => ({ ...r.data, id: r.checkpoint_id }));
+  const animals = {};
+  for (const r of ans.rows) if (r.data && Object.keys(r.data).length) animals[r.animal_id] = r.data;
+  if (Object.keys(animals).length) cfg.animals = animals;
+  if (its.rows.length) {
+    const key = { reward: 'rewards', zoneItem: 'zoneItems', stamp: 'stamps' };
+    cfg.items = {};
+    for (const r of its.rows) (cfg.items[key[r.kind]] ||= []).push({ ...r.data, id: r.item_id });
+  }
+  return cfg;
+}
+
+// ตรวจทั้งก้อนก่อนเผยแพร่: errors = บล็อก, warnings = เตือนแต่เผยแพร่ได้
+function checkDraft(cfg) {
+  const errors = [], warnings = [];
+  const seen = new Set();
+  for (const c of cfg.checkpoints || []) {
+    if (seen.has(c.id)) errors.push(`จุด id ซ้ำ: ${c.id}`);
+    seen.add(c.id);
+    for (const m of checkCheckpoint(c, c.id)) errors.push(`จุด "${c.name || c.id}": ${m}`);
+    if (c.lat == null) warnings.push(`จุด "${c.name || c.id}" ยังไม่มีพิกัด — เกมจะข้ามจุดนี้`);
+    if (c.animal && !BUILTIN_ANIMALS.includes(c.animal) && !(cfg.animals && cfg.animals[c.animal])) errors.push(`จุด "${c.name || c.id}": ไม่รู้จักสัตว์ "${c.animal}"`);
+  }
+  // กฎความปลอดภัยเดียวกับเกม: วงถ่ายสัตว์ห้ามทับเขตช่องแคบ (เกมจะตัดจุดนั้นทิ้งเงียบๆ)
+  const located = (cfg.checkpoints || []).filter((c) => num(c.lat) && num(c.lng));
+  for (const z of located.filter((c) => c.type === 'strait')) {
+    for (const c of located) {
+      if (c.type === 'strait' || !(c.animal || c.scene)) continue;
+      if (distanceM(c, z) < (c.radius || 30) + (z.radius || 40)) errors.push(`จุด "${c.name}" วงถ่ายภาพทับเขตช่องแคบ "${z.name}" — เกมจะตัดจุดนี้ทิ้ง (ต้องอยู่ก่อนถึงช่องแคบ)`);
+    }
+  }
+  // จุดสองจุดที่วงทับกันมาก (ผู้เล่นยืนที่เดียวแล้วเด้งสองฉาก)
+  for (let i = 0; i < located.length; i++) for (let j = i + 1; j < located.length; j++) {
+    const a = located[i], b = located[j];
+    if (distanceM(a, b) < Math.min(a.radius || 30, b.radius || 30)) warnings.push(`จุด "${a.name}" กับ "${b.name}" อยู่ซ้อนกัน`);
+  }
+  return { errors, warnings };
+}
+
+module.exports = { buildDraft, checkDraft, checkCheckpoint, SCENES, BUILTIN_ANIMALS, ID_RE };
