@@ -4,6 +4,7 @@
 //   ประมวลผลบนเครื่องเท่านั้น ไม่มีการส่งภาพขึ้นเซิร์ฟเวอร์ · มาสก์ขนาด 256px (ขนาดอินพุตของโมเดล) ขยายด้วย bilinear ขอบจึงนุ่ม ~3–4px ที่ 1080 (ไม่ใช้ ctx.filter เพราะ iOS Safari ไม่รองรับ)
 //   ภาพที่ถ่ายเก็บใน IndexedDB (photodb.js) ให้หน้าสรุปทริปและโปสการ์ดใช้ · ฉากโชว์อำลา (finale_show_*) ยังไม่ใช้ในหน้านี้
 import { addPhoto } from './photodb.js';
+import { has } from './collection.js';
 import { openDecorate } from './decorate.js';
 import { shareBlob, downloadBlob, loadImage, drawCover } from './share.js';
 
@@ -13,21 +14,38 @@ const W = 1080, H = 1920;                          // ขนาดภาพผ�
 const BASE = import.meta.env.BASE_URL;
 const PRIVACY = 'ภาพของคุณประมวลผลในมือถือเท่านั้น ไม่ถูกส่งไปที่ไหน';
 
-// โทนสีตัวคนให้เข้ากับฉาก (แยกตามฉากและสไตล์): tint = สีที่ผสมทับตัวคน, alpha = ความแรง 0–1, dark = ทำให้มืดลง 0–1 (ฉากค่ำ)
-//   ท่าน้ำ = แสงทองยามเย็น → อุ่นขึ้น · ช่องแคบ = เขียวเย็นใต้ร่มไม้ → อุ่นขึ้นเล็กน้อยให้คนไม่ดูเย็นกว่าฉาก · ทุ่งหญ้า = ฟ้าสว่าง อุ่นนิดเดียว
+// ฉาก: group = หมวดในหน้าเลือกฉาก ('boat' = ระหว่างพายเรือ, 'park' = กิจกรรมในสวน) · zones = แสตมป์โซนที่ผูกกับฉาก (ผู้เล่นสะสมแล้ว → การ์ดฉากมีป้าย "ปลดล็อกแล้ว")
+//   pose = ท่าเริ่มต้น 'stand' | 'sit' · stand / sit = ปรับตำแหน่งต่อฉาก { base: ฐานตัวคนเป็นสัดส่วนความสูงภาพ, scale: คูณขนาด, crop: (เฉพาะนั่ง) ส่วนบนของตัวที่เอามา }
+//   rim = วาดขอบเรือใสทับด้านหน้าตัวคน (ฉากพายเรือกระจก)
+//   tone = โทนสีตัวคนให้เข้ากับฉาก แยกตามสไตล์: tint = สีผสมทับ, alpha = ความแรง 0–1, dark = ทำให้มืดลง 0–1 (ฉากค่ำ)
+const WARM = (a, d = 0) => ({ tint: '255,190,110', alpha: a, dark: d });
 export const SPOT_SCENES = [
-  { id: 'pier', name: 'ท่าน้ำคลองเรือเก่า', file: 'scene1_pier',
+  { id: 'pier', name: 'ท่าน้ำคลองเรือเก่า', file: 'scene1_pier', group: 'boat', zones: ['canoe'],
     tone: { cute: { tint: '255,176,80', alpha: 0.16, dark: 0 }, real: { tint: '255,170,70', alpha: 0.2, dark: 0.04 } } },
-  { id: 'fallen_tree', name: 'ช่องแคบหัวมุด', file: 'scene2_fallen_tree',
+  { id: 'fallen_tree', name: 'ช่องแคบหัวมุด', file: 'scene2_fallen_tree', group: 'boat', zones: ['canoe'],
     tone: { cute: { tint: '255,205,130', alpha: 0.12, dark: 0 }, real: { tint: '255,200,120', alpha: 0.14, dark: 0.1 } } },
-  { id: 'grassland', name: 'ทุ่งหญ้าชมวิว', file: 'scene3_grassland',
+  { id: 'grassland', name: 'ทุ่งหญ้าชมวิว', file: 'scene3_grassland', group: 'boat', zones: ['flower'],
     tone: { cute: { tint: '255,225,170', alpha: 0.07, dark: 0 }, real: { tint: '255,225,170', alpha: 0.08, dark: 0 } } },
+  { id: 'glass_kayak', name: 'พายเรือกระจก', file: 'scene5_glass_kayak', group: 'boat', zones: ['canoe'], pose: 'sit', rim: true,
+    sit: { base: 0.70, scale: 0.9, crop: 0.58 },
+    tone: { cute: { tint: '255,230,190', alpha: 0.06, dark: 0 }, real: { tint: '255,225,180', alpha: 0.08, dark: 0.06 } } },
+  { id: 'atv_flowers', name: 'ขับ ATV ทุ่งดอกไม้', file: 'scene4_atv_flowers', group: 'park', zones: ['atv', 'flower'],
+    tone: { cute: WARM(0.12), real: WARM(0.1) } },
+  { id: 'minipigs', name: 'มินิซูหมูจิ๋ว', file: 'scene6_minipigs', group: 'park', zones: ['minizoo'],
+    stand: { base: 0.95, scale: 0.85 },                                    // ต่ำลงและเล็กลง 15% ให้ดูเหมือนนั่งยองๆ กับหมู
+    tone: { cute: { tint: '255,225,170', alpha: 0.08, dark: 0 }, real: { tint: '255,225,170', alpha: 0.08, dark: 0.04 } } },
+  { id: 'hanbok', name: 'มุมฮันบก', file: 'scene7_hanbok', group: 'park', zones: ['cafe'],
+    tone: { cute: { tint: '255,170,150', alpha: 0.13, dark: 0.03 }, real: { tint: '255,165,140', alpha: 0.15, dark: 0.08 } } },     // ฉากยามเย็นสีชมพู
+  { id: 'roundhouse', name: 'บ้านประตูกลม', file: 'scene8_roundhouse', group: 'park', zones: ['cafe'],
+    tone: { cute: { tint: '255,225,170', alpha: 0.08, dark: 0 }, real: { tint: '255,220,160', alpha: 0.1, dark: 0.04 } } },
 ];
+const GROUPS = [['boat', 'ระหว่างพายเรือ'], ['park', 'กิจกรรมในสวน']];
+const POSE_DEFAULT = { stand: { base: 0.92, scale: 1 }, sit: { base: 0.8, scale: 0.9, crop: 0.58 } };
 
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 let root = null, view = 'select';
-let sceneIdx = 0, style = 'cute';
+let sceneIdx = 0, style = 'cute', pose = 'stand';
 let stream = null, vid = null, source = 'camera';              // source: 'camera' | 'album'
 let cv = null, g = null, raf = 0;
 const sceneImgs = {};
@@ -115,21 +133,51 @@ function buildPerson(src, sw, sh) {
   pers.tw = tw; pers.th = th;
 }
 
+const sitC = document.createElement('canvas');                          // ชั้นครึ่งตัวบน (ท่านั่ง)
+function poseCfg() { const sc = SPOT_SCENES[sceneIdx]; return { ...POSE_DEFAULT[pose], ...(sc[pose] || {}) }; }
 function compose() {
-  const img = sceneImgs[`${SPOT_SCENES[sceneIdx].file}_${style}`];
+  const sc = SPOT_SCENES[sceneIdx], img = sceneImgs[`${sc.file}_${style}`];
   g.globalCompositeOperation = 'source-over';
   if (img) drawCover(g, img, 0, 0, W, H); else { g.fillStyle = '#16251a'; g.fillRect(0, 0, W, H); }
   if (!maskState.ok || !pers.tw || !maskState.bb) return;
-  const bb = maskState.bb, S = (0.62 * H / pers.th) * place.scale, mirror = source === 'camera';
-  const cutAtBottom = bb.maxY > 0.96;                                    // ครึ่งตัว (ตัดที่ขอบเฟรมล่าง) → ให้ตัวยื่นลงออกนอกภาพ ไม่ลอยกลางภาพ
-  const tx = W * 0.5 + place.offX, ty = H * (cutAtBottom ? 1.02 : 0.92) + place.offY;
-  const ax = (bb.minX + bb.maxX) / 2 * pers.tw, ay = bb.maxY * pers.th, bw = (bb.maxX - bb.minX) * pers.tw * S;
-  // เงาวงรีจางๆ ใต้เท้า (วาดก่อนตัวคน)
-  g.save(); g.translate(tx, ty); g.scale(1, 0.16);
-  const gr = g.createRadialGradient(0, 0, 0, 0, 0, Math.max(bw * 0.55, 60));
-  gr.addColorStop(0, 'rgba(0,0,0,.30)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, Math.max(bw * 0.55, 60), 0, Math.PI * 2); g.fill(); g.restore();
-  g.save(); g.translate(tx, ty); g.scale(mirror ? -S : S, S); g.drawImage(pers.canvas, -ax, -ay); g.restore();
+  const bb = maskState.bb, pc = poseCfg(), S = (0.62 * H / pers.th) * place.scale * pc.scale, mirror = source === 'camera';
+  const sit = pose === 'sit';
+  let layer = pers.canvas, ay = bb.maxY * pers.th, baseY = pc.base;
+  if (sit) {                                                              // ท่านั่ง: ตัดเฉพาะครึ่งตัวบน แล้วจางหายที่ขอบล่าง (ซ่อนไว้หลังขอบเรือ/ของหน้าตัว)
+    const top = bb.minY * pers.th, ch = Math.max(8, Math.round((bb.maxY - bb.minY) * pers.th * pc.crop));
+    if (sitC.width !== pers.tw || sitC.height !== ch) { sitC.width = pers.tw; sitC.height = ch; }
+    const x = sitC.getContext('2d'); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, sitC.width, ch);
+    x.drawImage(pers.canvas, 0, top, pers.tw, ch, 0, 0, pers.tw, ch);
+    const fg = x.createLinearGradient(0, ch * 0.78, 0, ch); fg.addColorStop(0, 'rgba(0,0,0,0)'); fg.addColorStop(1, 'rgba(0,0,0,1)');
+    x.globalCompositeOperation = 'destination-out'; x.fillStyle = fg; x.fillRect(0, ch * 0.78, sitC.width, ch * 0.22); x.globalCompositeOperation = 'source-over';
+    layer = sitC; ay = ch;
+  } else if (bb.maxY > 0.96) baseY = Math.max(baseY, 1.02);               // ครึ่งตัว (ตัดที่ขอบเฟรมล่าง) → ให้ตัวยื่นลงนอกภาพ ไม่ลอยกลางภาพ
+  const tx = W * 0.5 + place.offX, ty = H * baseY + place.offY;
+  const ax = (bb.minX + bb.maxX) / 2 * pers.tw, bw = (bb.maxX - bb.minX) * pers.tw * S;
+  if (!sit) {                                                             // เงาวงรีจางๆ ใต้เท้า (วาดก่อนตัวคน)
+    g.save(); g.translate(tx, ty); g.scale(1, 0.16);
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, Math.max(bw * 0.55, 60));
+    gr.addColorStop(0, 'rgba(0,0,0,.30)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, Math.max(bw * 0.55, 60), 0, Math.PI * 2); g.fill(); g.restore();
+  }
+  g.save(); g.translate(tx, ty); g.scale(mirror ? -S : S, S); g.drawImage(layer, -ax, -ay); g.restore();
+  if (sc.rim) drawBoatRim(tx, ty, clamp(bw * 1.05, 0.26 * W, 0.52 * W));
+}
+// ขอบเรือใสทับด้านหน้าตัวคน (ฉากพายเรือกระจก): แถบโค้งครึ่งวงรีด้านหน้า + เงาแก้วจางๆ + ไฮไลต์ ให้ดูเหมือนนั่งอยู่ในเรือ
+function drawBoatRim(cx, cy, rx) {
+  const ry = Math.max(30, rx * 0.17);
+  g.save(); g.translate(cx, cy - ry * 0.15);
+  const fillG = g.createLinearGradient(0, -ry, 0, ry * 2.2); fillG.addColorStop(0, 'rgba(210,238,248,.34)'); fillG.addColorStop(1, 'rgba(170,215,235,.10)');
+  g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, Math.PI, false); g.lineTo(-rx * 0.92, ry * 1.9); g.quadraticCurveTo(0, ry * 3.1, rx * 0.92, ry * 1.9); g.closePath();
+  g.fillStyle = fillG; g.fill();                                          // เนื้อแก้วใต้ขอบ
+  g.lineCap = 'round';
+  g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0.04 * Math.PI, 0.96 * Math.PI, false);
+  g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 16; g.stroke();   // ขอบหนาโปร่ง
+  g.beginPath(); g.ellipse(0, -2, rx * 0.985, ry * 0.97, 0, 0.12 * Math.PI, 0.88 * Math.PI, false);
+  g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3.5; g.stroke();   // ไฮไลต์เส้นบาง
+  g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0.04 * Math.PI, 0.96 * Math.PI, false);
+  g.strokeStyle = 'rgba(120,190,215,.35)'; g.lineWidth = 3; g.translate(0, 10); g.stroke();
+  g.restore();
 }
 
 // ---------- วงจรเฟรม ----------
@@ -256,9 +304,17 @@ async function shoot() {
 }
 
 // ---------- ประกอบหน้า ----------
+// การ์ดฉากแบ่งตามหมวด + ป้าย "ปลดล็อกแล้ว" เมื่อผู้เล่นสะสมแสตมป์โซนของฉากนั้นแล้ว (collection.js)
+function renderCards() {
+  $('spotCards').innerHTML = GROUPS.map(([gid, title]) => `<h3>${title}</h3><div class="spgrid">` + SPOT_SCENES.map((sc, i) => [sc, i]).filter(([sc]) => sc.group === gid).map(([sc, i]) => {
+    const open = sc.zones.some((z) => has('stamp', z));
+    return `<button class="spcard${open ? ' open' : ''}" data-i="${i}">${open ? '<i>ปลดล็อกแล้ว</i>' : ''}<img alt="" src="${BASE}scenes/${sc.file}_${style}.jpg"><span>${sc.name}</span></button>`;
+  }).join('') + '</div>').join('');
+}
 function syncStyleUi() {
   root.querySelectorAll('[data-style]').forEach((b) => b.classList.toggle('on', b.dataset.style === style));
-  root.querySelectorAll('.spcard').forEach((c, i) => { c.querySelector('img').src = `${BASE}scenes/${SPOT_SCENES[i].file}_${style}.jpg`; });
+  root.querySelectorAll('[data-pose]').forEach((b) => b.classList.toggle('on', b.dataset.pose === pose));
+  root.querySelectorAll('.spcard img').forEach((im, k) => { const c = im.closest('.spcard'); im.src = `${BASE}scenes/${SPOT_SCENES[+c.dataset.i].file}_${style}.jpg`; });
   const nm = $('spotName'); if (nm) nm.textContent = SPOT_SCENES[sceneIdx].name;
 }
 function leave() {
@@ -273,7 +329,7 @@ export function initPhotoSpot() {
   <video id="spotVideo" playsinline muted autoplay></video>
   <div id="spotSelect"><h2 class="plank wood"><span>ถ่ายรูปกับฉาก</span></h2>
     <div class="spstyle"><button data-style="cute">น่ารัก</button><button data-style="real">สมจริง</button></div>
-    <div class="spcards">${SPOT_SCENES.map((s, i) => `<button class="spcard" data-i="${i}"><img alt=""><span>${s.name}</span></button>`).join('')}</div>
+    <div class="spcards" id="spotCards"></div>
     <p class="spsub">เลือกฉาก แล้วถ่ายเซลฟี่ ระบบจะตัดตัวคุณไปยืนในฉากให้</p>
     <div class="sptop">${BACK('spotBack')}</div>
     <div id="spotPrivacy" class="sppriv" hidden><div class="spbox"><b>ก่อนเปิดกล้อง</b><p>${PRIVACY}</p><p class="spnote" id="spotNote" hidden></p>
@@ -285,7 +341,8 @@ export function initPhotoSpot() {
     <div class="spbar"><button class="round" id="spotToScenes" aria-label="เลือกฉาก"><img src="${BASE}ui/icon_map.png" alt=""></button>
       <button id="spotShutter" aria-label="ถ่ายรูป"></button>
       <button class="round" id="spotAlbum" aria-label="เลือกรูปจากอัลบั้ม"><img src="${BASE}ui/icon_book.png" alt=""></button></div>
-    <div class="spstyle mini"><button data-style="cute">น่ารัก</button><button data-style="real">สมจริง</button></div>
+    <div class="sprow"><div class="spstyle mini"><button data-style="cute">น่ารัก</button><button data-style="real">สมจริง</button></div>
+      <div class="spstyle mini"><button data-pose="stand">ยืน</button><button data-pose="sit">นั่ง</button></div></div>
   </div>
   <div id="spotResult" hidden><img id="spotShot" alt="ภาพที่ถ่าย">
     <div class="spbar res"><button class="plank wood" id="spotRetake"><span>ถ่ายใหม่</span></button><button class="plank orange" id="spotSave"><span>บันทึก</span></button><button class="plank green" id="spotShare"><span>แชร์</span></button></div>
@@ -298,7 +355,8 @@ export function initPhotoSpot() {
   root.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.style) { style = b.dataset.style; syncStyleUi(); return; }
-    if (b.classList.contains('spcard')) { sceneIdx = +b.dataset.i; syncStyleUi(); setView('privacy'); return; }
+    if (b.dataset.pose) { pose = b.dataset.pose; place.offX = place.offY = 0; place.scale = 1; syncStyleUi(); return; }       // ยืน/นั่ง: รีเซ็ตตำแหน่งให้ตรงค่าเริ่มต้นของท่า
+    if (b.classList.contains('spcard')) { sceneIdx = +b.dataset.i; pose = SPOT_SCENES[sceneIdx].pose || 'stand'; place.offX = place.offY = 0; place.scale = 1; syncStyleUi(); setView('privacy'); return; }
     switch (b.id) {
       case 'spotBack': leave(); break;
       case 'spotPrivCancel': $('spotNote').hidden = true; setView('select'); break;
@@ -314,12 +372,12 @@ export function initPhotoSpot() {
     }
   });
   $('spotFile').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) pickAlbum(f); });
-  syncStyleUi();
+  renderCards(); syncStyleUi();
 }
 
 export function openPhotoSpot() {
   if (!root) initPhotoSpot();
   try { style = localStorage.getItem('kyc_style') === 'real' ? 'real' : 'cute'; } catch { /* ข้าม */ }   // เริ่มด้วยสไตล์ที่ผู้เล่นเลือกไว้ในเกม
-  $('spotNote').hidden = true; setView('select'); syncStyleUi(); root.hidden = false;
+  renderCards(); $('spotNote').hidden = true; setView('select'); syncStyleUi(); root.hidden = false;
   window.dispatchEvent(new CustomEvent('kyc:selfie', { detail: 'open' }));        // main.js ปล่อยกล้องหลังชั่วคราว (iPhone เปิดสองกล้องพร้อมกันไม่ได้)
 }
