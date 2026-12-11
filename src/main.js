@@ -1,3 +1,4 @@
+import { refreshConfig, configVersion } from './config.js';   // ต้องมาก่อนโมดูลอื่น: ทับ ANIMALS/ไอเทมด้วย config ที่แคชไว้
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '@fontsource/mitr/thai-500.css';
@@ -49,6 +50,7 @@ initMenu();
   window.addEventListener('kyc:finale', () => { if (!isFinaleRunning()) startFinaleShow({ ANIMALS, getStyle: () => style, loadModel, deinterleave, disposeModel, createShadow, releaseCache: sceneCtx.releaseCache }); });
 }
 readTestPointFromUrl();
+refreshConfig();   // ดึง config ใหม่เงียบๆ เก็บไว้ใช้รอบหน้า
 
 // โหมดทดสอบ: เปิดด้วย ?debug=1 (ปิดด้วย ?debug=0) — ใช้งานจริงไม่แสดงข้อมูลระบบ (GPS/fps/ปุ่มจำลอง)
 {
@@ -57,14 +59,14 @@ readTestPointFromUrl();
   if (dp === '0') localStorage.removeItem('kyc_debug');
 }
 const DEBUG = !!localStorage.getItem('kyc_debug');
-{ const b = document.getElementById('build'); if (b) b.textContent = 'เวอร์ชัน ' + __BUILD__ + (DEBUG ? ' · โหมดทดสอบ: เปิด' : ''); }   // ไว้เช็คว่าแอปเป็นของล่าสุด + เปิดโหมดทดสอบอยู่ไหม
+{ const b = document.getElementById('build'); if (b) b.textContent = 'เวอร์ชัน ' + __BUILD__ + (configVersion() ? ' · config ' + configVersion() : '') + (DEBUG ? ' · โหมดทดสอบ: เปิด' : ''); }   // ไว้เช็คว่าแอปเป็นของล่าสุด + เปิดโหมดทดสอบอยู่ไหม
 // แอปที่เซฟไว้หน้าโฮม (iPhone) ใช้ที่เก็บแยกจาก Safari และเปิดโดยไม่มี ?debug=1 → เปิด/ปิดโหมดทดสอบจากหน้าแรก (แล้วโหลดหน้าใหม่) 2 วิธี:
 //   (1) แตะโลโก้หรือบรรทัดเวอร์ชันครบ 5 ครั้งใน 3 วินาที  (2) กดโลโก้หรือบรรทัดเวอร์ชันค้าง 1.5 วินาที
 //   ใช้ pointer events (ไม่พึ่ง click ที่ iOS บางครั้งไม่ส่ง) และให้บรรทัดเวอร์ชันนับแตะให้เห็นทีละครั้ง
 {
   let taps = [], hold = null;
   const buildEl = document.getElementById('build');
-  const label = () => 'เวอร์ชัน ' + __BUILD__ + (DEBUG ? ' · โหมดทดสอบ: เปิด' : '');
+  const label = () => 'เวอร์ชัน ' + __BUILD__ + (configVersion() ? ' · config ' + configVersion() : '') + (DEBUG ? ' · โหมดทดสอบ: เปิด' : '');
   const toggle = () => {
     const turnOn = !localStorage.getItem('kyc_debug');
     if (turnOn) localStorage.setItem('kyc_debug', '1'); else localStorage.removeItem('kyc_debug');
