@@ -35,6 +35,14 @@ function checkCheckpoint(c, id) {
   return e;
 }
 
+// asset:<ไฟล์> (อ้างถึงไฟล์ที่อัปโหลด) → URL เต็มของเซิร์ฟเวอร์นี้ ตอนประกอบ snapshot (ย้ายโดเมนทีหลังก็แค่เปลี่ยน PUBLIC_BASE_URL แล้วเผยแพร่ใหม่)
+const mediaBase = () => (process.env.PUBLIC_BASE_URL || 'http://localhost:' + (process.env.PORT || 4000)).replace(/\/+$/, '') + '/media/';
+function resolveAssets(v) {
+  if (typeof v === 'string') return v.startsWith('asset:') ? mediaBase() + v.slice(6) : v;
+  if (Array.isArray(v)) return v.map(resolveAssets);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolveAssets(x)]));
+  return v;
+}
 async function buildDraft() {
   const [cps, ans, its] = await Promise.all([
     pool.query(`SELECT c.checkpoint_id, c.data, c.zone_id FROM checkpoints c LEFT JOIN zones z USING(zone_id)
@@ -52,7 +60,7 @@ async function buildDraft() {
     cfg.items = {};
     for (const r of its.rows) (cfg.items[key[r.kind]] ||= []).push({ ...r.data, id: r.item_id });
   }
-  return cfg;
+  return resolveAssets(cfg);
 }
 
 // ตรวจทั้งก้อนก่อนเผยแพร่: errors = บล็อก, warnings = เตือนแต่เผยแพร่ได้
@@ -79,6 +87,8 @@ function checkDraft(cfg) {
     const a = located[i], b = located[j];
     if (distanceM(a, b) < Math.min(a.radius || 30, b.radius || 30)) warnings.push(`จุด "${a.name}" กับ "${b.name}" อยู่ซ้อนกัน`);
   }
+  const usesMedia = JSON.stringify(cfg).includes('/media/');
+  if (usesMedia && process.env.NODE_ENV === 'production' && !process.env.PUBLIC_BASE_URL) errors.push('ต้องตั้ง PUBLIC_BASE_URL บนเซิร์ฟเวอร์ ก่อนเผยแพร่ไฟล์ที่อัปโหลด');
   return { errors, warnings };
 }
 

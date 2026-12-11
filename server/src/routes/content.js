@@ -1,0 +1,127 @@
+// สัตว์ / ไอเทม / โซน
+const express = require('express'); const pool = require('../db'); const { requireOwner } = require('../auth');
+const DEF = require('../../data/animal-defaults.json');
+const { ID_RE } = require('../lib/config');
+const r = express.Router();
+const audit = (req, a, t, b, af) => pool.query('INSERT INTO audit_log(admin_id,action,target,before,after) VALUES($1,$2,$3,$4,$5)', [req.admin.adminId, a, t, b == null ? null : JSON.stringify(b), af == null ? null : JSON.stringify(af)]);
+const bad = (res, ...details) => res.status(400).json({ error: 'invalid', details });
+const num = (v) => typeof v === 'number' && Number.isFinite(v);
+const assetExists = async (f) => (await pool.query('SELECT 1 FROM assets WHERE filename=$1', [f])).rowCount > 0;
+
+// ไฟล์ที่อนุญาต: ของที่มากับเกม (ชื่อเปล่า ต้องอยู่ในรายการ builtin) หรือ asset:<ชื่อไฟล์ที่อัปโหลดแล้ว>
+async function checkFile(v, kind, label, errs) {
+  if (typeof v !== 'string') return errs.push(`${label}: ต้องเป็นชื่อไฟล์`);
+  if (v.startsWith('asset:')) { if (!(await assetExists(v.slice(6)))) errs.push(`${label}: ไม่พบไฟล์ที่อัปโหลด`); return; }
+  const list = kind === 'model' ? DEF.builtin.models : DEF.builtin.sounds;
+  // เสียงที่โค้ดเกมอ้างอยู่แต่ยังไม่มีไฟล์ใน public/sounds ก็ให้เลือกได้ (เกมจัดการไฟล์หายอยู่แล้ว)
+  const named = kind === 'sound' ? Object.values(DEF.animals).flatMap((a) => Object.values(a.sounds || {})) : [];
+  if (!list.includes(v) && !named.includes(v)) errs.push(`${label}: ไม่รู้จักไฟล์ "${v}"`);
+}
+
+// ---- สัตว์ ----
+r.get('/animals', async (req, res) => {
+  const ov = Object.fromEntries((await pool.query('SELECT animal_id, data FROM animals')).rows.map((x) => [x.animal_id, x.data]));
+  const animals = Object.entries(DEF.animals).map(([id, d]) => ({ id, builtin: true, defaults: d, overrides: ov[id] || {} }));
+  for (const [id, o] of Object.entries(ov)) if (!DEF.animals[id]) animals.push({ id, builtin: false, defaults: null, overrides: o });
+  res.json({ motions: DEF.motions, builtin: DEF.builtin, animals });
+});
+async function cleanAnimal(body, isNew) {
+  const errs = [], out = {};
+  if (body.name !== undefined) { if (typeof body.name !== 'string' || !body.name.trim() || body.name.length > 60) errs.push('ชื่อสัตว์ไม่ถูกต้อง'); else out.name = body.name.trim(); }
+  if (body.sounds) {
+    out.sounds = {};
+    for (const k of ['call', 'land']) if (body.sounds[k]) { await checkFile(body.sounds[k], 'sound', 'เสียง ' + k, errs); out.sounds[k] = body.sounds[k]; }
+  }
+  for (const st of ['cute', 'real']) {
+    const s = body.styles && body.styles[st]; if (!s) { if (isNew) errs.push('สัตว์ใหม่ต้องมีทั้งสไตล์ cute และ real'); continue; }
+    const o = out.styles ||= {}; const t = o[st] = {};
+    if (s.file !== undefined) { await checkFile(s.file, 'model', `โมเดล ${st}`, errs); t.file = s.file; } else if (isNew) errs.push(`ต้องเลือกโมเดล ${st}`);
+    if (s.height !== undefined) { if (!num(s.height) || s.height < 0.1 || s.height > 8) errs.push(`ความสูง ${st} ต้อง 0.1–8 เมตร`); else t.height = s.height; } else if (isNew) errs.push(`ต้องระบุความสูง ${st}`);
+    if (s.dist !== undefined && s.dist !== null) { if (!num(s.dist) || s.dist < 2 || s.dist > 30) errs.push(`ระยะวาง ${st} ต้อง 2–30 เมตร`); else t.dist = s.dist; }
+    if (s.motion !== undefined) { if (!DEF.motions.includes(s.motion)) errs.push(`ท่า "${s.motion}" ไม่มีในเกม`); else t.motion = s.motion; }
+  }
+  return { out, errs };
+}
+r.put('/animals/:id', async (req, res) => {
+  const id = req.params.id, builtin = !!DEF.animals[id];
+  const old = (await pool.query('SELECT data FROM animals WHERE animal_id=$1', [id])).rows[0];
+  if (!builtin && !old) return res.status(404).json({ error: 'not_found' });
+  const { out, errs } = await cleanAnimal(req.body, false); if (errs.length) return bad(res, ...errs);
+  await pool.query(`INSERT INTO animals(animal_id,data) VALUES($1,$2) ON CONFLICT(animal_id) DO UPDATE SET data=EXCLUDED.data, updated_at=now()`, [id, JSON.stringify(out)]);
+  await audit(req, 'animal.update', id, old && old.data, out); res.json({ ok: true });
+});
+r.delete('/animals/:id/overrides', async (req, res) => {       // รีเซ็ตกลับเป็นค่าฝังในเกม (สัตว์ใหม่ = ลบสัตว์)
+  const used = (await pool.query("SELECT name FROM (SELECT data->>'name' AS name, data->>'animal' AS a FROM checkpoints) x WHERE a=$1 LIMIT 1", [req.params.id])).rowCount;
+  if (!DEF.animals[req.params.id] && used) return bad(res, 'สัตว์นี้ยังถูกใช้ในจุดพบสัตว์ — เปลี่ยนจุดก่อน');
+  const d = await pool.query('DELETE FROM animals WHERE animal_id=$1 RETURNING data', [req.params.id]);
+  if (d.rowCount) await audit(req, 'animal.reset', req.params.id, d.rows[0].data, null); res.json({ ok: true });
+});
+r.post('/animals', async (req, res) => {
+  const id = String(req.body.id || '');
+  if (!ID_RE.test(id)) return bad(res, 'id ต้องเป็น a-z 0-9 _');
+  if (DEF.animals[id] || (await pool.query('SELECT 1 FROM animals WHERE animal_id=$1', [id])).rowCount) return res.status(409).json({ error: 'id_exists' });
+  const { out, errs } = await cleanAnimal(req.body, true); if (!out.name) errs.push('ต้องมีชื่อสัตว์'); if (errs.length) return bad(res, ...errs);
+  for (const s of Object.values(out.styles)) s.dist ??= 8;
+  await pool.query('INSERT INTO animals(animal_id,data) VALUES($1,$2)', [id, JSON.stringify(out)]);
+  await audit(req, 'animal.create', id, null, out); res.status(201).json({ id });
+});
+
+// ---- ไอเทม / แสตมป์ ----
+const KINDS = ['reward', 'zoneItem', 'stamp'];
+r.get('/items', async (req, res) => res.json((await pool.query('SELECT kind,item_id AS id,sort_no,data FROM items ORDER BY kind,sort_no,item_id')).rows.map(({ data, ...x }) => ({ ...x, ...data }))));
+async function cleanItem(b) {
+  const errs = [], d = {};
+  if (typeof b.name !== 'string' || !b.name.trim() || b.name.length > 60) errs.push('ต้องมีชื่อ (ไม่เกิน 60 ตัวอักษร)'); else d.name = b.name.trim();
+  if (typeof b.img !== 'string' || !b.img) errs.push('ต้องเลือกรูป');
+  else if (b.img.startsWith('asset:')) { if (!(await assetExists(b.img.slice(6)))) errs.push('ไม่พบรูปที่อัปโหลด'); else d.img = b.img; }
+  else if (!/^[\w.-]{1,120}$/.test(b.img)) errs.push('ชื่อรูปไม่ถูกต้อง'); else d.img = b.img;
+  if (b.zone != null && b.zone !== '') { if (typeof b.zone !== 'string' || b.zone.length > 40) errs.push('ชื่อโซนยาวเกิน'); else d.zone = b.zone; }
+  return { d, errs };
+}
+r.post('/items', async (req, res) => {
+  const { kind, id } = req.body;
+  if (!KINDS.includes(kind) || !ID_RE.test(String(id))) return bad(res, 'kind หรือ id ไม่ถูกต้อง');
+  const { d, errs } = await cleanItem(req.body); if (errs.length) return bad(res, ...errs);
+  const n = (await pool.query('SELECT COALESCE(MAX(sort_no),-1)+1 AS n FROM items WHERE kind=$1', [kind])).rows[0].n;
+  const ins = await pool.query('INSERT INTO items(kind,item_id,sort_no,data) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING', [kind, id, n, JSON.stringify(d)]);
+  if (!ins.rowCount) return res.status(409).json({ error: 'id_exists' });
+  await audit(req, 'item.create', kind + ':' + id, null, d); res.status(201).json({ ok: true });
+});
+r.put('/items/:kind/:id', async (req, res) => {
+  const { d, errs } = await cleanItem(req.body); if (errs.length) return bad(res, ...errs);
+  const u = await pool.query('UPDATE items SET data=$3, updated_at=now() WHERE kind=$1 AND item_id=$2 RETURNING 1', [req.params.kind, req.params.id, JSON.stringify(d)]);
+  if (!u.rowCount) return res.status(404).json({ error: 'not_found' });
+  await audit(req, 'item.update', req.params.kind + ':' + req.params.id, null, d); res.json({ ok: true });
+});
+r.delete('/items/:kind/:id', async (req, res) => {
+  const d = await pool.query('DELETE FROM items WHERE kind=$1 AND item_id=$2', [req.params.kind, req.params.id]);
+  if (!d.rowCount) return res.status(404).json({ error: 'not_found' });
+  await audit(req, 'item.delete', req.params.kind + ':' + req.params.id); res.json({ ok: true });
+});
+r.post('/items-order', async (req, res) => {                  // { kind, ids:[ครบทุกตัวของ kind นั้น] }
+  const { kind, ids } = req.body;
+  if (!KINDS.includes(kind) || !Array.isArray(ids)) return bad(res, 'payload ไม่ถูกต้อง');
+  const have = (await pool.query('SELECT item_id FROM items WHERE kind=$1', [kind])).rows.map((x) => x.item_id).sort();
+  if (JSON.stringify([...ids].sort()) !== JSON.stringify(have)) return res.status(400).json({ error: 'ids_mismatch' });
+  await pool.query('UPDATE items i SET sort_no=v.n FROM (SELECT x AS id,(ord-1)::int AS n FROM unnest($2::text[]) WITH ORDINALITY t(x,ord)) v WHERE i.kind=$1 AND i.item_id=v.id', [kind, ids]);
+  res.json({ ok: true });
+});
+
+// ---- โซน ----
+r.get('/zones', async (req, res) => res.json((await pool.query(`SELECT z.zone_id AS id, z.name, z.sort_no, z.status, (SELECT COUNT(*) FROM checkpoints c WHERE c.zone_id=z.zone_id)::int AS checkpoints FROM zones z ORDER BY sort_no, zone_id`)).rows));
+r.post('/zones', async (req, res) => {
+  const { id, name } = req.body;
+  if (!ID_RE.test(String(id)) || typeof name !== 'string' || !name.trim() || name.length > 60) return bad(res, 'id หรือชื่อโซนไม่ถูกต้อง');
+  const n = (await pool.query('SELECT COALESCE(MAX(sort_no),0)+1 AS n FROM zones')).rows[0].n;
+  const ins = await pool.query(`INSERT INTO zones(zone_id,name,sort_no,status) VALUES($1,$2,$3,'draft') ON CONFLICT DO NOTHING`, [id, name.trim(), n]);
+  if (!ins.rowCount) return res.status(409).json({ error: 'id_exists' });
+  await audit(req, 'zone.create', id, null, { name }); res.status(201).json({ ok: true });
+});
+r.put('/zones/:id', async (req, res) => {
+  const { name, status } = req.body;
+  if ((name !== undefined && (typeof name !== 'string' || !name.trim() || name.length > 60)) || (status !== undefined && !['draft', 'open', 'closed'].includes(status))) return bad(res, 'ข้อมูลโซนไม่ถูกต้อง');
+  const u = await pool.query('UPDATE zones SET name=COALESCE($2,name), status=COALESCE($3,status), updated_at=now() WHERE zone_id=$1 RETURNING 1', [req.params.id, name && name.trim(), status]);
+  if (!u.rowCount) return res.status(404).json({ error: 'not_found' });
+  await audit(req, 'zone.update', req.params.id, null, { name, status }); res.json({ ok: true });
+});
+module.exports = r;

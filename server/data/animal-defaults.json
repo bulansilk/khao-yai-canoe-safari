@@ -1,0 +1,201 @@
+{
+ "motions": [
+  "still",
+  "bouncy",
+  "calm"
+ ],
+ "animals": {
+  "hornbill": {
+   "name": "นกกก",
+   "sounds": {
+    "call": "hornbill_call.mp3",
+    "land": "hornbill_land.mp3"
+   },
+   "styles": {
+    "cute": {
+     "file": "hekzgo.glb",
+     "height": 0.65,
+     "motion": "bouncy"
+    },
+    "real": {
+     "file": "hekzgo.glb",
+     "height": 0.7,
+     "motion": "calm"
+    }
+   }
+  },
+  "deer": {
+   "name": "กวางม้า",
+   "sounds": {},
+   "styles": {
+    "cute": {
+     "file": "deer_cute.glb",
+     "height": 1.1,
+     "motion": "still"
+    },
+    "real": {
+     "file": "deer_real.glb",
+     "height": 1.8,
+     "motion": "still"
+    }
+   }
+  },
+  "macaque": {
+   "name": "ลิงกัง",
+   "sounds": {},
+   "styles": {
+    "cute": {
+     "file": "macaque_grooming_cute.glb",
+     "height": 1.3,
+     "dist": 5,
+     "motion": "still"
+    },
+    "real": {
+     "file": "macaque_grooming_real.glb",
+     "height": 1.1,
+     "dist": 5,
+     "motion": "still"
+    }
+   }
+  },
+  "tiger": {
+   "name": "เสือโคร่ง",
+   "sounds": {},
+   "styles": {
+    "cute": {
+     "file": "tiger_cute.glb",
+     "motion": "still"
+    },
+    "real": {
+     "file": "tiger_real.glb",
+     "motion": "still"
+    }
+   }
+  },
+  "gibbon": {
+   "name": "ชะนี",
+   "sounds": {},
+   "styles": {
+    "cute": {
+     "file": "gibbon_cute.glb",
+     "height": 1.1,
+     "motion": "still"
+    },
+    "real": {
+     "file": "gibbon_real.glb",
+     "height": 1,
+     "motion": "still"
+    }
+   }
+  },
+  "takong": {
+   "name": "ตะกอง",
+   "sounds": {},
+   "styles": {
+    "cute": {
+     "file": "takong_cute.glb",
+     "motion": "still"
+    },
+    "real": {
+     "file": "takong_real.glb",
+     "motion": "still"
+    }
+   }
+  },
+  "elephant": {
+   "name": "ช้างป่า",
+   "sounds": {},
+   "styles": {
+    "cute": {
+     "file": "elephant_mom_cute.glb",
+     "height": 2,
+     "motion": "still"
+    },
+    "real": {
+     "file": "elephant_real.glb",
+     "height": 2.6,
+     "motion": "still"
+    }
+   }
+  },
+  "elephant_calf": {
+   "name": "ลูกช้าง",
+   "sounds": {},
+   "styles": {
+    "cute": {
+     "file": "elephant_cute.glb",
+     "height": 1.2,
+     "motion": "still"
+    },
+    "real": {
+     "file": "elephant_calf_real.glb",
+     "height": 1.4,
+     "motion": "still"
+    }
+   }
+  },
+  "wild_banana": {
+   "name": "กอกล้วยป่า",
+   "sounds": {},
+   "styles": {
+    "cute": {
+     "file": "wild_banana.glb",
+     "height": 2,
+     "motion": "still"
+    },
+    "real": {
+     "file": "wild_banana.glb",
+     "height": 2,
+     "motion": "still"
+    }
+   }
+  },
+  "gaur": {
+   "name": "กระทิง",
+   "sounds": {},
+   "styles": {
+    "cute": {
+     "file": "gaur_cute.glb",
+     "height": 1.3,
+     "motion": "still"
+    },
+    "real": {
+     "file": "gaur_real.glb",
+     "height": 1.7,
+     "motion": "still"
+    }
+   }
+  }
+ },
+ "builtin": {
+  "models": [
+   "deer_cute.glb",
+   "deer_real.glb",
+   "elephant_calf_real.glb",
+   "elephant_cute.glb",
+   "elephant_mom_cute.glb",
+   "elephant_real.glb",
+   "gaur_cute.glb",
+   "gaur_real.glb",
+   "gibbon_cute.glb",
+   "gibbon_real.glb",
+   "hekzgo.glb",
+   "hornbill_cute.glb",
+   "hornbill_cute_fly.glb",
+   "hornbill_real.glb",
+   "hornbill_real_fly.glb",
+   "macaque_grooming_cute.glb",
+   "macaque_grooming_real.glb",
+   "takong_cute.glb",
+   "takong_real.glb",
+   "tiger_alert_cute.glb",
+   "tiger_alert_real.glb",
+   "tiger_cute.glb",
+   "tiger_real.glb",
+   "tiger_sleep_cute.glb",
+   "tiger_sleep_real.glb",
+   "wild_banana.glb"
+  ],
+  "sounds": []
+ }
+}

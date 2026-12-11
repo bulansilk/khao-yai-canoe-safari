@@ -20,6 +20,12 @@ const MAX_BYTES = 512 * 1024;                 // config ใหญ่เกิน
 const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const ID_RE = /^[a-z0-9_]{1,40}$/;
 
+const BASE = import.meta.env.BASE_URL;
+const MEDIA_ORIGIN = URL_ ? new URL(URL_, location.href).origin : '';       // ไฟล์ที่แอดมินอัปโหลดอยู่ที่เซิร์ฟเวอร์เดียวกับ config
+// ไฟล์สื่อ: ชื่อไฟล์เปล่า (ของที่มากับเกม ใน public/<kind>/) หรือ URL เต็มของเซิร์ฟเวอร์แอดมิน — ไม่รับโดเมนอื่น
+export const assetUrl = (kind, f) => (/^https?:\/\//.test(f) ? f : BASE + kind + '/' + f);
+const okAsset = (f) => typeof f === 'string' && (/^[\w.-]{1,120}$/.test(f) || (MEDIA_ORIGIN && f.startsWith(MEDIA_ORIGIN + '/media/') && f.length < 300));
+
 let active = null;                            // config ที่ใช้อยู่ตอนนี้ (หลังตรวจแล้ว) หรือ null
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
@@ -50,6 +56,11 @@ export function validateConfig(cfg) {
         const st = a.styles || {};
         if (!['cute', 'real'].every((s) => isObj(st[s]) && typeof st[s].file === 'string' && Number(st[s].height) > 0)) return null;
       }
+      for (const st of Object.values(a.styles || {})) {      // ไฟล์ที่อ้างถึง (โมเดล/เสียง) ต้องเป็นชื่อไฟล์ปลอดภัยหรือ URL ของเซิร์ฟเวอร์แอดมินเท่านั้น
+        if (!isObj(st)) return null;
+        for (const f of [st.file, st.fly && st.fly.file, st.sleep && st.sleep.file, st.alert && st.alert.file]) if (f != null && !okAsset(f)) return null;
+      }
+      if (a.sounds != null) { if (!isObj(a.sounds) || !Object.values(a.sounds).every(okAsset)) return null; }
       out.animals[id] = a;
     }
   }
@@ -69,7 +80,7 @@ export function validateConfig(cfg) {
     out.items = {};
     for (const k of ['rewards', 'zoneItems', 'stamps']) {
       if (cfg.items[k] == null) continue;
-      if (!Array.isArray(cfg.items[k]) || !cfg.items[k].every((i) => isObj(i) && ID_RE.test(String(i.id)) && typeof i.name === 'string' && typeof i.img === 'string')) return null;
+      if (!Array.isArray(cfg.items[k]) || !cfg.items[k].every((i) => isObj(i) && ID_RE.test(String(i.id)) && typeof i.name === 'string' && okAsset(i.img))) return null;
       out.items[k] = cfg.items[k];
     }
   }

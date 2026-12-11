@@ -67,6 +67,57 @@ const call = async (m, p, body, hdr = {}) => {
   assert.equal((await call('POST', '/api/admin/publish', {})).s, 403);
   assert.equal((await call('POST', `/api/admin/versions/${v1}/rollback`)).s, 403);
 
+
+  // ===== เฟส 3-4: ไฟล์ / สัตว์ / ไอเทม / โซน =====
+  cookie = ''; await call('POST', '/api/admin/auth/login', { email: 'smoke-owner@x.test', password: 'smoke-password-1' });
+  const fs = require('fs'), path = require('path');
+  const up = async (kind, name, buf) => { const r = await fetch(base + `/api/admin/assets?kind=${kind}&name=${encodeURIComponent(name)}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream', 'x-requested-with': 'kyc-admin', cookie }, body: buf }); return { s: r.status, j: await r.json() }; };
+  const glb = fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'models', 'deer_cute.glb'));
+  assert.equal((await up('model', 'x.glb', Buffer.from('not a glb at all, just text'))).s, 400, 'ไฟล์ปลอมต้องถูกปฏิเสธ');
+  assert.equal((await up('model', 'x.exe', glb)).s, 400, 'นามสกุลผิดต้องถูกปฏิเสธ');
+  assert.equal((await up('sound', 'x.mp3', glb)).s, 400, 'เสียงปลอมต้องถูกปฏิเสธ');
+  assert.equal((await up('model', 'x.glb', Buffer.concat([glb, Buffer.from('x')]))).s, 400, 'GLB ขนาดไม่ตรง header ต้องถูกปฏิเสธ');
+  const m1 = await up('model', 'Smoke Deer.glb', glb); assert.equal(m1.s, 201, JSON.stringify(m1.j)); assert(m1.j.info.triangles > 0);
+  assert.equal((await up('model', 'Smoke Deer.glb', glb)).j.duplicate, true, 'อัปซ้ำ = ไม่สร้างใหม่');
+  const mp3 = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(200)]);
+  const s1 = await up('sound', 'call.mp3', mp3); assert.equal(s1.s, 201);
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(50)]);
+  const i1 = await up('image', 'stamp.png', png); assert.equal(i1.s, 201);
+  const media = await fetch(base + '/media/' + m1.j.filename, { headers: { origin: 'https://bulansilk.github.io' } });
+  assert.equal(media.status, 200); assert.equal(media.headers.get('access-control-allow-origin'), 'https://bulansilk.github.io'); assert((await media.arrayBuffer()).byteLength === glb.length);
+
+  const an = (await call('GET', '/api/admin/animals')).j; assert(an.animals.find((a) => a.id === 'tiger').builtin && an.motions.includes('bouncy'));
+  assert.equal((await call('PUT', '/api/admin/animals/deer', { styles: { cute: { height: 99 } } })).s, 400, 'สูงเกินต้องถูกปฏิเสธ');
+  assert.equal((await call('PUT', '/api/admin/animals/deer', { styles: { cute: { motion: 'moonwalk' } } })).s, 400, 'ท่าที่ไม่มีต้องถูกปฏิเสธ');
+  assert.equal((await call('PUT', '/api/admin/animals/deer', { styles: { cute: { file: '../../etc/passwd' } } })).s, 400, 'path แปลกต้องถูกปฏิเสธ');
+  assert.equal((await call('PUT', '/api/admin/animals/deer', { styles: { cute: { height: 1.3, motion: 'calm' } } })).s, 200);
+  const newA = { id: 'smoke_otter', name: 'นากทดสอบ', sounds: { call: 'asset:' + s1.j.filename }, styles: { cute: { file: 'asset:' + m1.j.filename, height: 0.6, motion: 'bouncy' }, real: { file: 'asset:' + m1.j.filename, height: 0.7, motion: 'calm' } } };
+  assert.equal((await call('POST', '/api/admin/animals', { ...newA, styles: { cute: newA.styles.cute } })).s, 400, 'สัตว์ใหม่ต้องมีครบสองสไตล์');
+  assert.equal((await call('POST', '/api/admin/animals', newA)).s, 201);
+  assert.equal((await call('DELETE', '/api/admin/assets/' + m1.j.filename)).s, 409, 'ไฟล์ที่ใช้อยู่ห้ามลบ');
+
+  assert.equal((await call('POST', '/api/admin/items', { kind: 'stamp', id: 'smoke_stamp', name: 'แสตมป์ทดสอบ', img: 'asset:' + i1.j.filename })).s, 201);
+  assert.equal((await call('POST', '/api/admin/items', { kind: 'stamp', id: 'smoke_bad', name: 'x', img: 'asset:nope.png' })).s, 400);
+  assert.equal((await call('POST', '/api/admin/zones', { id: 'smoke_zone', name: 'โซนทดสอบ' })).s, 201);
+  assert.equal((await call('POST', '/api/admin/checkpoints', { id: 'smoke_zcp', name: 'จุดในโซนใหม่', lat: 14.45, lng: 101.39, scene: 'gibbon_secret', zone_id: 'smoke_zone' })).s, 201);
+
+  r = await call('POST', '/api/admin/publish', { note: 'เฟส 3-4' }); assert.equal(r.s, 200, JSON.stringify(r.j));
+  let cfg = (await call('GET', '/api/config')).j;
+  assert(!cfg.checkpoints.some((c) => c.id === 'smoke_zcp'), 'โซนที่ยังเป็นฉบับร่างต้องไม่ถูกเผยแพร่');
+  assert.equal(cfg.animals.deer.styles.cute.height, 1.3);
+  assert(cfg.animals.smoke_otter.styles.cute.file.startsWith('http://localhost:' + process.env.PORT + '/media/'), 'asset: ต้องถูกแปลงเป็น URL เต็ม');
+  assert(cfg.items.stamps.find((x) => x.id === 'smoke_stamp').img.includes('/media/'));
+  assert.equal((await call('DELETE', '/api/admin/assets/' + m1.j.filename)).s, 409);
+  await call('PUT', '/api/admin/zones/smoke_zone', { status: 'open' });
+  assert.equal((await call('POST', '/api/admin/publish', {})).s, 200); cfg = (await call('GET', '/api/config')).j;
+  assert(cfg.checkpoints.some((c) => c.id === 'smoke_zcp'), 'เปิดโซนแล้วจุดต้องปรากฏ');
+  fs.writeFileSync(path.join(__dirname, 'last-config.json'), JSON.stringify(cfg));
+  // ล้าง
+  await pool.query("DELETE FROM checkpoints WHERE checkpoint_id LIKE 'smoke_%'"); await pool.query("DELETE FROM zones WHERE zone_id LIKE 'smoke_%'");
+  await pool.query("DELETE FROM animals WHERE animal_id LIKE 'smoke_%' OR animal_id='deer'"); await pool.query("DELETE FROM items WHERE item_id LIKE 'smoke_%'");
+  await pool.query("DELETE FROM config_versions WHERE true"); const up2 = await pool.query("DELETE FROM assets WHERE filename IN ($1,$2,$3) RETURNING filename", [m1.j.filename, s1.j.filename, i1.j.filename]);
+  for (const x of up2.rows) { try { fs.unlinkSync(path.join(process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads'), x.filename)); } catch {} }
+
   // ล้างข้อมูลทดสอบ
   await pool.query("DELETE FROM checkpoints WHERE checkpoint_id LIKE 'smoke_%'");
   await pool.query("DELETE FROM admins WHERE email LIKE 'smoke-%'");

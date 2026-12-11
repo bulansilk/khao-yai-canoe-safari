@@ -26,6 +26,13 @@ app.get('/api/config', cors({ origin: true, methods: ['GET'], maxAge: 600 }), as
 });
 app.get('/health', async (req, res) => { await pool.query('SELECT 1'); res.json({ ok: true }); });
 
+// ไฟล์ที่อัปโหลด: ชื่อไฟล์มี hash ของเนื้อหา → แคชถาวรได้; เปิด CORS ให้เกม (GitHub Pages) โหลดโมเดล/เสียง/รูปข้ามโดเมน
+const { UPLOAD_DIR } = require('./routes/assets');
+app.use('/media', cors({ origin: true, methods: ['GET'], maxAge: 86400 }), express.static(UPLOAD_DIR, { immutable: true, maxAge: '365d', index: false, dotfiles: 'deny' }));
+// ไฟล์ที่มากับเกม (โมเดล/เสียง/รูป) ให้หน้าพรีวิวในแอดมินใช้ (มีเมื่อ deploy จากทั้ง repo)
+const gamePublic = path.join(__dirname, '..', '..', 'public');
+if (fs.existsSync(gamePublic)) for (const d of ['models', 'sounds', 'ui']) app.use('/game-assets/' + d, express.static(path.join(gamePublic, d), { index: false, maxAge: '1h' }));
+
 // API แอดมิน: same-origin เท่านั้น (ไม่เปิด CORS) + ตัวกัน CSRF
 app.use('/api/admin/auth', csrfGuard, require('./routes/auth'));
 app.use('/api/admin', csrfGuard, require('./routes/admin'));

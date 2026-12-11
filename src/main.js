@@ -1,4 +1,4 @@
-import { refreshConfig, configVersion } from './config.js';   // ต้องมาก่อนโมดูลอื่น: ทับ ANIMALS/ไอเทมด้วย config ที่แคชไว้
+import { refreshConfig, configVersion, assetUrl } from './config.js';   // ต้องมาก่อนโมดูลอื่น: ทับ ANIMALS/ไอเทมด้วย config ที่แคชไว้
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '@fontsource/mitr/thai-500.css';
@@ -184,7 +184,7 @@ async function loadModel(animalId, st, variant = 'stand') {
   if (variant === 'fly' && !scaleCache[sKey]) await loadModel(animalId, st, 'stand');
   const file = variant === 'stand' ? styleDef.file : variant === 'fly' ? styleDef.fly.file : styleDef[variant].file;   // sleep / alert = โมเดลท่านอนหลับ / นอนตื่น (เสือ)
   return new Promise((resolve, reject) => {
-    loader.load(import.meta.env.BASE_URL + 'models/' + file, (gltf) => {
+    loader.load(assetUrl('models', file), (gltf) => {
       const model = gltf.scene;
       if (styleDef.tint != null && variant !== 'fly') {   // ปรับโทนสี: คูณสีพื้นผิว (ใช้กับตะกองสมจริง ให้เขียวเข้มขึ้น)
         const tint = new THREE.Color(styleDef.tint);
@@ -519,7 +519,7 @@ function handleArrive(c, audio) {
 
 function soundUrl(kind) {
   const f = ANIMALS[CURRENT_ANIMAL].sounds && ANIMALS[CURRENT_ANIMAL].sounds[kind];
-  return f ? import.meta.env.BASE_URL + 'sounds/' + f : null;
+  return f ? assetUrl('sounds', f) : null;
 }
 
 // ---------- นกบินมาเกาะหัวเรือ ----------

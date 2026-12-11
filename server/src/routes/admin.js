@@ -3,6 +3,8 @@ const { requireAdmin, requireOwner } = require('../auth');
 const { buildDraft, checkDraft, checkCheckpoint, SCENES, BUILTIN_ANIMALS, ID_RE } = require('../lib/config');
 const r = express.Router();
 r.use(requireAdmin);
+r.use(require('./content'));
+r.use(require('./assets').router);
 
 const audit = (req, action, target, before, after) =>
   pool.query('INSERT INTO audit_log(admin_id,action,target,before,after) VALUES($1,$2,$3,$4,$5)', [req.admin.adminId, action, target, before == null ? null : JSON.stringify(before), after == null ? null : JSON.stringify(after)]);
@@ -15,7 +17,10 @@ function pickCp(body) {
   return d;
 }
 
-r.get('/meta', (req, res) => res.json({ scenes: SCENES, animals: BUILTIN_ANIMALS }));
+r.get('/meta', async (req, res) => {
+  const extra = (await pool.query('SELECT animal_id FROM animals')).rows.map((x) => x.animal_id).filter((id) => !BUILTIN_ANIMALS.includes(id));
+  res.json({ scenes: SCENES, animals: [...BUILTIN_ANIMALS, ...extra] });
+});
 
 // ---- จุดพบสัตว์ ----
 r.get('/checkpoints', async (req, res) => {

@@ -30,7 +30,7 @@ export const STAMPS = [
   { id: 'canoe', name: 'แคนู', img: 'stamp_canoe' },
   { id: 'all', name: 'เที่ยวครบทุกโซน', img: 'stamp_star' },
 ];
-export const uiUrl = (img) => import.meta.env.BASE_URL + U + img + '.png';
+export const uiUrl = (img) => (/^https?:\/\//.test(img) ? img : import.meta.env.BASE_URL + U + img + '.png');   // URL เต็ม = รูปที่แอดมินอัปโหลด
 
 const KEY = 'kyc.collection.v1';
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
