@@ -28,7 +28,7 @@ const NAMES = Object.fromEntries(SPECIES.map((s) => [s.id, s.name]));
 // ท่าเต้นตามจังหวะเพลง (snd.beat): hop = กระโดดสูงแค่ไหน (เทียบความสูงตัว) · sway = โยกซ้ายขวาสลับทุกบีต (rad) · squash = บีบตัวตอนลงพื้น · wiggle = เอียงหน้าหลัง
 const DANCE = {
   elephant: { hop: 0.5, sway: 0.1, squash: 0.05 }, calf: { hop: 1.1, sway: 0.14, squash: 0.07 }, gaur: { hop: 0.6, sway: 0.07, squash: 0.05 },
-  deer: { hop: 1.3, sway: 0.1, squash: 0.06 }, tiger: { hop: 0.9, sway: 0.12, squash: 0.06 }, macaque: { hop: 1.1, sway: 0.1, squash: 0.07 },
+  deer: { hop: 1.6, sway: 0.1, squash: 0.06 }, tiger: { hop: 0.5, sway: 0.05, squash: 0.03 }, macaque: { hop: 1.5, sway: 0.16, squash: 0.08 },
   takong: { hop: 0.7, sway: 0.05, squash: 0.08, wiggle: 0.3 }, hornbill: { hop: 1.5, sway: 0.15, squash: 0.08 }, gibbon: { hop: 0, sway: 0, squash: 0.03 },
 };
 function dance(a, bt) {
@@ -40,6 +40,7 @@ function dance(a, bt) {
   const sq = d.squash * (1 - hop) * amp;                                             // ตอนติดพื้น (hop ≈ 0) บีบตัวลง
   a.holder.scale.set(a.k * (1 + sq), a.k * (1 - sq * 1.3), a.k * (1 + sq));
 }
+const BEATLEN = () => 60 / snd.bpm();
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -93,10 +94,18 @@ async function buildActor(ctx, id) {
     const { m, inst } = await loadClone(ctx, id);
     const dd = def.drink || {}; const anim = new QuadrupedAnimator(inst, dd.params || {});
     if (dd.axis) fixAxis(anim, dd.axis); if (dd.headMinY != null) limitHeadByHeight(anim, dd.headMinY); if (dd.muzzleYMax != null) setMuzzle(anim, dd.muzzleYMax);
-    const beh = dd.alert ? new AlertBehavior(anim, new EarPerk(anim, dd.ears || {}), dd.alert) : null;
+    const ears = new EarPerk(anim, dd.ears || {});
+    const beh = dd.alert ? new AlertBehavior(anim, ears, dd.alert) : null;
     holder.add(inst); actor.k = showScale(m); actor.face = Math.atan2(anim.F[0], anim.F[2]); actor.fp = m.userData.footprint;
-    actor.update = (dt) => { anim.update(dt); if (beh) beh.update(dt, 0); };
+    actor.update = (dt) => { anim.update(dt); if (beh && !actor.dancing) beh.update(dt, 0); };
     actor.pose = () => { if (beh) beh.trigger(); };
+    // เต้น: กระทิง = โขกหัวลงทุกบีต (ท่าก้มกินน้ำ) หันหัวช้าๆ · กวาง = ส่ายหัวซ้ายขวาสลับ เงยหัวเล็กน้อย หูกระดิกตามบีต (หยุด animator อัตโนมัติ แล้วคุมท่าเอง)
+    actor.choreo = (bt) => {
+      actor.dancing = true; anim.auto = false; const idx = bt.index + bt.phase, mp = anim.p.maxPitch || 30;
+      if (id === 'gaur') { anim.pose.pitch = mp * 0.6 * Math.pow(1 - bt.phase, 2.5); anim.pose.yaw = 10 * Math.sin(idx * Math.PI * 0.5); }
+      else { anim.pose.pitch = -9 * Math.sin(bt.phase * Math.PI) + mp * 0.25 * Math.pow(1 - bt.phase, 3); anim.pose.yaw = 24 * Math.sin(idx * Math.PI); ears.apply(0.35 + 0.65 * Math.pow(1 - bt.phase, 2), 0, 0); }
+      anim.pose.tail = (anim.p.tailSwing || 20) * Math.sin(idx * Math.PI * 2);
+    };
   } else if (id === 'elephant' || id === 'calf') {
     const key = id === 'calf' ? 'elephant_calf' : 'elephant', d2 = ctx.ANIMALS[key].styles[st];
     const { m, inst } = await loadClone(ctx, key);
@@ -106,29 +115,45 @@ async function buildActor(ctx, id) {
     ele.onSpray = (tip, dir, k) => S.emitDrops(actor, tip, dir, k || 1);
     actor.update = (dt) => ele.update(dt);
     actor.pose = () => ele.setMode('water');
+    actor.choreo = (bt, t, dt, newBeat) => { if (newBeat && (id === 'elephant' || t > TL.animals + 2)) S.ripples.add(holder.position, actor.k * 1.4); };      // เล่นน้ำ: วงน้ำกระเพื่อมที่ตีนทุกบีต
   } else if (id === 'tiger') {
     const [w, sl, al] = await Promise.all([loadClone(ctx, 'tiger'), loadClone(ctx, 'tiger', 'sleep'), loadClone(ctx, 'tiger', 'alert')]);
     const wrap = (c) => { const g = new THREE.Group(); g.add(c.inst); return g; };
     const side = 1; const ts = new TigerScene(wrap(w), wrap(sl), wrap(al), { from: new THREE.Vector3(side * 1.6, 0, -2.4), to: new THREE.Vector3(0, 0, 0), params: (def.tiger || {}).params || {} });
     holder.add(ts.group); actor.k = showScale(w.m) * 0.9; actor.fp = w.m.userData.footprint; actor.selfWalk = true; actor.tiger = ts;
-    actor.update = (dt) => { if (S.t >= actor.t0) { if (ts.state === 'idle') ts.start(); if (ts.state === 'sleep') ts.wake(); holder.updateMatrixWorld(true); ts.lookAt(S.camera.position); ts.update(dt); } };
+    ts.setParams({ stepRate: snd.bpm() / 60 / 2, walkSpeed: 1.0 });                                  // ก้าวหนึ่งรอบ = 2 บีต (เท้าลงพื้นทุกบีต)
+    actor.update = (dt) => { if (S.t >= actor.t0) { if (ts.state === 'idle') ts.start(); holder.updateMatrixWorld(true); ts.update(dt); } };
     actor.pose = () => {};
+    let cur = 0, pass = 0;                                                            // เดินถึงที่แล้วไม่นอน: เดินสลับซ้าย-ขวาข้ามเวที (เหมือนเดินแบบ)
+    actor.choreo = () => {
+      if (ts.state === 'settle' || ts.state === 'sleep') {
+        const d = 0.55 / actor.k, next = pass === 0 ? d : (cur > 0 ? -d : d);
+        ts.from.set(cur, 0, 0); ts.to.set(next, 0, 0); cur = next; pass++; ts.start();
+      }
+    };
   } else if (id === 'macaque') {
     const { m, inst } = await loadClone(ctx, 'macaque'); const anim = new MacaqueFamily(inst, (def.macaque || {}).params || {});
     holder.add(inst); actor.k = showScale(m); actor.fp = m.userData.footprint; actor.update = (dt) => anim.update(dt);
   } else if (id === 'takong') {
     const { m, inst } = await loadClone(ctx, 'takong'); const anim = new TakongAnimator(inst, (def.takong || {}).params || {});
     holder.add(inst); actor.k = showScale(m); actor.fp = m.userData.footprint; actor.update = (dt) => anim.update(dt);
+    actor.choreo = (bt, t) => {                                                        // เดินโชว์: ไป-กลับข้ามเวที ตรงปลายทางหันหน้าเข้ากล้อง (โพส) แล้วหมุนกลับ
+      if (!actor.P) return; const tau = t - (actor.t0 + WALK); if (tau < 0) return;
+      const w = Math.PI / (8 * BEATLEN()), c = Math.cos(w * tau);
+      actor.holder.position.x = actor.P.x + 0.45 * Math.sin(w * tau); actor.setHeading((Math.PI / 2) * clamp(c * 2.2, -1, 1));
+    };
   } else if (id === 'gibbon') {
     const { m, inst } = await loadClone(ctx, 'gibbon'); const rig = new GibbonRig(inst, { params: (def.gibbon || {}).params || {} });
     holder.add(rig.group); actor.k = 0.28; actor.fp = m.userData.footprint; actor.selfWalk = true; actor.rig = rig;
-    actor.branch = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 4.2, 8), new THREE.MeshLambertMaterial({ color: 0x6b4a2a })); actor.branch.rotation.z = Math.PI / 2;
-    let phase = 'wait';
-    actor.update = (dt) => {
+    actor.branch = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2 * 2.2 * 0.28 + 0.9, 8), new THREE.MeshLambertMaterial({ color: 0x6b4a2a })); actor.branch.rotation.z = Math.PI / 2;
+    let phase = 'wait', dir = 1, x = -2.2, anchor = 0; const UMAX = 2.2;
+    rig.p.period = BEATLEN() * 2;                                                      // โหนหนึ่งช่วง (ต่อมือ) = 2 บีต
+    actor.update = (dt) => {                                                           // โหนมือต่อมือไป-กลับตามกิ่ง ถึงปลายกิ่งแล้วหันกลับ
       if (S.t < actor.t0) return;
-      if (phase === 'wait') { rig.u = -3.2; rig.startTravel(); phase = 'travel'; }
-      if (phase === 'travel' && rig.u >= -0.5 && rig.phase < 0.05) { rig.startHang(); phase = 'hang'; }
-      rig.group.rotation.y = Math.PI / 2; rig.group.position.x = rig.u; rig.update(dt, null);
+      if (phase === 'wait') { rig.u = 0; anchor = 0; x = -UMAX; dir = 1; rig.startTravel(); phase = 'travel'; }
+      const ux = x + dir * (rig.u - anchor);
+      if (((dir > 0 && ux > UMAX) || (dir < 0 && ux < -UMAX)) && rig.phase < 0.08) { x = ux; anchor = rig.u; dir = -dir; }
+      rig.group.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; rig.group.position.x = x + dir * (rig.u - anchor); rig.update(dt, null);
     };
   } else if (id === 'hornbill') {
     const { m, inst } = await loadClone(ctx, 'hornbill'); cloneMats(inst); holder.add(inst); actor.k = showScale(m) * 0.8; actor.fp = m.userData.footprint;
@@ -214,7 +239,7 @@ async function begin(ctx) {
     if (a) {
       a.t0 = tStart; a.slot = slot; a.P = P; a.side = P.x < 0 ? -1 : 1; a.lab = lab; lab.innerHTML = `<span>${NAMES[id]}</span>`;
       a.holder.position.copy(P); a.holder.visible = false; scene.add(a.holder); S.actors.push(a);
-      if (a.selfWalk && a.tiger) { /* เสือเดินเข้าเอง: ตั้งจุดเริ่มเป็นด้านข้าง/ไกลเข้าหาตำแหน่ง */ a.tiger.from.set(a.side * 1.8 / a.k, 0, -2.6 / a.k); }
+      if (a.selfWalk && a.tiger) { /* เสือเดินเข้าเอง: ตั้งจุดเริ่มเป็นด้านข้าง/ไกลเข้าหาตำแหน่ง */ a.tiger.from.set(a.side * 0.8 / a.k, 0, -1.0 / a.k); }
       if (a.rig) { const rigH = (ctx.ANIMALS.gibbon.styles[style].height || 1.1); const pivotLocal = a.rig.L + 0.74 * rigH + 0.05 / a.k;               // ความสูงจุดจับกิ่งเหนือพื้น (หน่วยในตัว holder ที่ย่อด้วย k)
         a.branch.position.set(P.x, P.y + pivotLocal * a.k, P.z); scene.add(a.branch); a.branch.visible = false; a.rig.group.position.set(0, pivotLocal, 0); }
       const sh = ctx.createShadow(); const fp = a.fp || { x: 1, z: 1 }; const r = Math.max(fp.x, fp.z) * a.k * 0.55; sh.scale.set(r, r, 1); sh.position.copy(P); sh.position.y = 0.01; sh.visible = false; scene.add(sh); a.shadow = sh;
@@ -234,17 +259,24 @@ async function begin(ctx) {
     scene.add(c.holder); c.setHeading(c.side < 0 ? Math.PI / 2 : -Math.PI / 2);
   });
   S.emitDrops = (actor, tip, dir, k) => {
+    if (actor.id === 'elephant') {                                                // ช้างแม่เล่นน้ำ: พ่นเป็นน้ำพุโค้งขึ้นฟ้า
+      if (S.t < TL.intro) return;
+      S.drops.emit(tip, tip.clone().addScaledVector(dir, 2.4 * actor.k).add(new THREE.Vector3(0, 0.12 + 0.5 * actor.k, 0)), Math.max(2, Math.round(4 * k * (S.low ? 0.5 : 1)))); return;
+    }
     if (actor.id !== 'calf' || S.t < TL.animals + 2.2 || S.t > TL.calves - 0.5) return;
     const other = S.calves.find((c) => c !== actor); if (!other) return;
     const target = other.holder.position.clone().lerp(actor.holder.position, 0.55); target.y = actor.holder.position.y + 1.1 * actor.k * 2.0;   // จุดตัดกลางซุ้ม
     S.drops.emit(tip, target, Math.max(2, Math.round(5 * k * (S.low ? 0.5 : 1))));
   };
+  S.ripples = makeRipples(scene);
+  S.atZ0 = (sx, sy) => { ray.setFromCamera(new THREE.Vector2(sx * 2 - 1, 1 - sy * 2), camera); const o = ray.ray.origin, d = ray.ray.direction, tz = -o.z / d.z; return new THREE.Vector3(o.x + d.x * tz, o.y + d.y * tz, 0); };
 
   // --- หิ่งห้อย ---
   S.flies = makeFireflies(scene, S.low); S.flyN = 0;
 
   // --- แฮ็คส์โก้ (มาสคอต) ---
   S.mascot = mascotModels ? makeMascot(ctx, mascotModels) : null;
+  S.flock = mascotModels ? makeFlock(ctx, mascotModels.flyM) : null;                    // นกกกบินวนเหนือเวที กระพือปีกตามบีต
 
   // --- ปุ่ม/เริ่มวิ่ง ---
   q('.fsSkip').hidden = false; q('.fsSkip').addEventListener('click', () => endShow(true));
@@ -339,6 +371,50 @@ function makeMascot(ctx, { flyM, perchM }) {
   };
 }
 
+// ---------- วงน้ำกระเพื่อม (ช้างเล่นน้ำ) ----------
+function makeRipples(scene) {
+  const list = [], geo = new THREE.RingGeometry(0.82, 1, 40);
+  return {
+    add(pos, k) {
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xd6f2ff, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }));
+      m.rotation.x = -Math.PI / 2; m.position.set(pos.x, 0.02, pos.z); scene.add(m); list.push({ m, age: 0, k });
+      while (list.length > 12) { const o = list.shift(); scene.remove(o.m); o.m.material.dispose(); }
+    },
+    update(dt) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        const r = list[i]; r.age += dt; r.m.scale.setScalar(r.k * (0.4 + r.age * 1.7)); r.m.material.opacity = Math.max(0, 0.6 - r.age * 0.7);
+        if (r.age > 0.9) { scene.remove(r.m); r.m.material.dispose(); list.splice(i, 1); }
+      }
+    },
+  };
+}
+
+// ---------- นกกกบินวนเหนือเวที (กระพือปีก 1 ครั้งต่อบีต) ----------
+function makeFlock(ctx, flyM) {
+  const style = S.style, def = ctx.ANIMALS.hornbill.styles[style], K = 0.75, N = S.low ? 2 : 3, birds = [], wp = (def.fly && def.fly.wings && def.fly.wings.params) || {};
+  const c = S.atZ0(0.5, 0.3), dummy = new THREE.Object3D();
+  for (let i = 0; i < N; i++) {
+    const inst = flyM.clone(true); ctx.deinterleave(inst);
+    const wings = new WingFlapper(inst, wp), fix = new THREE.Group(); fix.quaternion.copy(wings.forwardFix()); fix.add(inst);
+    const g = new THREE.Group(), pitch = new THREE.Group(), bob = new THREE.Group(); bob.add(fix); pitch.add(bob); g.add(pitch); g.scale.setScalar(0.001); g.visible = false; S.scene.add(g);
+    birds.push({ wings, g, pitch, bob, inst, ph: i * 2.1 });
+  }
+  const at = (th) => new THREE.Vector3(c.x + Math.cos(th) * 1.05, c.y + Math.sin(th * 2) * 0.3, c.z + Math.sin(th) * 1.3 - 0.2);
+  return {
+    update(dt, t, bt) {
+      const on = t > TL.intro + 3 && t < TL.end - 3, fade = sm((t - TL.intro - 3) / 1.5) * (1 - sm((t - (TL.end - 5)) / 2));
+      for (const b of birds) {
+        b.g.visible = on && fade > 0.01; if (!b.g.visible) continue;
+        const th = t * 0.5 + b.ph, p = at(th), q = at(th + 0.06);
+        b.g.position.copy(p); dummy.position.copy(p); dummy.lookAt(q); b.g.quaternion.copy(dummy.quaternion);
+        b.pitch.rotation.z = -0.4 * Math.cos(th);                                          // เอียงปีกตามทางโค้ง
+        b.wings.mode = 'flap'; b.wings.freqMul = (snd.bpm() / 60) / 2.4; b.wings.update(dt); b.bob.position.y = b.wings.bob * b.inst.scale.x;
+        b.g.scale.setScalar(K * fade);
+      }
+    },
+  };
+}
+
 // ---------- พลุใบไม้ (2D) ----------
 function leafPath(g, s) { g.beginPath(); g.moveTo(0, -s); g.quadraticCurveTo(s * 0.8, -s * 0.2, 0, s); g.quadraticCurveTo(-s * 0.8, -s * 0.2, 0, -s); g.closePath(); }
 function fireLeaves() {
@@ -364,6 +440,8 @@ function loop(now) {
   const newBeat = bt.index !== S.lastIdx; S.lastIdx = bt.index;
   S.flies.update(t); S.drops.update(dt); S.flies.pts.material.size = 0.16 * (1 + 0.45 * Math.abs(Math.sin(bt.phase * Math.PI)));      // หิ่งห้อยพองตามบีต
   if (S.mascot) S.mascot.update(dt, t);
+  if (S.flock) S.flock.update(dt, t, bt);
+  S.ripples.update(dt);
   // บอลลูนมาสคอต
   const bal = q('.fsBalloon'), mp = S.mascot && S.mascot.perchP;
   const say = t > 4.2 && t < 8.6 ? 'เก่งมากเลย นักสำรวจ!' : (t > TL.smile && t < TL.count + 0.3 ? 'ยิ้มนะ!' : '');
@@ -382,7 +460,7 @@ function loop(now) {
       }
       if (a.shadow) a.shadow.position.set(a.holder.position.x, 0.01, a.holder.position.z);
       a.update(dt, t);
-      if (a.posed || (a.selfWalk && t > a.t0 + 2.5)) dance(a, bt);                  // ถึงที่แล้ว → เต้นตามเพลง
+      if (a.posed || (a.selfWalk && t > a.t0 + 1.0)) { dance(a, bt); if (a.choreo) a.choreo(bt, t, dt, newBeat); }      // ถึงที่แล้ว → เต้นตามเพลง + ท่าประจำตัว
     }
     labelAt(a, t);
   }
@@ -397,7 +475,7 @@ function loop(now) {
       if (t > TL.animals + 2 && !c.posed) { c.posed = true; c.pose(); }
       if (t > TL.calves - 0.2 && c.ele.mode === 'water') c.ele.setMode('manual');
       c.update(dt);
-      if (k >= 1) dance(c, bt);
+      if (k >= 1) { dance(c, bt); if (c.choreo) c.choreo(bt, t, dt, newBeat); }
     }
   }
   // พลุใบไม้ (25–32) + ตัวคน/เฟรมถ่าย (32–40) บน canvas 2D
