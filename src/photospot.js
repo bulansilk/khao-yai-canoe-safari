@@ -389,3 +389,48 @@ export function openPhotoSpot(sceneId) {
   root.hidden = false;
   window.dispatchEvent(new CustomEvent('kyc:selfie', { detail: 'open' }));        // main.js ปล่อยกล้องหลังชั่วคราว (iPhone เปิดสองกล้องพร้อมกันไม่ได้)
 }
+
+// ---------- ชุดเครื่องมือตัดตัวคนสำหรับโชว์อำลา (finaleShow.js) ----------
+// ใช้มาสก์/ชั้นตัวคน/ขั้วมาสก์ชุดเดียวกับหน้าถ่ายรูปกับฉาก แต่ไม่มีหน้าจอของตัวเอง: start() เปิดกล้องหน้า → step() ทุกเฟรม → draw() วางตัวคนลง canvas ใดๆ → stop()
+//   ใช้โทนสีของฉาก 'finale' ตามสไตล์ที่ส่งเข้ามา · ห้ามใช้พร้อมกับหน้าถ่ายรูปกับฉาก (ใช้ module state ร่วมกัน; โชว์อำลาเปิดตอนหน้านั้นปิดอยู่เสมอ)
+export const selfie = (() => {
+  let v = null, st = null;
+  return {
+    get live() { return !!v; },
+    async start(styleName) {
+      sceneIdx = Math.max(0, SPOT_SCENES.findIndex((q) => q.id === 'finale')); style = styleName === 'real' ? 'real' : 'cute';
+      maskState.bb = null; maskState.ok = false; maskState.vote = 0; lastT = -1;
+      v = document.createElement('video'); v.playsInline = true; v.muted = true; v.autoplay = true; v.setAttribute('playsinline', '');
+      Object.assign(v.style, { position: 'fixed', left: '0', top: '0', width: '2px', height: '2px', opacity: '0.01', pointerEvents: 'none' });
+      document.body.append(v);
+      const segP = loadSegmenter();
+      try {
+        st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 1280 } }, audio: false });
+        v.srcObject = st; await v.play();
+      } catch (e) { console.error(e); this.stop(); return false; }
+      const s = await segP; if (s) await setSegMode('VIDEO');
+      return true;
+    },
+    step() {                                                  // คืน true เมื่อมีชั้นตัวคนพร้อมวาด
+      if (!v || v.readyState < 2 || !v.videoWidth) return false;
+      if (seg && segMode === 'VIDEO') {
+        if (v.currentTime !== lastT) { lastT = v.currentTime; try { seg.segmentForVideo(v, performance.now(), onResult); } catch (e) { console.error(e); seg = null; segFail = true; fallbackMask(); } }
+      } else if (!maskState.ok) fallbackMask();
+      if (!maskState.ok) return false;
+      buildPerson(v, v.videoWidth, v.videoHeight); return true;
+    },
+    // วางตัวคนลง g (ขนาด w×h): ฐานตัวที่ base (สัดส่วนความสูง), ขนาด scale (1 = ความสูงเฟรมวิดีโอ ≈ 62% ของภาพ), เลื่อนด้วย offX/offY (px)
+    draw(g2, w, h, o = {}) {
+      if (!maskState.ok || !pers.tw || !maskState.bb) return false;
+      const bb = maskState.bb, S = (0.62 * h / pers.th) * (o.scale ?? 0.6);
+      const baseY = bb.maxY > 0.96 ? Math.max(o.base ?? 0.95, 1.02) : (o.base ?? 0.95);
+      const tx = w * 0.5 + (o.offX || 0), ty = h * baseY + (o.offY || 0), ax = (bb.minX + bb.maxX) / 2 * pers.tw, ay = bb.maxY * pers.th, bw = (bb.maxX - bb.minX) * pers.tw * S;
+      g2.save(); g2.translate(tx, ty); g2.scale(1, 0.16);
+      const gr = g2.createRadialGradient(0, 0, 0, 0, 0, Math.max(bw * 0.55, 40)); gr.addColorStop(0, 'rgba(0,0,0,.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g2.fillStyle = gr; g2.beginPath(); g2.arc(0, 0, Math.max(bw * 0.55, 40), 0, Math.PI * 2); g2.fill(); g2.restore();
+      g2.save(); g2.translate(tx, ty); g2.scale(-S, S); g2.drawImage(pers.canvas, -ax, -ay); g2.restore();          // กลับซ้ายขวาเหมือนส่องกระจก
+      return true;
+    },
+    stop() { if (st) { st.getTracks().forEach((t) => t.stop()); st = null; } if (v) { v.srcObject = null; v.remove(); v = null; } },
+  };
+})();

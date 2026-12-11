@@ -99,7 +99,18 @@
       ],
       "chance": 0.05,
       "_todo": "ใส่พิกัดจริง — สัตว์ลับจุดที่ 9 (หมุดที่ 8 \"?\" บนแผนที่เส้นทาง) ; hours = ช่วงเช้าที่ชะนีร้อง/โหน (06:00–10:00), chance = โอกาสปรากฏต่อครั้ง (จุดลับ ~5%) ; ต้องมีกิ่งไม้ยื่นเหนือน้ำที่ถ่ายจากเรือได้"
+    },
+    {
+      "id": "pier_finish",
+      "name": "ท่าเรือปลายทาง (โชว์อำลา)",
+      "type": "finale",
+      "lat": null,
+      "lng": null,
+      "radius": 40,
+      "approachRadius": 120,
+      "approachMessage": "ใกล้ถึงท่าเรือแล้ว เตรียมดูโชว์อำลานะ",
+      "_todo": "ใส่พิกัดท่าเรือปลายทาง — เมื่อผู้เล่นเข้ารัศมีนี้ เกมเปิด \"โชว์อำลา\" อัตโนมัติ (เล่นซ้ำได้จากปุ่ม จบทริป ในหน้าแผนที่)"
     }
   ],
-  "_fields": "id, name, lat, lng, radius (ม. ค่าเริ่มต้น 30), approachRadius (ม. ค่าเริ่มต้น 120), approachMessage, animal (gaur | deer) หรือ scene (elephant_banana | elephant_play | takong_log | tiger_secret | macaque_family | gibbon_secret), fleeRadius (ม. เฉพาะ takong_log ค่าเริ่มต้น 8), hours: [เริ่ม,สิ้นสุด) ชั่วโมงที่จุดทำงาน, chance: โอกาสปรากฏ 0–1 (จุดลับ), type: \"strait\" = เขตช่องแคบ (ปิดกล้อง + เตือน)"
+  "_fields": "id, name, lat, lng, radius (ม. ค่าเริ่มต้น 30), approachRadius (ม. ค่าเริ่มต้น 120), approachMessage, animal (gaur | deer) หรือ scene (elephant_banana | elephant_play | takong_log | tiger_secret | macaque_family | gibbon_secret), fleeRadius (ม. เฉพาะ takong_log ค่าเริ่มต้น 8), hours: [เริ่ม,สิ้นสุด) ชั่วโมงที่จุดทำงาน, chance: โอกาสปรากฏ 0–1 (จุดลับ), type: \"strait\" = เขตช่องแคบ (ปิดกล้อง + เตือน), type: \"finale\" = ท่าเรือปลายทาง (เปิดโชว์อำลา)"
 }

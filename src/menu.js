@@ -3,7 +3,6 @@
 import { openGuide, initGuide } from './guide.js';
 import { initTrip, openMap, closeTrip } from './trip.js';
 import { openPhotoSpot } from './photospot.js';
-import { initFinale } from './finale.js';
 import { REWARDS, ZONE_ITEMS, STAMPS, uiUrl, has, countOf } from './collection.js';
 
 const $ = (id) => document.getElementById(id);
@@ -37,7 +36,7 @@ const open = (page, render) => { render(); $(page).hidden = false; };
 
 export function initMenu() {
   $('openItems').addEventListener('click', () => open('pageItems', renderItems));
-  initGuide(); initTrip(); initFinale();
+  initGuide(); initTrip();
   $('openMap').addEventListener('click', openMap);
   $('openSpot').addEventListener('click', openPhotoSpot);
   $('openGuide').addEventListener('click', openGuide);

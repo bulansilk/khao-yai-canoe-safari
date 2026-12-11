@@ -41,7 +41,7 @@ export function recordShot(id, img, stars, rare) {
   const first = !old;
   const oldScore = old ? (old.rare ? 10 : 0) + old.stars : -1;
   const better = score >= oldScore;
-  d[id] = { img: better ? img : old.img, stars: better ? stars : old.stars, rare: better ? !!rare : old.rare, count: (old ? old.count : 0) + 1, time: Date.now() };
+  d[id] = { img: better ? img : old.img, stars: better ? stars : old.stars, rare: better ? !!rare : old.rare, count: (old ? old.count : 0) + 1, time: Date.now(), first: old ? (old.first || old.time) : Date.now() };   // first = ครั้งแรกที่พบ (โชว์อำลาเรียงสัตว์ตามลำดับนี้)
   save(d);
   return first;
 }

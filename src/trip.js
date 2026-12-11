@@ -104,6 +104,16 @@ async function drawPostcard(canvas) {
 async function drawCertificate(canvas) {
   await fonts(); const t = await template('certificate'); canvas.width = t.naturalWidth; canvas.height = t.naturalHeight;
   const g = canvas.getContext('2d'); g.drawImage(t, 0, 0); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  const spot = await latestPhoto();                      // รูปหมู่จากโชว์อำลา (scene 'finale') → โพลารอยด์เอียงเล็กน้อยด้านขวาของใบประกาศ
+  if (spot && spot.scene === 'finale') {
+    const url = URL.createObjectURL(spot.blob);
+    try {
+      const im = await loadImage(url), pw = 132, ph = 218, ix = 7, iy = 7, k = Math.max((pw - 2 * ix) / im.naturalWidth, (ph - 2 * iy - 16) / im.naturalHeight);
+      g.save(); g.translate(952, 388); g.rotate(0.09); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 10; g.shadowOffsetY = 4; g.fillStyle = '#fffaf0'; g.fillRect(-pw / 2, -ph / 2, pw, ph); g.shadowColor = 'transparent';
+      g.beginPath(); g.rect(-pw / 2 + ix, -ph / 2 + iy, pw - 2 * ix, ph - 2 * iy - 16); g.clip();
+      const dw = im.naturalWidth * k, dh = im.naturalHeight * k; g.drawImage(im, -dw / 2, -ph / 2 + iy + (ph - 2 * iy - 16) - dh, dw, dh); g.restore();
+    } finally { URL.revokeObjectURL(url); }
+  }
   g.lineJoin = 'round'; fitText(g, 'ใบประกาศนียบัตร', 380, 46); g.lineWidth = 6; g.strokeStyle = '#4a2a10'; g.strokeText('ใบประกาศนียบัตร', 600, 212); g.fillStyle = '#fbe7b5'; g.fillText('ใบประกาศนียบัตร', 600, 212);
   g.fillStyle = '#6b4a2a'; fitText(g, 'ขอมอบให้', 300, 30, 600, '"Noto Sans Thai", sans-serif'); g.fillText('ขอมอบให้', 600, 350);
   g.fillStyle = '#4a2a10'; fitText(g, nameOr(), 540, 64); g.fillText(nameOr(), 600, 418);

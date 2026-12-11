@@ -14,6 +14,7 @@ import { createScenes } from './elephantScenes.js';
 import { createTakongScene } from './takongScene.js';
 import { createTigerScene } from './tigerScene.js';
 import { createGibbonScene } from './gibbonScene.js';
+import { startFinaleShow, isFinaleRunning } from './finaleShow.js';
 import { initMenu, setMenuVisible } from './menu.js';
 import { openDecorate } from './decorate.js';
 import { collectAll, clearAll } from './collection.js';
@@ -33,11 +34,18 @@ const gpsChip = $('gps'), arrive = $('arrive'), styleSwitch = $('styleSwitch'), 
 initMenu();
 // "ถ่ายรูปกับฉาก" ใช้กล้องหน้า — iPhone เปิดกล้องหน้ากับกล้องหลังพร้อมกันไม่ได้ จึงปล่อยกล้องหลังของเกมตอนเข้าหน้านั้น แล้วเปิดคืนตอนออก
 {
-  let released = false;
+  let released = false, pausedHere = false;
   window.addEventListener('kyc:selfie', async (e) => {
-    if (e.detail === 'open') { const s = video.srcObject; if (s) { s.getTracks().forEach((t) => t.stop()); video.srcObject = null; released = true; } }
-    else if (e.detail === 'close' && released) { released = false; try { await startCamera(); } catch { showToast('เปิดกล้องหลังไม่สำเร็จ ลองกดวางนกใหม่หรือรีเฟรชหน้านะ'); } }
+    if (e.detail === 'open') {
+      const s = video.srcObject; if (s) { s.getTracks().forEach((t) => t.stop()); video.srcObject = null; released = true; }
+      if (!paused) { paused = true; pausedHere = true; }                      // พักวงวาดของเกม (ประหยัดเครื่องตอนอยู่หน้าถ่ายรูป/โชว์อำลา)
+    } else if (e.detail === 'close') {
+      if (pausedHere) { pausedHere = false; if (!straitOn) paused = false; }
+      if (released) { released = false; try { await startCamera(); } catch { showToast('เปิดกล้องหลังไม่สำเร็จ ลองกดวางนกใหม่หรือรีเฟรชหน้านะ'); } }
+    }
   });
+  // โชว์อำลา (finaleShow.js): เริ่มจากอีเวนต์ 'kyc:finale' (เช็กอินจุด type:'finale' / ปุ่ม "จบทริป" / ปุ่มทดสอบ)
+  window.addEventListener('kyc:finale', () => { if (!isFinaleRunning()) startFinaleShow({ ANIMALS, getStyle: () => style, loadModel, deinterleave, disposeModel, createShadow, releaseCache: sceneCtx.releaseCache }); });
 }
 readTestPointFromUrl();
 
@@ -402,7 +410,7 @@ async function beginGps(audio) {
       }
     },
     onApproach: (c) => handleApproach(c, audio),
-    onEnter: (c) => (c.type === 'strait' ? enterStrait(c, audio) : handleArrive(c, audio)),
+    onEnter: (c) => (c.type === 'strait' ? enterStrait(c, audio) : c.type === 'finale' ? window.dispatchEvent(new CustomEvent('kyc:finale')) : handleArrive(c, audio)),
     onExit: (c) => { if (c.type === 'strait') exitStrait(); else { hideGaur(); if (scenes) scenes.hide(); } },
   });
 }
