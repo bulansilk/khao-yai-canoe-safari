@@ -8,7 +8,7 @@ function readArray(src, name) {                       // ดึงอาร์�
   if (!m) throw new Error('หา ' + name + ' ใน collection.js ไม่เจอ');
   return new Function('return ' + m[1])();
 }
-(async () => {
+async function seed() {
   const cps = JSON.parse(fs.readFileSync(path.join(root, 'public/data/checkpoints.json'), 'utf8')).checkpoints;
   await pool.query(`INSERT INTO zones(zone_id,name,sort_no,status) VALUES('kaoyai_1','เขาใหญ่ — โซนแคนู',1,'open') ON CONFLICT DO NOTHING`);
   let n = 0;
@@ -24,5 +24,7 @@ function readArray(src, name) {                       // ดึงอาร์�
       m += (await pool.query('INSERT INTO items(kind,item_id,sort_no,data) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING', [kind, id, i, data])).rowCount;
     }
   }
-  console.log(`seed: จุดใหม่ ${n}, ไอเทมใหม่ ${m}`); process.exit(0);
-})();
+  console.log(`seed: จุดใหม่ ${n}, ไอเทมใหม่ ${m}`);
+}
+module.exports = { seed };
+if (require.main === module) seed().then(() => process.exit(0), (e) => { console.error(e); process.exit(1); });

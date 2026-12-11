@@ -43,4 +43,5 @@ if (fs.existsSync(adminDist)) { app.use('/admin', express.static(adminDist)); ap
 
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'server_error' }); });
 const port = process.env.PORT || 4000;
+require('./bootstrap')().catch((e) => console.error('[bootstrap] ล้มเหลว:', e.message));
 module.exports = app.listen(port, () => console.log(`KYC admin API on :${port}`));
