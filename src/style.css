@@ -294,3 +294,5 @@ button.plank:active { transform: translateY(3px) scale(.97); filter: drop-shadow
 .fsResult { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-3deg); z-index: 5; width: 62%; padding: 8px 8px 4px; background: #fff; border-radius: 6px; box-shadow: 0 10px 30px rgba(0, 0, 0, .6); animation: fsPop2 .5s ease-out both; text-align: center; }
 .fsResult img { width: 100%; display: block; border-radius: 3px; } .fsResult p { margin: 4px 0 0; color: #5a3a22; font: 600 .85rem Mitr, sans-serif; }
 @keyframes fsPop2 { from { opacity: 0; transform: translate(-50%, -40%) rotate(-12deg) scale(.7); } to { opacity: 1; } }
+.fsCard .fsSnd { color: #b13a2f; font-size: .85rem; }
+.fsCard .fsSnd { color: #b13a2f; font-size: .85rem; }

@@ -5,11 +5,27 @@ const BASE = import.meta.env.BASE_URL;
 let ctx = null, master = null, musicNodes = null;
 const buffers = {};                                   // ชื่อ → AudioBuffer | null (ไม่มีไฟล์)
 
+// iPhone: เสียง WebAudio ถูกปิดเงียบเมื่อสวิตช์โหมดเงียบข้างเครื่องเปิดอยู่ (ต่างจากวิดีโอ/เพลงทั่วไป) — ให้เบราว์เซอร์ใช้เซสชันเสียงแบบ "เล่นเพลง" แทน:
+//   (1) navigator.audioSession.type = 'playback' (Safari 16.4+)  (2) เล่นเสียงเงียบวนซ้ำด้วย <audio> (วิธีสำรองสำหรับรุ่นเก่า) — ต้องเรียกในจังหวะที่ผู้เล่นแตะ
+const SILENT_WAV = 'data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+let silent = null;
+export function playbackSession() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* ข้าม */ }
+  try { if (!silent) { silent = new Audio(SILENT_WAV); silent.loop = true; } silent.play().catch(() => {}); } catch { /* ข้าม */ }
+}
+export function releaseSession() { try { if (silent) silent.pause(); if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch { /* ข้าม */ } }
+export const state = () => (ctx ? ctx.state : 'none');
+
 export function unlock() {
+  playbackSession();
   try {
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state === 'suspended') ctx.resume();
-    if (!master) { master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination); }
+    if (!master) {
+      master = ctx.createGain(); master.gain.value = 1.0;
+      const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 6;          // กันเสียงแตกเมื่อหลายเสียงซ้อนกัน
+      master.connect(comp); comp.connect(ctx.destination);
+    }
   } catch { ctx = null; }
   return !!ctx;
 }
@@ -28,19 +44,20 @@ function playFile(name, vol = 1) {
   const b = buffers[name]; if (!b || !ctx) return false;
   const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = vol; s.connect(g); g.connect(master); s.start(); return true;
 }
-function noise(dur, filterType, f0, f1, vol, q = 1) {
+const LOUD = 2.4;                                    // เสียงสังเคราะห์ตั้งไว้เบา ฟังบนลำโพงมือถือแทบไม่ได้ยิน → คูณขึ้น (มีคอมเพรสเซอร์กันแตก)
+function noise(dur, filterType, f0, f1, vol, q = 1, dest = null, at = 0) {
   const n = Math.floor(ctx.sampleRate * dur), buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
-  const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = ctx.currentTime;
+  const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), t = at || ctx.currentTime;
   src.buffer = buf; f.type = filterType; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
-  g.gain.value = vol; src.connect(f); f.connect(g); g.connect(master); src.start(t);
+  g.gain.value = vol * LOUD; src.connect(f); f.connect(g); g.connect(dest || master); src.start(t);
 }
-function tone(type, f0, f1, dur, vol, delay = 0, vib = 0) {
+function tone(type, f0, f1, dur, vol, delay = 0, vib = 0, dest = null) {
   const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.06, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * LOUD, t + Math.min(0.06, dur * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   if (vib) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 7; lg.gain.value = vib; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur); }
-  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+  o.connect(g); g.connect(dest || master); o.start(t); o.stop(t + dur + 0.05);
 }
 
 // เสียงประจำตัวสัตว์ (ประมาณด้วยโทนสังเคราะห์ ให้ได้อารมณ์ ไม่ใช่เสียงจริง)
@@ -71,24 +88,56 @@ export function shutter() {
 }
 export function pop() { if (ctx) tone('sine', 700, 1100, 0.08, 0.1); }                                 // เสียงบอลลูนคำพูด
 
-// เพลงเบาๆ: คอร์ด C–Am–F–G วนช้าๆ + โน้ตอาร์เปจจิโอเบาๆ (เป็นเพลงเรียบง่ายที่สร้างด้วยโค้ด ไม่ใช่ทำนองต้นฉบับ)
+// ---------- เพลง + นาฬิกาจังหวะ ----------
+// เพลงสังเคราะห์ 96 BPM: เบสคอร์ด C–Am–F–G + อาร์เปจจิโอ + กลองเบาๆ (บีต 1 และ 3) + ชูเกอร์ทุกครึ่งบีต — ตั้งเวลาโน้ตแม่นด้วยเวลาของ AudioContext
+//   beat() ให้จังหวะแก่ภาพ: { phase 0–1 ในบีตปัจจุบัน, index บีตที่เท่าไร, level ความดังเพลง 0–1 } → สัตว์ในโชว์กระโดด/โยกตามบีต
+//   ถ้ามีไฟล์ music.mp3 จริง: ไม่รู้จังหวะ → ตรวจหาจังหวะจากพลังเสียง (ขอบความดังพุ่ง) แล้วประมาณช่วงห่างบีตเอง
+const BPM = 96, BEAT = 60 / BPM;
+let musicBus = null, analyser = null, musicStart = 0, schedTimer = 0, fileMusic = false;
+const lvBuf = new Float32Array(512);
+function musicLevel() {
+  if (!analyser) return 0; analyser.getFloatTimeDomainData(lvBuf);
+  let sum = 0; for (let i = 0; i < lvBuf.length; i++) sum += lvBuf[i] * lvBuf[i];
+  return Math.min(1, Math.sqrt(sum / lvBuf.length) * 5);
+}
+const onset = { avg: 0.05, last: 0, interval: 0.6, idx: 0 };
+export function beat() {
+  const lv = musicLevel();
+  if (fileMusic) {                                                       // ไฟล์เพลงจริง: ตรวจหาจังหวะจากพลังเสียง
+    const now = performance.now() / 1000;
+    onset.avg += (lv - onset.avg) * 0.04;
+    if (lv > onset.avg * 1.35 && lv > 0.05 && now - onset.last > 0.28) { if (onset.last) onset.interval += ((now - onset.last) - onset.interval) * 0.2; onset.last = now; onset.idx++; }
+    const phase = Math.min(1, (now - onset.last) / Math.max(0.3, Math.min(1.1, onset.interval)));
+    return { phase, index: onset.idx, level: lv };
+  }
+  const t = musicStart ? ctx.currentTime - musicStart : performance.now() / 1000;   // ยังไม่มีเสียง/ไม่มี AudioContext → ใช้นาฬิกาเวลาแทน ให้สัตว์ยังขยับตามจังหวะเดียวกัน
+  const b = Math.max(0, t) / BEAT;
+  return { phase: b - Math.floor(b), index: Math.floor(b), level: lv };
+}
+export const bpm = () => BPM;
+const CHORDS = [[261.6, 329.6, 392], [220, 261.6, 329.6], [174.6, 220, 261.6], [196, 246.9, 293.7]];
+function scheduleBeat(i) {
+  const t = musicStart + i * BEAT, d = t - ctx.currentTime, ch = CHORDS[Math.floor(i / 4) % 4], step = i % 4, dst = musicBus;
+  tone('triangle', ch[(i * 2) % 3] * (step % 2 ? 2 : 1), ch[(i * 2) % 3] * (step % 2 ? 2 : 1), BEAT * 1.3, 0.2, d, 0, dst);        // อาร์เปจจิโอ
+  tone('triangle', ch[(i * 2 + 1) % 3] * 2, ch[(i * 2 + 1) % 3] * 2, BEAT * 0.8, 0.1, d + BEAT / 2, 0, dst);                          // โน้ตครึ่งบีต
+  if (step % 2 === 0) { tone('sine', 150, 48, 0.16, 0.5, d, 0, dst); tone('triangle', ch[0] / 2, ch[0] / 2, BEAT * 1.7, 0.3, d, 0, dst); }   // กลองใหญ่ + เบส
+  noise(0.04, 'highpass', 6500, 6000, 0.07, 1, dst, t); noise(0.04, 'highpass', 6500, 6000, 0.05, 1, dst, t + BEAT / 2);               // ชูเกอร์
+  if (step === 0) for (const f of ch) tone('sine', f / 2, f / 2, BEAT * 4, 0.1, d, 0, dst);                                           // แพดคอร์ด
+}
 export function startMusic() {
   if (!ctx || musicNodes) return;
+  musicBus = ctx.createGain(); musicBus.gain.value = 0.0001; musicBus.gain.linearRampToValueAtTime(0.7, ctx.currentTime + 2.5); musicBus.connect(master);
+  analyser = ctx.createAnalyser(); analyser.fftSize = 1024; musicBus.connect(analyser);
   fileFor('music').then((b) => {
-    if (b) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0.25; s.connect(g); g.connect(master); s.start(); musicNodes = { stop: () => { try { s.stop(); } catch { /* ข้าม */ } } }; return; }
-    const out = ctx.createGain(); out.gain.value = 0.0001; out.gain.linearRampToValueAtTime(0.1, ctx.currentTime + 3); out.connect(master);
-    const chords = [[261.6, 329.6, 392], [220, 261.6, 329.6], [174.6, 220, 261.6], [196, 246.9, 293.7]], bar = 3.2;
-    let stopped = false, step = 0;
-    const play = () => {
-      if (stopped) return; const t = ctx.currentTime, ch = chords[Math.floor(step / 4) % chords.length], note = ch[step % 3] * (step % 4 === 3 ? 2 : 1);
-      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = note;
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + bar / 4 * 1.8);
-      o.connect(g); g.connect(out); o.start(t); o.stop(t + bar / 4 * 2);
-      if (step % 4 === 0) for (const f of ch) { const p = ctx.createOscillator(), pg = ctx.createGain(); p.type = 'sine'; p.frequency.value = f / 2; pg.gain.setValueAtTime(0.0001, t); pg.gain.linearRampToValueAtTime(0.35, t + 0.6); pg.gain.linearRampToValueAtTime(0.0001, t + bar); p.connect(pg); pg.connect(out); p.start(t); p.stop(t + bar + 0.1); }
-      step++; setTimeout(play, bar / 4 * 1000);
-    };
-    play();
-    musicNodes = { stop: () => { stopped = true; try { out.gain.cancelScheduledValues(ctx.currentTime); out.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 1); } catch { /* ข้าม */ } } };
+    if (musicNodes) return;
+    if (b) {                                                                                   // ไฟล์เพลงจริง
+      fileMusic = true; const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(musicBus); s.start();
+      musicNodes = { stop: () => { try { s.stop(); } catch { /* ข้าม */ } } }; return;
+    }
+    musicStart = ctx.currentTime + 0.15; let next = 0;
+    const pump = () => { while (musicStart + next * BEAT < ctx.currentTime + 0.4) { scheduleBeat(next); next++; } };
+    pump(); schedTimer = setInterval(pump, 120);
+    musicNodes = { stop: () => { clearInterval(schedTimer); try { musicBus.gain.cancelScheduledValues(ctx.currentTime); musicBus.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 1); } catch { /* ข้าม */ } } };
   });
 }
-export function stopMusic() { if (musicNodes) { musicNodes.stop(); musicNodes = null; } }
+export function stopMusic() { if (musicNodes) { musicNodes.stop(); musicNodes = null; } musicStart = 0; fileMusic = false; setTimeout(releaseSession, 1200); }

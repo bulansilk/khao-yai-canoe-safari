@@ -5,6 +5,7 @@
 //   ภาพที่ถ่ายเก็บใน IndexedDB (photodb.js) ให้หน้าสรุปทริปและโปสการ์ดใช้ · ฉากโชว์อำลา (finale_show_*) เป็นฉากที่ 9 + ใช้เป็นพื้นหน้าจบทริป (finale.js)
 import { addPhoto } from './photodb.js';
 import { has } from './collection.js';
+import { playbackSession, releaseSession } from './finaleAudio.js';
 import { openDecorate } from './decorate.js';
 import { shareBlob, downloadBlob, loadImage, drawCover } from './share.js';
 
@@ -288,6 +289,7 @@ let lastBlob = null, lastUrl = '';
 async function shoot() {
   if (busy) return; busy = true; $('spotShutter').disabled = true;
   try {
+    playbackSession();                                                  // iPhone: ให้เสียงชัตเตอร์ดังแม้เปิดโหมดเงียบ (ต้องเรียกตอนแตะ)
     try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); await actx.resume(); } catch { /* ข้าม */ }   // ปลดล็อกเสียงด้วยการแตะ
     const cd = $('spotCount'); cd.hidden = false;
     for (const n of [3, 2, 1]) { cd.textContent = n; cd.classList.remove('tick'); void cd.offsetWidth; cd.classList.add('tick'); await sleep(1000); }
@@ -301,7 +303,7 @@ async function shoot() {
     addPhoto(blob, { scene: SPOT_SCENES[sceneIdx].id, style });          // เก็บในเครื่อง (ไม่รอ)
     $('spotShot').src = lastUrl;
     await sleep(350); fl.hidden = true;
-    setView('result');
+    setView('result'); setTimeout(releaseSession, 800);
   } catch (e) { console.error(e); status('ถ่ายภาพไม่สำเร็จ ลองใหม่นะ'); }
   finally { busy = false; $('spotShutter').disabled = false; $('spotCount').hidden = true; }
 }

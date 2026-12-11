@@ -25,6 +25,21 @@ const TL = { intro: 5, animals: 25, calves: 32, smile: 32.5, count: 33.5, shoot:
 const SLOTS = [[0.2, 0.82], [0.8, 0.82], [0.4, 0.82], [0.6, 0.82], [0.24, 0.7], [0.76, 0.7], [0.42, 0.7], [0.58, 0.7]];   // ตำแหน่งเท้าบนจอ (x,y สัดส่วน) ตามลำดับที่สัตว์มาถึง
 const ORDER_GAP = 2.35, WALK = 1.5, SHOW_FP = 0.5;                                                          // เว้นระหว่างตัว / เวลาเดินเข้า / ความกว้างเป้าหมายต่อตัว (หน่วยโลก)
 const NAMES = Object.fromEntries(SPECIES.map((s) => [s.id, s.name]));
+// ท่าเต้นตามจังหวะเพลง (snd.beat): hop = กระโดดสูงแค่ไหน (เทียบความสูงตัว) · sway = โยกซ้ายขวาสลับทุกบีต (rad) · squash = บีบตัวตอนลงพื้น · wiggle = เอียงหน้าหลัง
+const DANCE = {
+  elephant: { hop: 0.5, sway: 0.1, squash: 0.05 }, calf: { hop: 1.1, sway: 0.14, squash: 0.07 }, gaur: { hop: 0.6, sway: 0.07, squash: 0.05 },
+  deer: { hop: 1.3, sway: 0.1, squash: 0.06 }, tiger: { hop: 0.9, sway: 0.12, squash: 0.06 }, macaque: { hop: 1.1, sway: 0.1, squash: 0.07 },
+  takong: { hop: 0.7, sway: 0.05, squash: 0.08, wiggle: 0.3 }, hornbill: { hop: 1.5, sway: 0.15, squash: 0.08 }, gibbon: { hop: 0, sway: 0, squash: 0.03 },
+};
+function dance(a, bt) {
+  const d = DANCE[a.id] || DANCE.deer, hop = Math.abs(Math.sin(bt.phase * Math.PI)), idx = bt.index + bt.phase, amp = 0.65 + 0.35 * Math.min(1, bt.level * 2.5);
+  const hh = (a.hgt || 1) * a.k;                                                  // ความสูงตัวในโลก
+  a.holder.position.y = (a.P ? a.P.y : 0) + hop * d.hop * hh * 0.16 * amp;
+  a.holder.rotation.z = Math.sin(idx * Math.PI) * d.sway * amp;                     // โยกสลับข้างทุกบีต
+  if (d.wiggle) a.holder.rotation.x = Math.sin(idx * Math.PI * 2) * d.wiggle * 0.25;
+  const sq = d.squash * (1 - hop) * amp;                                             // ตอนติดพื้น (hop ≈ 0) บีบตัวลง
+  a.holder.scale.set(a.k * (1 + sq), a.k * (1 - sq * 1.3), a.k * (1 + sq));
+}
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -54,6 +69,7 @@ function buildDom(style, found) {
     <div class="fsStart"><div class="fsCard"><b>โชว์อำลา</b>
       <p>สัตว์ที่คุณเจอตลอดทริปจะมาร่ำลาบนเวที (เจอแล้ว ${found} จาก ${SPECIES.length} ชนิด) แล้วปิดท้ายด้วยรูปหมู่กับแฮ็คส์โก้</p>
       <p class="fsPriv">ภาพของคุณประมวลผลในมือถือเท่านั้น ไม่ถูกส่งไปที่ไหน</p>
+      <p class="fsSnd">มีเสียงประกอบ — ปิดโหมดเงียบที่สวิตช์ข้างเครื่องและเพิ่มเสียงก่อนนะ</p>
       <button class="plank green" data-go="cam"><span>เริ่มโชว์ + ถ่ายรูปหมู่</span></button>
       <button class="plank orange" data-go="nocam"><span>เริ่มโชว์ (ไม่ถ่ายรูป)</span></button>
       <button class="fsLink" data-go="later">ไว้ทีหลัง</button></div></div>`;
@@ -119,6 +135,7 @@ async function buildActor(ctx, id) {
     actor.update = (dt, t) => { const tt = t - actor.t0 - WALK; inst.position.y = tt > 0 && tt < 2 ? Math.abs(Math.sin(tt * 6)) * 0.12 * (1 - tt / 2) : 0; };
   } else return null;
   holder.scale.setScalar(actor.k || 0.3);
+  actor.hgt = (def && (def.height || def.length)) || (id === 'calf' ? 1.1 : 1);
   return actor;
 }
 
@@ -129,6 +146,7 @@ export async function startFinaleShow(ctx) {
   const data = guideData();
   const foundIds = SPECIES.filter((s) => data[s.id]).sort((a, b) => (data[a.id].first || data[a.id].time) - (data[b.id].first || data[b.id].time)).map((s) => s.id);
   const hiddenIds = SPECIES.filter((s) => !data[s.id]).map((s) => s.id);
+  try { if (localStorage.getItem('kyc_debug')) window.__fs = () => S; } catch { /* ข้าม */ }      // ตัวช่วยทดสอบ (เฉพาะโหมดทดสอบ)
   S = { style, ctx, t: 0, running: false, ended: false, raf: 0, low: false, frames: 0, actors: [], extras: [], balloons: {}, foundIds, hiddenIds };
   const el = buildDom(style, foundIds.length); S.el = el;
   const q = (s) => el.querySelector(s);
@@ -234,6 +252,7 @@ async function begin(ctx) {
   snd.preload(['music', 'elephant', 'gaur', 'deer', 'tiger', 'hornbill', 'macaque', 'takong', 'gibbon', 'firework', 'shutter']).finally(() => snd.startMusic());
   S.running = true; S.t0 = performance.now(); S.last = S.t0;
   if (S.camMsg) toast('เปิดกล้องหน้าไม่ได้ ข้ามรูปหมู่ไปนะ');
+  else setTimeout(() => { if (S && S.running && snd.state() !== 'running') toast('ยังไม่มีเสียง: ปิดโหมดเงียบที่สวิตช์ข้างเครื่อง แล้วเพิ่มระดับเสียง'); }, 1200);
   S.raf = requestAnimationFrame(loop);
 }
 function toast(msg) { const b = S.q('.fsBalloon'); b.textContent = msg; b.hidden = false; b.style.left = '50%'; b.style.top = '30%'; S.toastUntil = 3; }
@@ -311,7 +330,10 @@ function makeMascot(ctx, { flyM, perchM }) {
         if (s.landed) { landedAt = t; perchHolder.visible = true; }
       }
       if (landedAt >= 0) { const k = clamp((t - landedAt) / 0.4, 0, 1); setFade(flyGroup, 1 - k); setFade(perch, k); if (k >= 1) { flyGroup.visible = false; setFade(perch, 1); } perchHolder.position.y = perchP.y + Math.max(0, Math.sin(Math.min(1, (t - landedAt) / 0.45) * Math.PI)) * 0.04; }
-      if (landedAt >= 0 && t > landedAt + 1) perch.position.y = Math.abs(Math.sin(t * 2.2)) * 0.01;
+      if (landedAt >= 0 && t > landedAt + 1 && S.bt) {                              // เกาะกิ่งแล้วโยกตัว/พองตามบีต
+        const b = S.bt, hop = Math.abs(Math.sin(b.phase * Math.PI)), idx = b.index + b.phase;
+        perchHolder.rotation.z = Math.sin(idx * Math.PI) * 0.14; perchHolder.scale.set(K * (1 + 0.05 * (1 - hop)), K * (1 - 0.06 * (1 - hop) + 0.04 * hop), K * (1 + 0.05 * (1 - hop)));
+      }
     },
     dispose() { /* โมเดลเป็นสำเนา — ล้างด้วยการ dispose scene ตอนจบ */ },
   };
@@ -338,7 +360,9 @@ function loop(now) {
   const q = S.q;
   // ฉากสว่างขึ้น
   q('.fsFade').style.opacity = String(1 - sm(t / 4));
-  S.flies.update(t); S.drops.update(dt);
+  const bt = snd.beat(); S.bt = bt;
+  const newBeat = bt.index !== S.lastIdx; S.lastIdx = bt.index;
+  S.flies.update(t); S.drops.update(dt); S.flies.pts.material.size = 0.16 * (1 + 0.45 * Math.abs(Math.sin(bt.phase * Math.PI)));      // หิ่งห้อยพองตามบีต
   if (S.mascot) S.mascot.update(dt, t);
   // บอลลูนมาสคอต
   const bal = q('.fsBalloon'), mp = S.mascot && S.mascot.perchP;
@@ -358,6 +382,7 @@ function loop(now) {
       }
       if (a.shadow) a.shadow.position.set(a.holder.position.x, 0.01, a.holder.position.z);
       a.update(dt, t);
+      if (a.posed || (a.selfWalk && t > a.t0 + 2.5)) dance(a, bt);                  // ถึงที่แล้ว → เต้นตามเพลง
     }
     labelAt(a, t);
   }
@@ -372,11 +397,12 @@ function loop(now) {
       if (t > TL.animals + 2 && !c.posed) { c.posed = true; c.pose(); }
       if (t > TL.calves - 0.2 && c.ele.mode === 'water') c.ele.setMode('manual');
       c.update(dt);
+      if (k >= 1) dance(c, bt);
     }
   }
   // พลุใบไม้ (25–32) + ตัวคน/เฟรมถ่าย (32–40) บน canvas 2D
   const g = S.fxg, W = S.fx.width, H = S.fx.height; g.clearRect(0, 0, W, H);
-  if (t >= TL.animals + 2.5 && t < TL.calves + 0.3) { S.nextFw = (S.nextFw ?? 0) - dt; if (S.nextFw <= 0) { fireLeaves(); S.nextFw = rnd(0.55, 0.95); } }
+  if (newBeat && bt.index % 2 === 0 && t >= TL.animals + 2.5 && t < TL.calves + 0.3) fireLeaves();               // พลุใบไม้ระเบิดทุก 2 บีต
   S.leaves = S.leaves || [];
   for (let i = S.leaves.length - 1; i >= 0; i--) {
     const l = S.leaves[i]; l.life -= dt * 0.7; if (l.life <= 0) { S.leaves.splice(i, 1); continue; }
