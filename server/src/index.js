@@ -12,7 +12,7 @@ if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 24) { console.err
 
 const app = express();
 app.set('trust proxy', 1); app.disable('x-powered-by');
-app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'no-referrer'); next(); });
+app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin'); next(); });
 app.use(express.json({ limit: '1mb' })); app.use(cookieParser());
 
 // config สาธารณะ — เกมบน GitHub Pages ดึงข้ามโดเมน (อ่านอย่างเดียว ไม่ใช้ cookie จึงเปิด CORS กว้างได้)
