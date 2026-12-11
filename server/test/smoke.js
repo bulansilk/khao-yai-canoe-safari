@@ -118,6 +118,23 @@ const call = async (m, p, body, hdr = {}) => {
   await pool.query("DELETE FROM config_versions WHERE true"); const up2 = await pool.query("DELETE FROM assets WHERE filename IN ($1,$2,$3) RETURNING filename", [m1.j.filename, s1.j.filename, i1.j.filename]);
   for (const x of up2.rows) { try { fs.unlinkSync(path.join(process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads'), x.filename)); } catch {} }
 
+
+  // ===== คะแนน/ภารกิจ/ตรา =====
+  cookie = ''; await call('POST', '/api/admin/auth/login', { email: 'smoke-owner@x.test', password: 'smoke-password-1' });
+  let sc = (await call('GET', '/api/admin/scoring')).j;
+  assert.equal(sc.defaults.levels.length, 5); assert(sc.defaults.missions.length >= 10); assert(sc.defaults.claims.some((c) => c.code === 'cafe'));
+  assert.equal((await call('PUT', '/api/admin/scoring', { points: { rareBonus: -5 } })).s, 400, 'แต้มติดลบต้องถูกปฏิเสธ');
+  assert.equal((await call('PUT', '/api/admin/scoring', { levels: [{ at: 0, name: 'a' }, { at: 50, name: 'b' }, { at: 50, name: 'c' }, { at: 90, name: 'd' }, { at: 99, name: 'e' }] })).s, 400, 'ระดับต้องเพิ่มขึ้นเรื่อยๆ');
+  assert.equal((await call('PUT', '/api/admin/scoring', { missions: Object.fromEntries(sc.defaults.missions.slice(0, 12).map((m) => [m.id, { enabled: false }])) })).s, 400, 'ปิดภารกิจจนเหลือ <5 ข้อต้องถูกปฏิเสธ');
+  const good = { points: { rareBonus: 70, photo: { 2: 25 }, repeat: [1, 0.4, 0] }, levels: [0, 120, 300, 500, 800].map((at, i) => ({ at, name: 'ระดับทดสอบ' + (i + 1) })), missions: { sp3: { goal: 2 }, evening: { enabled: false } }, badges: { dusk: { enabled: false } } };
+  assert.equal((await call('PUT', '/api/admin/scoring', good)).s, 200);
+  assert.equal((await call('GET', '/api/admin/scoring')).j.overrides.points.rareBonus, 70);
+  assert.equal((await call('POST', '/api/admin/publish', { note: 'คะแนน' })).s, 200);
+  const cfg2 = (await call('GET', '/api/config')).j; assert.equal(cfg2.scoring.points.rareBonus, 70); assert.equal(cfg2.scoring.levels[4].at, 800);
+  fs.writeFileSync(path.join(__dirname, 'last-config.json'), JSON.stringify(cfg2));
+  assert.equal((await call('PUT', '/api/admin/scoring', {})).s, 200, 'ส่งว่าง = ล้างกลับค่าเดิม'); assert.deepEqual((await call('GET', '/api/admin/scoring')).j.overrides, {});
+  await pool.query("DELETE FROM config_versions WHERE true");
+
   // ล้างข้อมูลทดสอบ
   await pool.query("DELETE FROM checkpoints WHERE checkpoint_id LIKE 'smoke_%'");
   await pool.query("DELETE FROM admins WHERE email LIKE 'smoke-%'");

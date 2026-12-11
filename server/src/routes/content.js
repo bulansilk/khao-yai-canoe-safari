@@ -1,4 +1,5 @@
 // สัตว์ / ไอเทม / โซน
+const path = require('path'); const { pathToFileURL } = require('url');
 const express = require('express'); const pool = require('../db'); const { requireOwner } = require('../auth');
 const DEF = require('../../data/animal-defaults.json');
 const { ID_RE } = require('../lib/config');
@@ -105,6 +106,33 @@ r.post('/items-order', async (req, res) => {                  // { kind, ids:[�
   if (JSON.stringify([...ids].sort()) !== JSON.stringify(have)) return res.status(400).json({ error: 'ids_mismatch' });
   await pool.query('UPDATE items i SET sort_no=v.n FROM (SELECT x AS id,(ord-1)::int AS n FROM unnest($2::text[]) WITH ORDINALITY t(x,ord)) v WHERE i.kind=$1 AND i.item_id=v.id', [kind, ids]);
   res.json({ ok: true });
+});
+
+// ---- คะแนน / ภารกิจ / ตรา ----
+// ตัวเลขกติกาและตัวตรวจอยู่ในโค้ดเกม (src/progress.js) ที่เดียว — เซิร์ฟเวอร์โหลดไฟล์เดียวกันมาใช้ จึงตรงกับเกมเสมอ (ต้อง deploy จากทั้ง repo)
+let PGmod = null;
+const progress = async () => (PGmod ||= await import(pathToFileURL(path.join(__dirname, '..', '..', '..', 'src', 'progress.js')).href));
+r.get('/scoring', async (req, res) => {
+  const P = await progress();
+  const { photo, ...rest } = P.SCORING;
+  const ov = (await pool.query("SELECT data FROM settings WHERE key='scoring'")).rows[0];
+  res.json({
+    defaults: {
+      points: { photo, ...rest }, levels: P.LEVELS.map((l) => ({ n: l.n, at: l.at, name: l.name })),
+      missions: P.MISSIONS.map((m) => ({ id: m.id, icon: m.icon, name: m.name, goal: m.goal, group: m.g })),
+      badges: P.BADGES.map((b) => ({ id: b.id, icon: b.icon, name: b.name, how: b.how })),
+      claims: Object.entries(P.CLAIMS).map(([code, c]) => ({ code, name: c.name, items: c.items.map((x) => x.join(':')) })),
+    },
+    overrides: ov ? ov.data : {}, gameUrl: (process.env.GAME_URL || 'https://bulansilk.github.io/khao-yai-canoe-safari/'),
+  });
+});
+r.put('/scoring', async (req, res) => {
+  const P = await progress(), v = P.validateScoring(req.body);
+  if (!v) return bad(res, 'ค่าที่ส่งมาไม่ถูกต้อง (ตัวเลขอยู่นอกช่วง ระดับไม่เรียงเพิ่ม หรือปิดภารกิจจนเหลือน้อยกว่า 5 ข้อ)');
+  const empty = !Object.values(v).some((x) => x && Object.keys(x).length);
+  if (empty) await pool.query("DELETE FROM settings WHERE key='scoring'");
+  else await pool.query(`INSERT INTO settings(key,data) VALUES('scoring',$1) ON CONFLICT(key) DO UPDATE SET data=EXCLUDED.data, updated_at=now()`, [JSON.stringify(v)]);
+  await audit(req, 'scoring.update', 'scoring', null, v); res.json({ ok: true });
 });
 
 // ---- โซน ----

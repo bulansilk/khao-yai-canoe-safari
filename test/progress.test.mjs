@@ -32,6 +32,8 @@ assert.equal(P.levelInfo().level.n, 1);
 P.startTrip(); let lv = null;
 for (const id of ['elephant', 'gaur', 'hornbill', 'macaque', 'takong', 'deer']) { const e = P.onTap(id).events; const l = e.find((x) => x.type === 'levelup'); if (l) lv = l; }
 assert(P.levelInfo().points >= 150 && lv && lv.level === 2, 'ค้นพบ 6 ชนิด = 180 แต้ม ขึ้นระดับ 2 ' + JSON.stringify(lv));
+// รูปหมู่ +20 ครั้งเดียวต่อทริป
+assert.equal(pts(P.onGroupPhoto()), 20); assert.equal(pts(P.onGroupPhoto()), 0, 'รูปหมู่ซ้ำไม่ได้แต้ม');
 // ถึงจุด + จบทริป
 for (const c of ['a', 'b', 'c']) P.onArrive(c); assert(C.has('reward', 'paddle'), 'ถึง 3 จุดได้ไม้พาย');
 assert.equal(P.onArrive('test').length, 0, 'จุดทดสอบไม่นับ'); assert.equal(P.onArrive('a').filter((e) => e.type === 'points').length, 0, 'จุดเดิมไม่ซ้ำ');
@@ -48,4 +50,21 @@ for (const c of 'abcdefgh') tally(P.onArrive(c));
 tally(P.onFinish());
 assert.equal(done, 5, 'ภารกิจสำเร็จครบ 5 ข้อ ข้อละครั้ง'); assert.equal(allCount, 1, 'โบนัสครบทุกข้อครั้งเดียว');
 assert(P.getState().badges.big5 && P.getState().badges.book && P.getState().badges.secret2 && P.getState().badges.done, 'ตราสำคัญได้ครบ');
+// สแกน QR โซนอื่น
+P.resetProgress();
+for (const k of Object.keys(mem)) if (k !== 'kyc_progress' && k !== 'kyc_stats') delete mem[k];
+let cl = P.claim('cafe'); assert(cl.ok && cl.first && C.has('zone', 'coffee_branch') && C.has('stamp', 'cafe') && C.has('reward', 'coffee_set'));
+assert.equal(P.claim('cafe').first, false, 'สแกนซ้ำไม่ได้แต้มซ้ำ'); assert.equal(P.claim('nope').ok, false);
+for (const z of ['minizoo', 'flower', 'atv']) P.claim(z);
+assert(!C.has('stamp', 'all')); P.onFinish(); assert(C.has('stamp', 'all'), 'ครบ 5 โซน ได้แสตมป์เที่ยวครบทุกโซน');
+// ค่าจากแอดมิน
+assert.equal(P.validateScoring({ points: { photo: { 1: 5 } } }) !== null, true);
+for (const bad of [{ points: { rareBonus: -1 } }, { points: { repeat: [0.5, 0.5, 0] } }, { levels: [{ at: 0, name: 'a' }] }, { missions: { nope: {} } }, { points: { featherChance: 2 } }, 'x',
+  { levels: [0, 100, 100, 200, 300].map((at, i) => ({ at, name: 'L' + i })) }]) assert.equal(P.validateScoring(bad), null, JSON.stringify(bad));
+const allOff = Object.fromEntries(P.MISSIONS.slice(0, 12).map((m) => [m.id, { enabled: false }])); assert.equal(P.validateScoring({ missions: allOff }), null, 'ปิดจนเหลือน้อยกว่า 5 ข้อไม่ได้');
+assert(P.applyScoring({ points: { rareBonus: 80, photo: { 3: 40 }, repeat: [1, 0.25, 0] }, levels: [0, 100, 200, 300, 400].map((at, i) => ({ at, name: 'ระดับ' + i })), missions: { sp3: { goal: 2 }, evening: { enabled: false } }, badges: { dusk: { enabled: false } } }));
+assert.equal(P.SCORING.rareBonus, 80); assert.equal(P.SCORING.photo[3], 40); assert.equal(P.SCORING.photo[1], 10, 'ฟิลด์ที่ไม่ได้ระบุยังเป็นค่าเดิม'); assert.equal(P.levelOf(250).name, 'ระดับ2');
+assert.equal(P.missionName(P.MISSIONS.find((m) => m.id === 'sp3')), 'ถ่ายสัตว์ให้ได้ 2 ชนิด');
+P.resetProgress(); for (let i = 0; i < 20; i++) { P.getState().trip = null; assert(!P.startTrip().trip.missions.some((m) => m.id === 'evening'), 'ภารกิจที่ปิดไม่ถูกสุ่ม'); }
+assert(!P.onShots([{ id: 'deer', stars: 1, rare: false }], 19).some((e) => e.type === 'badge' && e.id === 'dusk'), 'ตราที่ปิดไม่ถูกแจก');
 console.log('progress: ผ่านทั้งหมด ✓ แต้มทริปเก่ง =', P.levelInfo().points, 'ระดับ', P.levelInfo().level.name);

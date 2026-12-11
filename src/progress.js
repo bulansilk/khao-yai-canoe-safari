@@ -17,7 +17,9 @@ export const SCORING = {
   repeat: [1, 0.5, 0],                // ถ่ายชนิดเดิมซ้ำในทริปเดียว: ครั้งที่ 1 เต็ม · 2 ได้ครึ่ง · 3+ ไม่ได้แต้ม
   arrive: 10,                         // ถึงจุดเช็คพอยต์ครั้งแรกของทริป
   finish: 100,                        // จบทริป (ดูโชว์อำลาจบ)
+  groupPhoto: 20,                     // ถ่ายรูปหมู่ในโชว์อำลา (ครั้งเดียวต่อทริป)
   mission: 30, missionAll: 50,        // ภารกิจสำเร็จ 1 ข้อ / ครบทั้ง 5 ข้อ
+  claim: 20,                          // สแกน QR โซนอื่น (ครั้งแรกของแต่ละโซน)
   featherChance: 0.02,                // โอกาสได้ขนนกกกทองเมื่อได้ภาพหายาก
   tripMaxAgeH: 12,                    // ทริปที่ไม่ได้เล่นเกินนี้ถือว่าจบ เริ่มทริปใหม่
 };
@@ -30,23 +32,25 @@ export const LEVELS = [
 // t = ฟังก์ชันวัดความคืบหน้า (trip, state) → ตัวเลข · goal = เป้า · g = กลุ่ม (ไม่สุ่มกลุ่มเดียวกันซ้ำ)
 const distinct = (o) => Object.keys(o).length;
 export const MISSIONS = [
-  { id: 'sp3', g: 'shots', icon: '📸', name: 'ถ่ายสัตว์ให้ได้ 3 ชนิด', goal: 3, t: (t) => distinct(t.shots) },
-  { id: 'sp5', g: 'shots', icon: '📸', name: 'ถ่ายสัตว์ให้ได้ 5 ชนิด', goal: 5, t: (t) => distinct(t.shots) },
-  { id: 'star2x3', g: 'quality', icon: '⭐', name: 'ถ่ายให้ได้ ★★ ขึ้นไป 3 รูป', goal: 3, t: (t) => t.good },
-  { id: 'rare1', g: 'rare', icon: '✨', name: 'ถ่ายภาพหายากให้ได้ 1 ใบ', goal: 1, t: (t) => t.rare },
-  { id: 'star3x2', g: 'rare', icon: '🏅', name: 'ได้ภาพ ★★★ 2 ใบ', goal: 2, t: (t) => t.star3 },
+  { id: 'sp3', g: 'shots', icon: '📸', name: 'ถ่ายสัตว์ให้ได้ {n} ชนิด', goal: 3, t: (t) => distinct(t.shots) },
+  { id: 'sp5', g: 'shots', icon: '📸', name: 'ถ่ายสัตว์ให้ได้ {n} ชนิด', goal: 5, t: (t) => distinct(t.shots) },
+  { id: 'star2x3', g: 'quality', icon: '⭐', name: 'ถ่ายให้ได้ ★★ ขึ้นไป {n} รูป', goal: 3, t: (t) => t.good },
+  { id: 'rare1', g: 'rare', icon: '✨', name: 'ถ่ายภาพหายากให้ได้ {n} ใบ', goal: 1, t: (t) => t.rare },
+  { id: 'star3x2', g: 'rare', icon: '🏅', name: 'ได้ภาพ ★★★ {n} ใบ', goal: 2, t: (t) => t.star3 },
   { id: 'secret', g: 'secret', icon: '🔮', name: 'ตามหาสัตว์ลับ (เสือหรือชะนี)', goal: 1, t: (t) => t.secret },
-  { id: 'arrive4', g: 'travel', icon: '🛶', name: 'พายไปถึง 4 จุด', goal: 4, t: (t) => t.arrivals.length },
-  { id: 'arrive7', g: 'travel', icon: '🛶', name: 'พายไปถึง 7 จุด', goal: 7, t: (t) => t.arrivals.length },
+  { id: 'arrive4', g: 'travel', icon: '🛶', name: 'พายไปถึง {n} จุด', goal: 4, t: (t) => t.arrivals.length },
+  { id: 'arrive7', g: 'travel', icon: '🛶', name: 'พายไปถึง {n} จุด', goal: 7, t: (t) => t.arrivals.length },
   { id: 'finish', g: 'finish', icon: '🏁', name: 'พายถึงจุดสิ้นสุดและดูโชว์อำลา', goal: 1, t: (t) => (t.finished ? 1 : 0) },
-  { id: 'tap3', g: 'social', icon: '👋', name: 'ทักทายสัตว์ 3 ตัว (แตะที่ตัวสัตว์)', goal: 3, t: (t) => distinct(t.taps) },
-  { id: 'big2', g: 'kind', icon: '🐘', name: 'ถ่ายสัตว์ตัวใหญ่ 2 ชนิด (ช้าง กระทิง เสือ กวาง)', goal: 2, t: (t) => Object.keys(t.shots).filter((k) => BIG.includes(k)).length },
+  { id: 'tap3', g: 'social', icon: '👋', name: 'ทักทายสัตว์ {n} ตัว (แตะที่ตัวสัตว์)', goal: 3, t: (t) => distinct(t.taps) },
+  { id: 'big2', g: 'kind', icon: '🐘', name: 'ถ่ายสัตว์ตัวใหญ่ {n} ชนิด (ช้าง กระทิง เสือ กวาง)', goal: 2, t: (t) => Object.keys(t.shots).filter((k) => BIG.includes(k)).length },
   { id: 'monkeys', g: 'kind', icon: '🐒', name: 'ถ่ายลิงกังหรือชะนี', goal: 1, t: (t) => ['macaque', 'gibbon'].filter((k) => t.shots[k]).length },
-  { id: 'morning', g: 'time', icon: '🌅', name: 'ถ่ายรูปก่อน 10 โมงเช้า 2 รูป', goal: 2, t: (t) => t.morning },
-  { id: 'evening', g: 'time', icon: '🌇', name: 'ถ่ายรูปหลัง 4 โมงเย็น 1 รูป', goal: 1, t: (t) => t.evening },
+  { id: 'morning', g: 'time', icon: '🌅', name: 'ถ่ายรูปก่อน 10 โมงเช้า {n} รูป', goal: 2, t: (t) => t.morning },
+  { id: 'evening', g: 'time', icon: '🌇', name: 'ถ่ายรูปหลัง 4 โมงเย็น {n} รูป', goal: 1, t: (t) => t.evening },
   { id: 'hornbill', g: 'kind', icon: '🦜', name: 'ถ่ายนกกก (แฮ็คส์โก้)', goal: 1, t: (t) => (t.shots.hornbill ? 1 : 0) },
-  { id: 'newbook', g: 'book', icon: '📖', name: 'เจอสัตว์ใหม่ที่ยังไม่เคยอยู่ในสมุด 2 ชนิด', goal: 2, t: (t) => t.discovered.length },
+  { id: 'newbook', g: 'book', icon: '📖', name: 'เจอสัตว์ใหม่ที่ยังไม่เคยอยู่ในสมุด {n} ชนิด', goal: 2, t: (t) => t.discovered.length },
 ];
+
+export const missionName = (d) => d.name.replace('{n}', d.goal);   // ชื่อภารกิจแสดงตัวเลขเป้าหมายปัจจุบัน (แอดมินปรับเป้าได้)
 
 // ---------- ตราสัญลักษณ์ ----------
 export const BADGES = [
@@ -78,11 +82,21 @@ export const ITEM_RULES = [
   { kind: 'zone', id: 'paddle', ok: (s) => s.stats.finished >= 1 },
   { kind: 'zone', id: 'feather', ok: (s) => Object.keys(s.rareSpecies).length >= 7 || !!s.featherLuck },
   { kind: 'stamp', id: 'canoe', ok: (s) => s.stats.finished >= 1 },
+  { kind: 'stamp', id: 'all', ok: () => ['canoe', 'cafe', 'minizoo', 'flower', 'atv'].every((id) => has('stamp', id)) },   // เที่ยวครบทุกโซน
 ];
+
+// ---------- โซนอื่นนอกเส้นทางแคนู: รับไอเทม/แสตมป์ด้วยการสแกน QR ที่ตั้ง (ลิงก์เกม + ?claim=<code>) ----------
+// ผู้เล่นสแกน QR ที่หน้างาน → เปิดเกมพร้อมรหัส → ได้ของทันที (ไม่ต้องมีบัญชี · รางวัลอยู่ในเกมเท่านั้น จึงไม่ตรวจเข้มงวด)
+export const CLAIMS = {
+  cafe: { name: 'คาเฟ่', items: [['zone', 'coffee_branch'], ['reward', 'coffee_set'], ['stamp', 'cafe']] },
+  minizoo: { name: 'มินิซู', items: [['zone', 'paw_pendant'], ['stamp', 'minizoo']] },
+  flower: { name: 'ทุ่งดอกไม้', items: [['zone', 'flower_wreath'], ['stamp', 'flower']] },
+  atv: { name: 'รถ ATV', items: [['zone', 'atv'], ['stamp', 'atv']] },
+};
 
 // ---------- ที่เก็บ ----------
 const fresh = () => ({
-  v: 1, points: 0, seen: {}, tapped: {}, shotSpecies: {}, rareSpecies: {}, badges: {}, featherLuck: false,
+  v: 1, points: 0, claims: {}, seen: {}, tapped: {}, shotSpecies: {}, rareSpecies: {}, badges: {}, featherLuck: false,
   stats: { photos: 0, rare: 0, star3: 0, dawn: 0, dusk: 0, finished: 0, trips: 0, bestArrivals: 0 }, trip: null,
 });
 let state = null;
@@ -134,11 +148,11 @@ function evaluate(ev) {            // ตรวจภารกิจ ตรา �
       for (const m of t.missions) {
         if (m.done) continue;
         const def = MISSIONS.find((x) => x.id === m.id);
-        if (def && def.t(t, s) >= def.goal) { m.done = true; changed = true; addPoints(ev, SCORING.mission, 'ภารกิจสำเร็จ'); ev.push({ type: 'mission', id: m.id, name: def.name, icon: def.icon }); }
+        if (def && def.t(t, s) >= def.goal) { m.done = true; changed = true; addPoints(ev, SCORING.mission, 'ภารกิจสำเร็จ'); ev.push({ type: 'mission', id: m.id, name: missionName(def), icon: def.icon }); }
       }
       if (t.missions.length && t.missions.every((m) => m.done)) { t.missionsAll = true; changed = true; addPoints(ev, SCORING.missionAll, 'ภารกิจครบทุกข้อ'); ev.push({ type: 'missionsAll' }); }
     }
-    for (const b of BADGES) if (!s.badges[b.id] && b.ok(s)) { s.badges[b.id] = Date.now(); changed = true; ev.push({ type: 'badge', id: b.id, name: b.name, icon: b.icon }); }
+    for (const b of BADGES) if (!b.off && !s.badges[b.id] && b.ok(s)) { s.badges[b.id] = Date.now(); changed = true; ev.push({ type: 'badge', id: b.id, name: b.name, icon: b.icon }); }
     for (const r of ITEM_RULES) if (!has(r.kind, r.id) && r.ok(s)) { giveItem(ev, r.kind, r.id); changed = true; }
     if (!changed) break;
   }
@@ -146,7 +160,7 @@ function evaluate(ev) {            // ตรวจภารกิจ ตรา �
 
 // ---------- ทริป ----------
 function pickMissions() {
-  const pool = [...MISSIONS].sort(() => Math.random() - 0.5), out = [], groups = new Set();
+  const pool = MISSIONS.filter((m) => !m.off).sort(() => Math.random() - 0.5), out = [], groups = new Set();
   for (const m of pool) { if (out.length >= 5) break; if (!groups.has(m.g)) { groups.add(m.g); out.push(m); } }
   for (const m of pool) { if (out.length >= 5) break; if (!out.includes(m)) out.push(m); }
   return out.map((m) => ({ id: m.id, done: false }));
@@ -167,7 +181,7 @@ export function startTrip() {
 export const currentTrip = () => load().trip;
 export function missionList() {
   const s = load(), t = s.trip; if (!t) return [];
-  return t.missions.map((m) => { const d = MISSIONS.find((x) => x.id === m.id); return { id: m.id, icon: d.icon, name: d.name, goal: d.goal, value: Math.min(d.goal, d.t(t, s)), done: m.done }; });
+  return t.missions.map((m) => { const d = MISSIONS.find((x) => x.id === m.id); return { id: m.id, icon: d.icon, name: missionName(d), goal: d.goal, value: Math.min(d.goal, d.t(t, s)), done: m.done }; });
 }
 const ensureTrip = () => { const s = load(); if (!s.trip || s.trip.finished) { s.trip = newTrip(); s.stats.trips++; } s.trip.last = Date.now(); return s.trip; };
 
@@ -215,6 +229,22 @@ export function onShots(shots, hour = bkkHour()) {
   }
   evaluate(ev); save(); return ev;
 }
+// ถ่ายรูปหมู่ในโชว์อำลา (ครั้งเดียวต่อทริป)
+export function onGroupPhoto() {
+  const s = load(), t = s.trip || ensureTrip(), ev = [];
+  if (!t.groupPhoto) { t.groupPhoto = true; addPoints(ev, SCORING.groupPhoto, 'ถ่ายรูปหมู่'); }
+  evaluate(ev); save(); return ev;
+}
+// สแกน QR โซนอื่น: ?claim=cafe|minizoo|flower|atv — ได้ไอเทม/แสตมป์ของโซนนั้น (ซ้ำ = ไม่ได้ซ้ำ)
+export function claim(code) {
+  const def = CLAIMS[String(code || '').toLowerCase()];
+  if (!def) return { ok: false, events: [] };
+  const key = String(code).toLowerCase(), s = load(), ev = [];
+  const first = !s.claims[key];
+  if (first) { s.claims[key] = Date.now(); addPoints(ev, SCORING.claim, `มาเยือน${def.name}`); }
+  for (const [kind, id] of def.items) giveItem(ev, kind, id);
+  evaluate(ev); save(); return { ok: true, name: def.name, first, events: ev };
+}
 // ดูโชว์อำลาจบ
 export function onFinish() {
   const s = load(), ev = [];
@@ -239,3 +269,62 @@ export function feedSpeed(speedMs, acc) {
 }
 export const speedLocked = () => sp.locked && Date.now() - sp.t < SPEED.staleMs;
 export const speedKmh = () => sp.kmh;
+
+// ---------- ค่าที่แอดมินปรับได้ (config.scoring) ----------
+// รูปแบบ: { points: { photo:{1,2,3}, rareBonus, newSpecies, …, repeat:[a,b,c] }, levels: [{ at, name } × 5], missions: { <id>: { enabled, goal } }, badges: { <id>: { enabled } } }
+// ทุกฟิลด์ไม่บังคับ (ไม่ระบุ = ใช้ค่าฝังด้านบน) · validateScoring ใช้ทั้งฝั่งเกม (ตรวจ config ที่ดึงมา) และฝั่งเซิร์ฟเวอร์แอดมิน (ตรวจก่อนบันทึก) — ผิดรูป = null
+const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+const num = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+const POINT_KEYS = { rareBonus: [0, 1000], newSpecies: [0, 1000], newSecret: [0, 1000], arrive: [0, 1000], finish: [0, 2000], groupPhoto: [0, 1000], mission: [0, 1000], missionAll: [0, 2000], claim: [0, 1000], featherChance: [0, 1] };
+export function validateScoring(c) {
+  if (!isObj(c)) return null;
+  const out = {};
+  if (c.points != null) {
+    if (!isObj(c.points)) return null;
+    const p = {};
+    for (const [k, [lo, hi]] of Object.entries(POINT_KEYS)) if (c.points[k] != null) { if (!num(c.points[k], lo, hi)) return null; p[k] = c.points[k]; }
+    if (c.points.photo != null) {
+      if (!isObj(c.points.photo)) return null; p.photo = {};
+      for (const k of ['1', '2', '3']) if (c.points.photo[k] != null) { if (!num(c.points.photo[k], 0, 1000)) return null; p.photo[k] = c.points.photo[k]; }
+    }
+    if (c.points.repeat != null) { if (!Array.isArray(c.points.repeat) || c.points.repeat.length !== 3 || !c.points.repeat.every((x) => num(x, 0, 1)) || c.points.repeat[0] !== 1) return null; p.repeat = c.points.repeat; }
+    out.points = p;
+  }
+  if (c.levels != null) {
+    const L = c.levels;
+    if (!Array.isArray(L) || L.length !== LEVELS.length) return null;
+    let prev = -1;
+    for (let i = 0; i < L.length; i++) {
+      const x = L[i];
+      if (!isObj(x) || typeof x.name !== 'string' || !x.name.trim() || x.name.length > 30 || !num(x.at, 0, 100000) || !Number.isInteger(x.at)) return null;
+      if (i === 0 ? x.at !== 0 : x.at <= prev) return null;          // ระดับ 1 เริ่มที่ 0 และแต้มต้องเพิ่มขึ้นเรื่อยๆ
+      prev = x.at;
+    }
+    out.levels = L.map((x) => ({ at: x.at, name: x.name.trim() }));
+  }
+  if (c.missions != null) {
+    if (!isObj(c.missions)) return null; out.missions = {};
+    for (const [id, m] of Object.entries(c.missions)) {
+      if (!MISSIONS.some((x) => x.id === id) || !isObj(m)) return null;
+      const o = {}; if (m.enabled != null) { if (typeof m.enabled !== 'boolean') return null; o.enabled = m.enabled; }
+      if (m.goal != null) { if (!Number.isInteger(m.goal) || !num(m.goal, 1, 50)) return null; o.goal = m.goal; }
+      out.missions[id] = o;
+    }
+    // ต้องเหลือภารกิจเปิดอยู่อย่างน้อย 5 ข้อ ไม่งั้นสุ่ม 5 ข้อต่อทริปไม่ได้
+    if (MISSIONS.filter((x) => (out.missions[x.id] || {}).enabled !== false).length < 5) return null;
+  }
+  if (c.badges != null) {
+    if (!isObj(c.badges)) return null; out.badges = {};
+    for (const [id, b] of Object.entries(c.badges)) { if (!BADGES.some((x) => x.id === id) || !isObj(b) || (b.enabled != null && typeof b.enabled !== 'boolean')) return null; out.badges[id] = b.enabled == null ? {} : { enabled: b.enabled }; }
+  }
+  return out;
+}
+// ใช้ค่าที่ตรวจแล้ว (เรียกจาก config.js ตอนเปิดเกม ก่อนเริ่มทริป)
+export function applyScoring(c) {
+  const v = validateScoring(c); if (!v) return false;
+  if (v.points) { const { photo, ...rest } = v.points; Object.assign(SCORING, rest); if (photo) SCORING.photo = { ...SCORING.photo, ...photo }; }
+  if (v.levels) v.levels.forEach((x, i) => { LEVELS[i].at = x.at; LEVELS[i].name = x.name; });
+  if (v.missions) for (const m of MISSIONS) { const o = v.missions[m.id]; if (o) { if (o.enabled === false) m.off = true; if (o.goal) m.goal = o.goal; } }
+  if (v.badges) for (const b of BADGES) { const o = v.badges[b.id]; if (o && o.enabled === false) b.off = true; }
+  return true;
+}

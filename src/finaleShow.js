@@ -556,6 +556,7 @@ async function shoot() {
     const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
     if (blob) {
       await addPhoto(blob, { scene: 'finale', style: S.style });
+      window.dispatchEvent(new CustomEvent('kyc:groupphoto'));      // ระบบคะแนน: ถ่ายรูปหมู่ได้ +แต้ม
       const url = URL.createObjectURL(blob); S.resultUrl = url; const r = S.q('.fsResult'); r.querySelector('img').src = url; r.hidden = false;
     }
   } catch (e) { console.error('group photo', e); }

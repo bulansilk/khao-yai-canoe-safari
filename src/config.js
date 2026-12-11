@@ -12,6 +12,7 @@
 //     checkpoints: [ …รายการเต็มของจุด… ],                                                         // มี = แทนที่ data/checkpoints.json ทั้งไฟล์
 //     items: { rewards: [...], zoneItems: [...], stamps: [...] } }                                  // มี = แทนที่รายการนั้นทั้งชุด
 import { ANIMALS } from './animals.js';
+import { validateScoring, applyScoring } from './progress.js';
 import { REWARDS, ZONE_ITEMS, STAMPS } from './collection.js';
 
 const KEY = 'kyc_config';
@@ -75,6 +76,7 @@ export function validateConfig(cfg) {
     }
     out.checkpoints = cfg.checkpoints;
   }
+  if (cfg.scoring != null) { const sc = validateScoring(cfg.scoring); if (!sc) return null; out.scoring = sc; }
   if (cfg.items != null) {
     if (!isObj(cfg.items)) return null;
     out.items = {};
@@ -93,6 +95,7 @@ function apply(cfg) {
   }
   const swap = (arr, list) => { if (list) arr.splice(0, arr.length, ...list); };
   if (cfg.items) { swap(REWARDS, cfg.items.rewards); swap(ZONE_ITEMS, cfg.items.zoneItems); swap(STAMPS, cfg.items.stamps); }
+  if (cfg.scoring) applyScoring(cfg.scoring);
   active = cfg;
 }
 

@@ -52,6 +52,16 @@ initMenu();
   window.addEventListener('kyc:finale', () => { if (!isFinaleRunning()) startFinaleShow({ ANIMALS, getStyle: () => style, loadModel, deinterleave, disposeModel, createShadow, releaseCache: sceneCtx.releaseCache }); });
 }
 readTestPointFromUrl();
+// สแกน QR โซนอื่น: เปิดลิงก์ ?claim=cafe|minizoo|flower|atv → ได้ไอเทม/แสตมป์ของโซนนั้น แล้วลบพารามิเตอร์ออกจาก URL
+{
+  const q = new URLSearchParams(location.search).get('claim');
+  if (q) {
+    const r = PG.claim(q);
+    history.replaceState(null, '', location.pathname + location.search.replace(/[?&]claim=[^&]*/, '').replace(/^&/, '?'));
+    if (r.ok) { setTimeout(() => { showToast(r.first ? `ยินดีต้อนรับสู่${r.name}! ได้ของสะสมจากโซนนี้แล้ว` : `${r.name}: เคยรับของโซนนี้แล้ว`); notify(r.events); }, 600); }
+    else setTimeout(() => showToast('QR นี้ไม่ถูกต้อง'), 600);
+  }
+}
 refreshConfig();   // ดึง config ใหม่เงียบๆ เก็บไว้ใช้รอบหน้า
 
 // โหมดทดสอบ: เปิดด้วย ?debug=1 (ปิดด้วย ?debug=0) — ใช้งานจริงไม่แสดงข้อมูลระบบ (GPS/fps/ปุ่มจำลอง)
@@ -975,6 +985,7 @@ shutter.addEventListener('click', async () => {
 
 // จบโชว์อำลา → จบทริป (แต้มจบทริป + ไอเทมไม้พายทอง/แสตมป์แคนู)
 window.addEventListener('kyc:trip', (e) => { if (e.detail === 'pageSummary') notify(PG.onFinish()); });
+window.addEventListener('kyc:groupphoto', () => notify(PG.onGroupPhoto()));
 
 // ---------- ล็อกชัตเตอร์เมื่อเรือเร็ว ----------
 const speedWarn = document.createElement('div'); speedWarn.id = 'speedWarn'; speedWarn.hidden = true; speedWarn.textContent = 'หยุดพายก่อนถ่ายนะ 🛶'; document.body.append(speedWarn);
