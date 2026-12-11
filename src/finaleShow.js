@@ -21,8 +21,10 @@ import { addPhoto } from './photodb.js';
 import * as snd from './finaleAudio.js';
 
 const BASE = import.meta.env.BASE_URL;
-const TL = { intro: 5, animals: 25, calves: 32, smile: 32.5, count: 33.5, shoot: 36.5, end: 40 };      // วินาที
+const TL = { intro: 5, animals: 25, calves: 32, formation: 31.2, reveal: 31.8, smile: 32.5, count: 33.5, shoot: 36.5, end: 40 };      // วินาที
 const SLOTS = [[0.2, 0.82], [0.8, 0.82], [0.4, 0.82], [0.6, 0.82], [0.24, 0.7], [0.76, 0.7], [0.42, 0.7], [0.58, 0.7]];   // ตำแหน่งเท้าบนจอ (x,y สัดส่วน) ตามลำดับที่สัตว์มาถึง
+// แถวปิดท้ายก่อนถ่ายรูป: สัตว์ทั้ง 8 ตัวเรียงสองข้างของเวที เว้นกลางจอล่างไว้ให้ผู้เล่น (ตัวคนกินพื้นที่ x ≈ 0.28–0.72) — พิกัดเท้าบนจอ (สัดส่วน)
+const FORM = { elephant: [0.1, 0.8], gaur: [0.25, 0.8], tiger: [0.14, 0.67], takong: [0.29, 0.67], deer: [0.75, 0.8], macaque: [0.9, 0.8], hornbill: [0.71, 0.67], gibbon: [0.86, 0.67] };
 const ORDER_GAP = 2.35, WALK = 1.5, SHOW_FP = 0.5;                                                          // เว้นระหว่างตัว / เวลาเดินเข้า / ความกว้างเป้าหมายต่อตัว (หน่วยโลก)
 const NAMES = Object.fromEntries(SPECIES.map((s) => [s.id, s.name]));
 // ท่าเต้นตามจังหวะเพลง (snd.beat): hop = กระโดดสูงแค่ไหน (เทียบความสูงตัว) · sway = โยกซ้ายขวาสลับทุกบีต (rad) · squash = บีบตัวตอนลงพื้น · wiggle = เอียงหน้าหลัง
@@ -33,12 +35,12 @@ const DANCE = {
 };
 function dance(a, bt) {
   const d = DANCE[a.id] || DANCE.deer, hop = Math.abs(Math.sin(bt.phase * Math.PI)), idx = bt.index + bt.phase, amp = 0.65 + 0.35 * Math.min(1, bt.level * 2.5);
-  const hh = (a.hgt || 1) * a.k;                                                  // ความสูงตัวในโลก
+  const kk = a.k * (a.kf || 1), hh = (a.hgt || 1) * kk;                              // ความสูงตัวในโลก (kf = ตัวคูณย่อในแถวปิดท้าย)
   a.holder.position.y = (a.P ? a.P.y : 0) + hop * d.hop * hh * 0.16 * amp;
   a.holder.rotation.z = Math.sin(idx * Math.PI) * d.sway * amp;                     // โยกสลับข้างทุกบีต
   if (d.wiggle) a.holder.rotation.x = Math.sin(idx * Math.PI * 2) * d.wiggle * 0.25;
   const sq = d.squash * (1 - hop) * amp;                                             // ตอนติดพื้น (hop ≈ 0) บีบตัวลง
-  a.holder.scale.set(a.k * (1 + sq), a.k * (1 - sq * 1.3), a.k * (1 + sq));
+  a.holder.scale.set(kk * (1 + sq), kk * (1 - sq * 1.3), kk * (1 + sq));
 }
 const BEATLEN = () => 60 / snd.bpm();
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -64,7 +66,7 @@ function cloneMats(root) { root.traverse((m) => { if (m.isMesh) m.material = Arr
 function buildDom(style, found) {
   const el = document.createElement('section'); el.id = 'finaleShow'; el.className = 'page fshow'; el.dataset.style = style;
   el.innerHTML = `<div class="fsBg" style="background-image:url(${BASE}scenes/finale_show_${style}.jpg)"></div><canvas class="fsGl"></canvas><canvas class="fsFx"></canvas>
-    <div class="fsLabels"></div><div class="fsBalloon" hidden></div><div class="fsCount" hidden></div><div class="fsFlash" hidden></div><div class="fsFade"></div>
+    <div class="fsLabels"></div><div class="fsBalloon" hidden></div><div class="fsBanner" hidden><b>แล้วพบกันใหม่ทริปหน้า</b><small>ขอบคุณที่มาสำรวจเขาใหญ่ด้วยกัน</small></div><div class="fsCount" hidden></div><div class="fsFlash" hidden></div><div class="fsFade"></div>
     <button class="fsSkip" hidden>ข้าม</button><div class="fsLoad" hidden><b>กำลังเตรียมโชว์…</b><i><u></u></i></div>
     <div class="fsResult" hidden><img alt="รูปหมู่"><p>รูปหมู่ของเรา</p></div>
     <div class="fsStart"><div class="fsCard"><b>โชว์อำลา</b>
@@ -117,7 +119,7 @@ async function buildActor(ctx, id) {
     ele.onSpray = (tip, dir, k) => S.emitDrops(actor, tip, dir, k || 1);
     actor.update = (dt) => ele.update(dt);
     actor.pose = () => ele.setMode('water');
-    actor.choreo = (bt, t, dt, newBeat) => { if (newBeat && (id === 'elephant' || t > TL.animals + 2)) S.ripples.add(holder.position, actor.k * 1.4); };      // เล่นน้ำ: วงน้ำกระเพื่อมที่ตีนทุกบีต
+    actor.choreo = (bt, t, dt, newBeat) => { if (newBeat && (id === 'elephant' || t > TL.animals + 2) && t < TL.formation + 1) S.ripples.add(holder.position, actor.k * 0.9); };      // เล่นน้ำ: วงน้ำกระเพื่อมที่ตีนทุกบีต
   } else if (id === 'tiger') {
     const [w, sl, al] = await Promise.all([loadClone(ctx, 'tiger'), loadClone(ctx, 'tiger', 'sleep'), loadClone(ctx, 'tiger', 'alert')]);
     const wrap = (c) => { const g = new THREE.Group(); g.add(c.inst); return g; };
@@ -166,6 +168,10 @@ async function buildActor(ctx, id) {
   return actor;
 }
 
+function setupBranch(ctx, a, P) {
+  const rigH = (ctx.ANIMALS.gibbon.styles[S.style].height || 1.1), pivotLocal = a.rig.L + 0.74 * rigH + 0.05 / a.k;               // ความสูงจุดจับกิ่งเหนือพื้น (หน่วยในตัว holder ที่ย่อด้วย k)
+  a.branch.position.set(P.x, P.y + pivotLocal * a.k, P.z); S.scene.add(a.branch); a.branch.visible = false; a.rig.group.position.set(0, pivotLocal, 0);
+}
 // ---------- เริ่มโชว์ ----------
 export async function startFinaleShow(ctx) {
   if (S) return;
@@ -243,8 +249,7 @@ async function begin(ctx) {
       a.t0 = tStart; a.slot = slot; a.P = P; a.side = P.x < 0 ? -1 : 1; a.lab = lab; lab.innerHTML = `<span>${NAMES[id]}</span>`;
       a.holder.position.copy(P); a.holder.visible = false; scene.add(a.holder); S.actors.push(a);
       if (a.selfWalk && a.tiger) { /* เสือเดินเข้าเอง: ตั้งจุดเริ่มเป็นด้านข้าง/ไกลเข้าหาตำแหน่ง */ a.tiger.from.set(a.side * 0.8 / a.k, 0, -1.0 / a.k); }
-      if (a.rig) { const rigH = (ctx.ANIMALS.gibbon.styles[style].height || 1.1); const pivotLocal = a.rig.L + 0.74 * rigH + 0.05 / a.k;               // ความสูงจุดจับกิ่งเหนือพื้น (หน่วยในตัว holder ที่ย่อด้วย k)
-        a.branch.position.set(P.x, P.y + pivotLocal * a.k, P.z); scene.add(a.branch); a.branch.visible = false; a.rig.group.position.set(0, pivotLocal, 0); }
+      if (a.rig) setupBranch(ctx, a, P);
       const sh = ctx.createShadow(); const fp = a.fp || { x: 1, z: 1 }; const r = Math.max(fp.x, fp.z) * a.k * 0.55; sh.scale.set(r, r, 1); sh.position.copy(P); sh.position.y = 0.01; sh.visible = false; scene.add(sh); a.shadow = sh;
     } else {                                                                      // ยังไม่พบ → เงาดำ (ภาพเงาสำเร็จรูป ไม่ต้องโหลดโมเดล)
       lab.className = 'fsLabel hid'; lab.innerHTML = '<span>ยังซ่อนอยู่… กลับมาตามหาอีกนะ</span>';
@@ -254,6 +259,15 @@ async function begin(ctx) {
     }
   });
   S.order = order;
+  S.late = {};                                                                        // ตัวที่ยังไม่พบ: โหลดโมเดลเบื้องหลังระหว่างโชว์ เพื่อ "เฉลย" เป็นสัตว์จริงตอนจัดแถวปิดท้าย (เงาดำยังอยู่จนกว่าจะโหลดเสร็จ)
+  for (const id of S.hiddenIds.slice(0, 8)) {
+    buildActor(ctx, id).then((a) => {
+      if (!S || !a) return;
+      a.holder.visible = false; scene.add(a.holder);
+      const sh = ctx.createShadow(), fp = a.fp || { x: 1, z: 1 }, r = Math.max(fp.x, fp.z) * a.k * 0.55; sh.scale.set(r, r, 1); sh.visible = false; scene.add(sh); a.shadow = sh;
+      S.late[id] = a;
+    }).catch((e) => console.error('late actor', id, e));
+  }
 
   // --- ลูกช้าง + ท่อน้ำ ---
   S.calves = calves; S.drops = makeDrops(scene);
@@ -450,8 +464,31 @@ function loop(now) {
   const say = t > 4.2 && t < 8.6 ? 'เก่งมากเลย นักสำรวจ!' : (t > TL.smile && t < TL.count + 0.3 ? 'ยิ้มนะ!' : '');
   if (say) { if (bal.textContent !== say || bal.hidden) { bal.textContent = say; bal.hidden = false; snd.pop(); } if (mp) { const sp = S.screenOf(mp.clone().add(new THREE.Vector3(0, 0.25, 0))); bal.style.left = sp.x * 100 + '%'; bal.style.top = (sp.y - 0.015) * 100 + '%'; } }
   else if (!bal.hidden && !(S.toastUntil && t < S.toastUntil)) bal.hidden = true;
+  // จัดแถวปิดท้าย (31.2 วิ): สัตว์ทุกตัวค่อยๆ เดินไปยืนสองข้างเวที + ตัวที่ยังไม่พบ "เฉลย" เป็นสัตว์จริงเดินเข้ามา + ข้อความอำลา
+  if (t >= TL.formation && !S.formed) {
+    S.formed = true;
+    for (const a of S.actors) {
+      const f = FORM[a.id]; if (!f || !a.P) continue;
+      a.P0 = a.P.clone(); a.FP = S.groundAt(f[0], f[1]); a.tw0 = t; a.slot = f; a.side = a.FP.x < 0 ? -1 : 1;
+      if (a.lab) { a.lab.style.left = f[0] * 100 + '%'; a.lab.style.top = (f[1] + 0.012) * 100 + '%'; }          // ป้ายชื่อเลื่อนตามไปที่ใหม่ (CSS transition)
+    }
+  }
+  if (t >= TL.reveal) {
+    for (const e of S.extras) {
+      if (e.kind !== 'sil' || e.revealed) continue; const a = S.late && S.late[e.id]; if (!a) continue;
+      e.revealed = true; const f = FORM[e.id] || [0.5, 0.7];
+      a.P = S.groundAt(f[0], f[1]); a.FP = a.P.clone(); a.P0 = a.P.clone(); a.tw0 = -1; a.kf = 0.72; a.side = a.P.x < 0 ? -1 : 1; a.slot = f; a.t0 = t; a.lab = e.lab;
+      e.lab.className = 'fsLabel'; e.lab.innerHTML = `<span>${NAMES[e.id]}</span>`; e.lab.style.left = f[0] * 100 + '%'; e.lab.style.top = (f[1] + 0.012) * 100 + '%'; e.lab.hidden = true; e.sil.hidden = true; e.done = true;
+      a.holder.position.copy(a.P); a.holder.visible = false;
+      if (a.tiger) a.tiger.from.set(a.side * 0.8 / a.k, 0, -1.0 / a.k);
+      if (a.rig) setupBranch(S.ctx, a, a.P);
+      S.actors.push(a);
+    }
+  }
+  const bn = q('.fsBanner'), showBn = t >= TL.formation + 0.4 && t < TL.shoot + 0.3; if (bn.hidden === showBn) { bn.hidden = !showBn; if (showBn) { bn.classList.remove('in'); void bn.offsetWidth; bn.classList.add('in'); } }
   // สัตว์
   for (const a of S.actors) {
+    if (a.FP && a.tw0 >= 0) { const e = sm((t - a.tw0) / 1.8); a.P.lerpVectors(a.P0, a.FP, e); a.kf = 1 - 0.28 * e; if (a.shadow) a.shadow.scale.setScalar(a.shadow.scale.x); }   // เดินไปยืนในแถวปิดท้าย + ย่อตัวลง
     const k = clamp((t - a.t0) / WALK, 0, 1);
     if (t >= a.t0 && !a.started) { a.started = true; a.holder.visible = true; if (a.shadow) a.shadow.visible = true; if (a.branch) a.branch.visible = true; snd.voice(a.id); }
     if (a.started) {
@@ -461,13 +498,14 @@ function loop(now) {
         a.setHeading(k < 1 ? (a.side < 0 ? Math.PI / 2 : -Math.PI / 2) * (1 - sm((k - 0.7) / 0.3)) + (-a.side * 0.5) * sm((k - 0.7) / 0.3) : -a.side * 0.5);
         if (k >= 1 && !a.posed) { a.posed = true; a.pose(); }
       }
+      if (a.selfWalk && a.FP) { a.holder.position.set(a.P.x, a.holder.position.y, a.P.z); if (a.branch) a.branch.position.set(a.P.x, a.branch.position.y, a.P.z); }   // เสือ/ชะนีเดินเองในตัว holder ไม่ผ่านโค้ดเดินเข้า → ตามตำแหน่งแถวเอง
       if (a.shadow) a.shadow.position.set(a.holder.position.x, 0.01, a.holder.position.z);
       a.update(dt, t);
       if (a.posed || (a.selfWalk && t > a.t0 + 1.0)) { dance(a, bt); if (a.choreo) a.choreo(bt, t, dt, newBeat); }      // ถึงที่แล้ว → เต้นตามเพลง + ท่าประจำตัว
     }
     labelAt(a, t);
   }
-  for (const e of S.extras) { if (e.kind === 'sil') { const on = t >= e.t0; e.sil.hidden = !on; e.sil.style.opacity = String(sm((t - e.t0) / 0.8) * 0.85); const lab = t >= e.t0 + 0.6 && t < e.t0 + 3.4; e.lab.hidden = !lab; if (lab) { e.lab.hidden = false; } } }
+  for (const e of S.extras) { if (e.kind === 'sil' && !e.done) { const on = t >= e.t0; e.sil.hidden = !on; e.sil.style.opacity = String(sm((t - e.t0) / 0.8) * 0.85); const lab = t >= e.t0 + 0.6 && t < e.t0 + 3.4; e.lab.hidden = !lab; if (lab) { e.lab.hidden = false; } } }
   // ลูกช้าง
   for (const c of S.calves) {
     const k = clamp((t - c.t0) / 1.4, 0, 1);
@@ -479,6 +517,7 @@ function loop(now) {
       if (t > TL.calves - 0.2 && c.ele.mode === 'water') c.ele.setMode('manual');
       c.update(dt);
       if (k >= 1) { dance(c, bt); if (c.choreo) c.choreo(bt, t, dt, newBeat); }
+      if (t >= TL.formation + 0.2) { const fk = 1 - sm((t - TL.formation - 0.2) / 0.6); c.holder.scale.multiplyScalar(fk); if (fk <= 0.01) c.holder.visible = false; }     // ลูกช้างลาออกจากเวที เปิดที่ให้แถวปิดท้าย
     }
   }
   // พลุใบไม้ (25–32) + ตัวคน/เฟรมถ่าย (32–40) บน canvas 2D
