@@ -1,4 +1,6 @@
-import { refreshConfig, configVersion, assetUrl } from './config.js';   // ต้องมาก่อนโมดูลอื่น: ทับ ANIMALS/ไอเทมด้วย config ที่แคชไว้
+import { refreshConfig, configVersion, assetUrl } from './config.js';
+import * as PG from './progress.js';
+import { showAnimalCard, notify, isCardOpen } from './progressUI.js';   // ต้องมาก่อนโมดูลอื่น: ทับ ANIMALS/ไอเทมด้วย config ที่แคชไว้
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import '@fontsource/mitr/thai-500.css';
@@ -20,7 +22,7 @@ import { startFinaleShow, isFinaleRunning } from './finaleShow.js';
 import { initMenu, setMenuVisible } from './menu.js';
 import { openDecorate } from './decorate.js';
 import { collectAll, clearAll } from './collection.js';
-import { SPECIES, PHOTO_W, PHOTO_H, recordShot, seedDemo, clearGuide } from './guide.js';
+import { SPECIES, PHOTO_W, PHOTO_H, recordShot, seedDemo, clearGuide, guideData } from './guide.js';
 import { createMacaqueScene } from './macaqueScene.js';
 import { fixAxis, limitHeadByHeight, setMuzzle, EarPerk, AlertBehavior } from './alert.js';
 import { createHub } from './sceneHub.js';
@@ -386,6 +388,7 @@ $('start').addEventListener('click', async () => {
   styleSwitch.hidden = false;
   startPlacing();
   loop();
+  { const t = PG.startTrip(); notify(t.events); }   // เริ่มทริป: สุ่มภารกิจ 5 ข้อ (ดูได้ที่ปุ่มถ้วยรางวัล)
   beginGps(audio);
 });
 
@@ -404,6 +407,7 @@ async function beginGps(audio) {
       else if (st.state === 'waiting') gpsChip.textContent = 'กำลังหาตำแหน่ง…';
       else if (st.state === 'denied') gpsChip.textContent = 'ไม่ได้รับสิทธิ์ตำแหน่ง (ตั้งค่า > Safari > ตำแหน่ง)';
       else {
+        if (!DEBUG) { PG.feedSpeed(st.speed, st.acc); refreshSpeedLock(); }   // เรือเร็วกว่า 3 กม./ชม. = ล็อกชัตเตอร์ (โหมดทดสอบไม่ล็อก)
         if (takongCk && st.dists && st.dists[takongCk.id] < (takongCk.fleeRadius ?? 8)) { const tk = scenes.impl((i) => i.fleeIfActive); if (tk) tk.fleeIfActive('close'); }
         if (tigerCk && st.dists && st.dists[tigerCk.id] != null) { const tg = scenes.impl((i) => i.setGpsDistance); if (tg) tg.setGpsDistance(st.dists[tigerCk.id]); }
         const d = Math.round(st.dist), a = Math.round(st.acc);
@@ -499,6 +503,7 @@ function preloadScene(sceneId) {
 
 // ถึงจุด: เสียงกริ่ง + ข้อความ + นกบินมาเกาะหัวเรือ
 function handleArrive(c, audio) {
+  notify(PG.onArrive(c.id));
   if (straitOn) return;
   if (!visitAllowed(c)) return;
   audio.chime();
@@ -885,7 +890,7 @@ function awardPhoto(rare) {
   let st; try { st = JSON.parse(localStorage.getItem('kyc_stats') || 'null'); } catch { st = null; }
   st = st || { photos: 0, rare: 0, points: 0 };
   st.photos++;
-  if (rare) { st.rare++; st.points += RARE_BONUS; }
+  if (rare) st.rare++;                // แต้มคิดที่ progress.js (ภาพหายาก = ดาว 30 + โบนัส 50)
   localStorage.setItem('kyc_stats', JSON.stringify(st));
   if (rare) showBanner({ icon: 'star', title: 'ภาพหายาก!', sub: `${rare.label} +${RARE_BONUS} แต้มพิเศษ`, cls: 'rare' }, 6000);
 }
@@ -929,8 +934,9 @@ function shotStars(r, rare) {
   const cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
   return Math.max(w, h) / 2 >= 0.15 && Math.abs(cx) < 0.5 && Math.abs(cy) < 0.5 ? 2 : 1;
 }
+let lastShots = [];                 // สัตว์ที่นับเป็นรูปในการกดชัตเตอร์ล่าสุด [{ id, stars, rare }] — ส่งให้ระบบคะแนน
 function recordGuide(full, W, H, rare) {
-  const made = [];
+  const made = []; lastShots = [];
   for (const sub of subjectsInView()) {
     const stars = shotStars(sub.rect, rare && sub.special);
     if (!stars) continue;
@@ -941,12 +947,14 @@ function recordGuide(full, W, H, rare) {
     const x = Math.min(Math.max(cx - cw / 2, 0), W - cw), y = Math.min(Math.max(cy - ch / 2, 0), H - ch);
     const c = document.createElement('canvas'); c.width = PHOTO_W; c.height = PHOTO_H;
     c.getContext('2d').drawImage(full, x, y, cw, ch, 0, 0, PHOTO_W, PHOTO_H);
+    lastShots.push({ id: sub.id, stars, rare: !!(rare && sub.special) });
     if (recordShot(sub.id, c.toDataURL('image/jpeg', 0.78), stars, rare && sub.special)) made.push(SPECIES.find((q) => q.id === sub.id).name);
   }
   return made;
 }
 
 shutter.addEventListener('click', async () => {
+  if (PG.speedLocked() && !DEBUG) { showToast('หยุดพายก่อนถ่ายนะ 🛶 เพื่อความปลอดภัย'); return; }
   const rare = (scenes ? scenes.rareMoment() : null) || gaurRare();   // ตัดสินตามจังหวะที่กดชัตเตอร์
   renderer.render(scene, camera);
   const w = canvas.width, h = canvas.height;
@@ -960,8 +968,34 @@ shutter.addEventListener('click', async () => {
   if (!blob) { showToast('ถ่ายรูปไม่สำเร็จ'); return; }
   awardPhoto(rare);
   const fresh = recordGuide(out, w, h, rare);
+  notify(PG.onShots(lastShots));                                   // แต้ม ภารกิจ ตรา ไอเทม จากรูปนี้
   if (fresh.length) showToast(`เจอ${fresh.join(' ')}ครั้งแรก! เก็บลงสมุดภาคสนามแล้ว`);
   openDecorate(out);   // เลือกกรอบ/สติกเกอร์ก่อน แล้วค่อยแชร์หรือบันทึก (src/decorate.js)
+});
+
+// จบโชว์อำลา → จบทริป (แต้มจบทริป + ไอเทมไม้พายทอง/แสตมป์แคนู)
+window.addEventListener('kyc:trip', (e) => { if (e.detail === 'pageSummary') notify(PG.onFinish()); });
+
+// ---------- ล็อกชัตเตอร์เมื่อเรือเร็ว ----------
+const speedWarn = document.createElement('div'); speedWarn.id = 'speedWarn'; speedWarn.hidden = true; speedWarn.textContent = 'หยุดพายก่อนถ่ายนะ 🛶'; document.body.append(speedWarn);
+function refreshSpeedLock() { const on = PG.speedLocked() && !DEBUG; shutter.classList.toggle('locked', on); speedWarn.hidden = !on; }
+setInterval(refreshSpeedLock, 2000);                                  // GPS เงียบ (เรือหยุด) → ปลดล็อกเองเมื่อพ้นเวลา
+
+// ---------- แตะที่ตัวสัตว์ = ทักทาย/ค้นพบ + การ์ดพลัง ----------
+// หาสัตว์ที่อยู่ใต้นิ้ว จากกรอบของสัตว์ที่มองเห็นบนจอ (subjectsInView) · ไม่ทำงานตอนกำลังวางนก/ตะกอง หรือมีหน้าอื่นเปิดอยู่
+window.addEventListener('pointerup', (e) => {
+  if (intro && !intro.hidden) return;
+  if (e.target.closest('button, a, input, .page, #animalCard, #pageProgress, #decorate, #menuBar, #styleSwitch, #arrive, #gpsChip, #debugBtns')) return;
+  if (isCardOpen() || !placeLayer.hidden || !logPlace.hidden || document.querySelector('.page:not([hidden]), .tripPage:not([hidden])')) return;
+  const x = (e.clientX / innerWidth) * 2 - 1, y = -((e.clientY / innerHeight) * 2 - 1);
+  let hit = null;
+  for (const sub of subjectsInView()) {
+    const r = sub.rect, padX = (r.x1 - r.x0) * 0.1, padY = (r.y1 - r.y0) * 0.1;
+    if (x >= r.x0 - padX && x <= r.x1 + padX && y >= r.y0 - padY && y <= r.y1 + padY) { const area = (r.x1 - r.x0) * (r.y1 - r.y0); if (!hit || area < hit.area) hit = { id: sub.id, area }; }
+  }
+  if (!hit) return;
+  const res = PG.onTap(hit.id);
+  showAnimalCard(hit.id, res.events, { photoMissing: !guideData()[hit.id] });
 });
 
 // ---------- ปุ่มสลับ น่ารัก / สมจริง ----------
@@ -997,6 +1031,7 @@ if (DEBUG) {
     + '<span class="br"></span><button id="simTiger">จำลอง: เสือโคร่ง</button><button id="simTigerLook">เสือ: ข้ามไปนอนหลับ</button><button id="simTigerWake">เสือ: ผู้เล่นเข้าใกล้ (ตื่น)</button><button id="simTigerAway">เสือ: ผู้เล่นออกห่าง (หลับ)</button>'
     + '<span class="br"></span><button id="guideSeed">สมุดภาคสนาม: ภาพตัวอย่าง</button><button id="guideClear">ล้างสมุดภาคสนาม</button><button id="giveAll">ได้ไอเทม+แสตมป์ครบ</button><button id="giveNone">ล้างไอเทม+แสตมป์</button>'
     + '<span class="br"></span><button id="simFinale">จำลอง: ฉากโชว์อำลา (เวที)</button><button id="simEnd">จำลอง: จุดสิ้นสุด (AR)</button><button id="simEndGo">จุดสิ้นสุด: เริ่มโชว์</button><button id="simGibbon">จำลอง: ชะนีห้อยโหน</button><button id="simGibbonHang">ชะนี: ข้ามไปห้อย</button>'
+    + '<span class="br"></span><button id="progReset">ล้างคะแนน/ภารกิจ/ตรา</button><button id="progTrip">เริ่มทริปใหม่ (สุ่มภารกิจ)</button><button id="progFinish">จำลอง: จบทริป</button>'
     + '<span class="br"></span><button id="simTakong">จำลอง: จุดตะกอง</button><button id="simTakongNear">ตะกอง: เข้าใกล้เกิน</button><button id="simStrait">เข้าช่องแคบ</button><button id="simStraitOut">ผ่านช่องแคบ</button>'
     + '<span class="br"></span><button data-p="d-">เกาะ ใกล้</button><button data-p="d+">เกาะ ไกล</button><button data-p="y+">เกาะ สูง</button><button data-p="y-">เกาะ ต่ำ</button>';
   btns.querySelectorAll('button[data-p]').forEach((b) => b.addEventListener('click', () => {
@@ -1029,6 +1064,9 @@ if (DEBUG) {
   $('guideSeed').addEventListener('click', async () => { await seedDemo(); showToast('ใส่ภาพตัวอย่างลงสมุดภาคสนามแล้ว'); });
   $('guideClear').addEventListener('click', () => { clearGuide(); showToast('ล้างสมุดภาคสนามแล้ว'); });
   $('giveAll').addEventListener('click', () => { collectAll(); showToast('ได้ไอเทมและแสตมป์ครบแล้ว (ทดสอบ)'); });
+  $('progReset').addEventListener('click', () => { PG.resetProgress(); showToast('ล้างคะแนน/ภารกิจ/ตราแล้ว (ไอเทมแยกที่ปุ่ม ล้างไอเทม+แสตมป์)'); });
+  $('progTrip').addEventListener('click', () => { const st = PG.getState(); if (st.trip) st.trip.finished = true; notify(PG.startTrip().events); showToast('เริ่มทริปใหม่ — ภารกิจสุ่มใหม่'); });
+  $('progFinish').addEventListener('click', () => notify(PG.onFinish()));
   $('giveNone').addEventListener('click', () => { clearAll(); showToast('ล้างไอเทมและแสตมป์แล้ว'); });
   const fakeGibbon = { name: 'ชะนี (จำลอง)', approachMessage: 'ชู่!! ได้ยินเสียงชะนีร้องอยู่บนยอดไม้', scene: 'gibbon_secret' };
   const fakeEnd = { name: 'จุดสิ้นสุด (จำลอง)', approachMessage: 'ใกล้ถึงท่าเรือแล้ว เตรียมดูโชว์อำลานะ', scene: 'pier_finish' };

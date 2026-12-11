@@ -5,6 +5,7 @@
 //   แตะการ์ด = เปิดหน้าดูภาพที่ผู้เล่นถ่ายได้ดีที่สุด + ดาว 1–3 + ความรู้ 1 ประโยค + แชร์ (ใช้ decorate ถ้ามี)
 import { uiUrl } from './collection.js';
 import { openDecorate } from './decorate.js';
+import { hasSeen } from './progress.js';
 import LAYOUT from './fieldguide-layout.json';
 
 export const PHOTO_W = 640, PHOTO_H = 548;            // ภาพที่เก็บ (สัดส่วนช่องรูปของกรอบ card_normal/gold ในหน้าดูภาพ)
@@ -69,13 +70,13 @@ function build() {
 function render() {
   const d = load(), seen = seenSet();
   for (const s of slots) {
-    const on = !!(s.sp && d[s.id]);
+    const on = !!(s.sp && (d[s.id] || hasSeen(s.id)));            // ปลดล็อกการ์ดเมื่อถ่ายรูปได้ หรือแตะทักทายตัวสัตว์ (ค้นพบ) แล้ว
     s.img.src = on ? FG(`card_${s.id}.png`) : FG(s.id === 'gibbon' ? 'card_locked_gibbon.png' : 'card_locked.png');
     s.name.textContent = on ? s.sp.name : '???';
     s.btn.classList.toggle('new', on && !seen.has(s.id));     // ปลดล็อกใหม่ครั้งแรกที่เปิดสมุด = เด้ง
     s.btn.setAttribute('aria-label', on ? s.sp.name : 'ยังไม่เจอ');
   }
-  const n = SPECIES.filter((x) => d[x.id]).length, total = SPECIES.length;
+  const n = SPECIES.filter((x) => d[x.id] || hasSeen(x.id)).length, total = SPECIES.length;
   $('guideFill').style.width = (LAYOUT.progress_groove.w * 100 * n / total) + '%';
   $('guideCount').textContent = `${n}/${total}`;
   try { localStorage.setItem(SEEN, JSON.stringify(SPECIES.filter((x) => d[x.id]).map((x) => x.id))); } catch { /* ข้าม */ }
@@ -88,13 +89,15 @@ const share = (sp, rec) => openDecorate(rec.img);   // แตะแชร์ →
 function openDetail(id) {
   const sp = SPECIES.find((s) => s.id === id); if (!sp) return;          // ช่อง bonus ยังไม่มีสัตว์ — ไม่ทำอะไร
   const rec = load()[id], box = $('guideDetail');
+  const seen = hasSeen(id); box.dataset.id = id;
   const kind = !rec ? 'locked' : rec.rare ? 'gold' : 'normal';
   box.querySelector('.gcard').className = 'gcard big ' + kind;
   box.querySelector('.gcard').innerHTML = rec
     ? `<img class="gphoto" src="${rec.img}" alt=""><span class="gstars">${star(rec.stars)}</span>`
     : `<img class="gsil" src="${uiUrl('animals/' + sp.id + '_sil')}" alt="">`;
-  box.querySelector('h3').textContent = rec ? sp.name + (rec.rare ? ' · ภาพหายาก' : '') : (id === 'gibbon' ? 'สัตว์ลับ ยังไม่เจอ' : 'ยังไม่เจอตัวนี้');
-  box.querySelector('p').textContent = rec ? sp.fact : 'ลองตามหาตามจุดต่างๆ ระหว่างพายเรือ แล้วยกกล้องถ่ายรูปนะ';
+  box.querySelector('h3').textContent = rec ? sp.name + (rec.rare ? ' · ภาพหายาก' : '') : seen ? sp.name + ' · เจอแล้ว' : (id === 'gibbon' ? 'สัตว์ลับ ยังไม่เจอ' : 'ยังไม่เจอตัวนี้');
+  box.querySelector('p').textContent = rec ? sp.fact : seen ? sp.fact + ' (ยังไม่มีรูป — ถ่ายรูปตัวนี้เพื่อใส่ในการ์ด)' : 'ลองตามหาตามจุดต่างๆ ระหว่างพายเรือ แล้วยกกล้องถ่ายรูปนะ';
+  box.querySelector('[data-power]').hidden = !seen;
   const sh = box.querySelector('[data-share]'); sh.hidden = !rec;
   sh.onclick = () => share(sp, rec);
   box.hidden = false;

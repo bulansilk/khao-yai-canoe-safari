@@ -139,9 +139,13 @@ export function startGps(checkpoints, { onStatus, onEnter, onApproach, onExit })
   onStatus({ state: 'waiting' });
   const inside = new Set();
   const approached = new Set();
+  let last = null;                                  // fix ก่อนหน้า ไว้คำนวณความเร็วเอง เมื่อเครื่องไม่ส่ง coords.speed
   return navigator.geolocation.watchPosition(
     (pos) => {
       const me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      let speed = Number.isFinite(pos.coords.speed) ? pos.coords.speed : null;       // เมตร/วินาที
+      if (speed == null && last) { const dt = (pos.timestamp - last.t) / 1000; if (dt >= 1) speed = distanceM(last, me) / dt; }
+      last = { lat: me.lat, lng: me.lng, t: pos.timestamp };
       let nearest = null, best = Infinity; const dists = {};
       for (const c of checkpoints) {
         const d = distanceM(me, c); dists[c.id] = d;
@@ -153,7 +157,7 @@ export function startGps(checkpoints, { onStatus, onEnter, onApproach, onExit })
         if (!inside.has(c.id) && d <= r) { inside.add(c.id); onEnter(c); }
         else if (inside.has(c.id) && d > r + EXIT_MARGIN) { inside.delete(c.id); if (onExit) onExit(c); }
       }
-      onStatus({ state: 'ok', nearest, dist: best, acc: pos.coords.accuracy, inside: inside.has(nearest.id), dists });
+      onStatus({ state: 'ok', nearest, dist: best, acc: pos.coords.accuracy, inside: inside.has(nearest.id), dists, speed });
     },
     () => onStatus({ state: 'denied' }),
     { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 }
