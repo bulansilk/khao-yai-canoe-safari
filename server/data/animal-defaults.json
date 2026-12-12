@@ -167,12 +167,12 @@
    "styles": {
     "cute": {
      "file": "gibbon_cute.glb",
-     "height": 1.1,
+     "height": 1.7,
      "motion": "still"
     },
     "real": {
      "file": "gibbon_real.glb",
-     "height": 1,
+     "height": 1.6,
      "motion": "still"
     }
    }

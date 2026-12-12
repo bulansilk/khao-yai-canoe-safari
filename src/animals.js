@@ -92,8 +92,8 @@ export const ANIMALS = {
     name: 'ชะนี',
     sounds: { voice: 'gibbon_voice.mp3' },     // เสียงตอนสัตว์ปรากฏ (สังเคราะห์เอง; ช้าง = เสียงจริง CC0 — ดู docs/sound-credits.md)
     styles: {
-      cute: { file: 'gibbon_cute.glb', height: 1.1, motion: 'still', gibbon: { params: {} } },
-      real: { file: 'gibbon_real.glb', height: 1.0, motion: 'still', gibbon: { params: {} } },
+      cute: { file: 'gibbon_cute.glb', height: 1.7, motion: 'still', gibbon: { params: {} } },
+      real: { file: 'gibbon_real.glb', height: 1.6, motion: 'still', gibbon: { params: {} } },
     },
   },
   // ตะกอง (Chinese water dragon): ตัวขยับ src/takong.js (ผงกหัว หางกระดิก ด้วยการดัด vertex) — ฉากอยู่ที่ src/takongScene.js
