@@ -135,6 +135,21 @@ r.put('/scoring', async (req, res) => {
   await audit(req, 'scoring.update', 'scoring', null, v); res.json({ ok: true });
 });
 
+// ---- สวิตช์ฟีเจอร์ ----
+let FTmod = null;
+const featuresMod = async () => (FTmod ||= await import(pathToFileURL(path.join(__dirname, '..', '..', '..', 'src', 'features.js')).href));
+r.get('/features', async (req, res) => {
+  const F = await featuresMod(), ov = (await pool.query("SELECT data FROM settings WHERE key='features'")).rows[0];
+  res.json({ defs: F.FEATURE_DEFS, overrides: ov ? ov.data : {} });
+});
+r.put('/features', async (req, res) => {
+  const F = await featuresMod(), v = F.validateFeatures(req.body);
+  if (!v) return bad(res, 'ค่าที่ส่งมาไม่ถูกต้อง');
+  if (!Object.keys(v).length) await pool.query("DELETE FROM settings WHERE key='features'");
+  else await pool.query(`INSERT INTO settings(key,data) VALUES('features',$1) ON CONFLICT(key) DO UPDATE SET data=EXCLUDED.data, updated_at=now()`, [JSON.stringify(v)]);
+  await audit(req, 'features.update', 'features', null, v); res.json({ ok: true });
+});
+
 // ---- โซน ----
 r.get('/zones', async (req, res) => res.json((await pool.query(`SELECT z.zone_id AS id, z.name, z.sort_no, z.status, (SELECT COUNT(*) FROM checkpoints c WHERE c.zone_id=z.zone_id)::int AS checkpoints FROM zones z ORDER BY sort_no, zone_id`)).rows));
 r.post('/zones', async (req, res) => {

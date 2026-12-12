@@ -1,6 +1,7 @@
 // GPS geofence + เสียงแจ้งเตือน (iPhone Safari สั่นเครื่องผ่านเว็บไม่ได้ จึงใช้เสียง+ภาพ)
 
 import { configCheckpoints } from './config.js';
+import { feature } from './features.js';
 const TEST_KEY = 'kyc_test_point';
 const EXIT_MARGIN = 10; // ต้องออกนอกวงเกิน radius+10 ม. ถึงจะแจ้งใหม่ได้ (กัน GPS กระเพื่อม)
 
@@ -49,7 +50,8 @@ export async function loadCheckpoints(baseUrl) {
     const fromCfg = configCheckpoints();                       // config ที่แอดมินเผยแพร่ (ถ้ามี) แทนที่ไฟล์ฝัง
     const r = fromCfg ? { json: async () => ({ checkpoints: fromCfg }) } : await fetch(baseUrl + 'data/checkpoints.json', { cache: 'no-cache' });
     // จุดที่ยังไม่มีพิกัดจริง (lat/lng เป็น null) เป็นแค่แม่แบบ — ข้ามไป ไม่งั้นระยะจะคำนวณเป็น NaN
-    list = dropOverlapping(((await r.json()).checkpoints || []).filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng)));
+    list = dropOverlapping(((await r.json()).checkpoints || []).filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng)))
+      .filter((c) => feature('finale') || !(c.scene === 'pier_finish' || c.type === 'finale'));      // สวิตช์ "จุดสิ้นสุด/โชว์อำลา" ปิด = ไม่มีจุดนี้ให้เข้า
   } catch (e) { console.warn('โหลด checkpoints.json ไม่ได้', e); }
   try {
     const t = JSON.parse(localStorage.getItem(TEST_KEY) || 'null');

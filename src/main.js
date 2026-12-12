@@ -1,6 +1,7 @@
 import { refreshConfig, configVersion, assetUrl } from './config.js';
 import * as PG from './progress.js';
 import * as TL from './telemetry.js';
+import { feature } from './features.js';
 import { showAnimalCard, notify, isCardOpen } from './progressUI.js';   // ต้องมาก่อนโมดูลอื่น: ทับ ANIMALS/ไอเทมด้วย config ที่แคชไว้
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -50,19 +51,20 @@ initMenu();
     }
   });
   // โชว์อำลา (finaleShow.js): เริ่มจากอีเวนต์ 'kyc:finale' (เช็กอินจุด type:'finale' / ปุ่ม "จบทริป" / ปุ่มทดสอบ)
-  window.addEventListener('kyc:finale', () => { if (!isFinaleRunning()) startFinaleShow({ ANIMALS, getStyle: () => style, loadModel, deinterleave, disposeModel, createShadow, releaseCache: sceneCtx.releaseCache }); });
+  window.addEventListener('kyc:finale', () => { if (!feature('finale')) { showToast('ยังไม่เปิดให้ชมโชว์อำลา'); return; } if (!isFinaleRunning()) startFinaleShow({ ANIMALS, getStyle: () => style, loadModel, deinterleave, disposeModel, createShadow, releaseCache: sceneCtx.releaseCache }); });
 }
 readTestPointFromUrl();
 // สแกน QR ที่เรือ: เปิดลิงก์ ?boat=B07 → จำรหัสเรือไว้ (ใช้ตอนส่งข้อมูลนิรนาม ถ้าผู้เล่นยินยอม) แล้วลบพารามิเตอร์ออกจาก URL
 {
   const b = new URLSearchParams(location.search).get('boat');
-  if (b) {
+  if (b && feature('boatCode')) {
     const code = TL.setBoat(b);
     history.replaceState(null, '', location.pathname + location.search.replace(/[?&]boat=[^&]*/, '').replace(/^&/, '?'));
     if (code) setTimeout(() => showToast(`ลงเรือ ${code} แล้ว 🛶 พายให้สนุกนะ`), 600);
   }
   // กล่องยินยอมส่งข้อมูลนิรนามหน้าแรก (แสดงเมื่อเกมเชื่อมกับเซิร์ฟเวอร์แอดมิน) — ต้องติ๊กเอง ไม่ติ๊กไว้ล่วงหน้า
-  if (TL.available()) {
+  if (!feature('scoring')) { const pb = $('openProgress'); if (pb) pb.hidden = true; }      // ปิดคะแนน = ซ่อนปุ่ม 🏆
+  if (TL.available() && feature('telemetry')) {
     const opt = $('telOpt'), chk = $('telCheck'), more = $('telMore'), chip = $('boatChip');
     opt.hidden = false; chk.checked = TL.hasConsent();
     chk.addEventListener('change', () => TL.setConsent(chk.checked));
@@ -75,7 +77,8 @@ readTestPointFromUrl();
 // สแกน QR โซนอื่น: เปิดลิงก์ ?claim=cafe|minizoo|flower|atv → ได้ไอเทม/แสตมป์ของโซนนั้น แล้วลบพารามิเตอร์ออกจาก URL
 {
   const q = new URLSearchParams(location.search).get('claim');
-  if (q) {
+  if (q && !feature('claims')) { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]claim=[^&]*/, '').replace(/^&/, '?')); setTimeout(() => showToast('QR นี้ยังไม่เปิดใช้งาน'), 600); }
+  else if (q) {
     const r = PG.claim(q);
     history.replaceState(null, '', location.pathname + location.search.replace(/[?&]claim=[^&]*/, '').replace(/^&/, '?'));
     if (r.ok) { setTimeout(() => { showToast(r.first ? `ยินดีต้อนรับสู่${r.name}! ได้ของสะสมจากโซนนี้แล้ว` : `${r.name}: เคยรับของโซนนี้แล้ว`); notify(r.events); }, 600); }
@@ -418,7 +421,8 @@ $('start').addEventListener('click', async () => {
   styleSwitch.hidden = false;
   startPlacing();
   loop();
-  { const t = PG.startTrip(); notify(t.events); TL.track('start'); }   // เริ่มทริป: สุ่มภารกิจ 5 ข้อ (ดูได้ที่ปุ่มถ้วยรางวัล)
+  if (feature('scoring')) { const t = PG.startTrip(); notify(t.events); } else PG.startTrip();   // ปิดคะแนน = ไม่แสดงรางวัล (ยังสร้างทริปไว้ให้ระบบนับเรือ)
+  TL.track('start');   // เริ่มทริป: สุ่มภารกิจ 5 ข้อ (ดูได้ที่ปุ่มถ้วยรางวัล)
   beginGps(audio);
 });
 
@@ -533,7 +537,7 @@ function preloadScene(sceneId) {
 
 // ถึงจุด: เสียงกริ่ง + ข้อความ + นกบินมาเกาะหัวเรือ
 function handleArrive(c, audio) {
-  notify(PG.onArrive(c.id));
+  { const ev = PG.onArrive(c.id); if (feature('scoring')) notify(ev); }
   if (c.id !== 'test') TL.track('arrive', c.id);
   if (straitOn) return;
   if (!visitAllowed(c)) return;
@@ -999,14 +1003,14 @@ shutter.addEventListener('click', async () => {
   if (!blob) { showToast('ถ่ายรูปไม่สำเร็จ'); return; }
   awardPhoto(rare);
   const fresh = recordGuide(out, w, h, rare);
-  notify(PG.onShots(lastShots));                                   // แต้ม ภารกิจ ตรา ไอเทม จากรูปนี้
+  { const ev = PG.onShots(lastShots); if (feature('scoring')) notify(ev); }                                   // แต้ม ภารกิจ ตรา ไอเทม จากรูปนี้
   if (fresh.length) showToast(`เจอ${fresh.join(' ')}ครั้งแรก! เก็บลงสมุดภาคสนามแล้ว`);
   openDecorate(out);   // เลือกกรอบ/สติกเกอร์ก่อน แล้วค่อยแชร์หรือบันทึก (src/decorate.js)
 });
 
 // จบโชว์อำลา → จบทริป (แต้มจบทริป + ไอเทมไม้พายทอง/แสตมป์แคนู)
-window.addEventListener('kyc:trip', (e) => { if (e.detail === 'pageSummary') { notify(PG.onFinish()); TL.track('finish'); } });
-window.addEventListener('kyc:groupphoto', () => notify(PG.onGroupPhoto()));
+window.addEventListener('kyc:trip', (e) => { if (e.detail === 'pageSummary') { const ev = PG.onFinish(); if (feature('scoring')) notify(ev); TL.track('finish'); } });
+window.addEventListener('kyc:groupphoto', () => { const ev = PG.onGroupPhoto(); if (feature('scoring')) notify(ev); });
 
 // ---------- ล็อกชัตเตอร์เมื่อเรือเร็ว ----------
 const speedWarn = document.createElement('div'); speedWarn.id = 'speedWarn'; speedWarn.hidden = true; speedWarn.textContent = 'หยุดพายก่อนถ่ายนะ 🛶'; document.body.append(speedWarn);
@@ -1016,7 +1020,7 @@ setInterval(refreshSpeedLock, 2000);                                  // GPS เ
 // ---------- แตะที่ตัวสัตว์ = ทักทาย/ค้นพบ + การ์ดพลัง ----------
 // หาสัตว์ที่อยู่ใต้นิ้ว จากกรอบของสัตว์ที่มองเห็นบนจอ (subjectsInView) · ไม่ทำงานตอนกำลังวางนก/ตะกอง หรือมีหน้าอื่นเปิดอยู่
 window.addEventListener('pointerup', (e) => {
-  if (intro && !intro.hidden) return;
+  if (!feature('powerCards') || (intro && !intro.hidden)) return;
   if (e.target.closest('button, a, input, .page, #animalCard, #pageProgress, #decorate, #menuBar, #styleSwitch, #arrive, #gpsChip, #debugBtns')) return;
   if (isCardOpen() || !placeLayer.hidden || !logPlace.hidden || document.querySelector('.page:not([hidden]), .tripPage:not([hidden])')) return;
   const x = (e.clientX / innerWidth) * 2 - 1, y = -((e.clientY / innerHeight) * 2 - 1);

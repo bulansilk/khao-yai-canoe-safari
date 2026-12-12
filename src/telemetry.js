@@ -3,6 +3,7 @@
 // ไม่มีเน็ต = เก็บคิวในมือถือแล้วส่งทีหลัง · เซิร์ฟเวอร์แฮชรหัสเครื่องก่อนเก็บ และลบข้อมูลเกิน 90 วัน
 import { serverOrigin } from './config.js';
 import * as P from './progress.js';
+import { feature } from './features.js';
 
 const K = { did: 'kyc_did', consent: 'kyc_tel_consent', q: 'kyc_tq', boat: 'kyc_boat' };
 const BOAT_MAX_AGE = 10 * 3600e3;                       // ลงเรือแล้วจำรหัสเรือไว้ 10 ชั่วโมง
@@ -11,7 +12,7 @@ const get = (k) => { try { return localStorage.getItem(k); } catch { return null
 const set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* ข้าม */ } };
 
 export const endpoint = () => { const o = serverOrigin(); return o ? o + '/api/t' : ''; };
-export const available = () => !!endpoint();
+export const available = () => !!endpoint() && feature('telemetry');
 export const hasConsent = () => get(K.consent) === 'yes';
 export function setConsent(yes) { set(K.consent, yes ? 'yes' : 'no'); if (!yes) { try { localStorage.removeItem(K.q); } catch { /* ข้าม */ } } else flush(); }
 const did = () => { let d = get(K.did); if (!d) { d = uuid(); set(K.did, d); } return d; };
@@ -23,7 +24,7 @@ export function boat() { try { const b = JSON.parse(get(K.boat)); return b && Da
 let sending = false;
 const queue = () => { try { return JSON.parse(get(K.q)) || []; } catch { return []; } };
 export async function flush() {
-  if (sending || !hasConsent() || !endpoint()) return;
+  if (sending || !hasConsent() || !available()) return;
   const q = queue(); if (!q.length || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
   sending = true;
   try {
@@ -34,14 +35,14 @@ export async function flush() {
   if (queue().length) setTimeout(flush, 2000);
 }
 export function track(type, cp = null) {
-  if (!hasConsent() || !endpoint()) return;
+  if (!hasConsent() || !available()) return;
   const t = P.currentTrip();
   const q = queue(); q.push({ id: uuid(), type, cp, boat: boat(), trip: t ? String(t.id) : null, t: Date.now() });
   set(K.q, JSON.stringify(q.slice(-200)));            // กันคิวโตไม่จำกัด
   flush();
 }
 export function initTelemetry() {
-  if (!endpoint()) return;
+  if (!available()) return;
   window.addEventListener('online', flush);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') flush(); });
   setInterval(() => { if (document.visibilityState === 'visible' && P.currentTrip() && !P.currentTrip().finished) track('ping'); else flush(); }, 3 * 60e3);   // สัญญาณ "ยังเล่นอยู่" ทุก 3 นาที

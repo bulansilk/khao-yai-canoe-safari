@@ -136,6 +136,17 @@ const call = async (m, p, body, hdr = {}) => {
   await pool.query("DELETE FROM config_versions WHERE true");
 
 
+  // ===== สวิตช์ฟีเจอร์ =====
+  cookie = ''; await call('POST', '/api/admin/auth/login', { email: 'smoke-owner@x.test', password: 'smoke-password-1' });
+  const ftd = (await call('GET', '/api/admin/features')).j; assert(ftd.defs.length >= 6 && ftd.defs.find((f) => f.id === 'telemetry').default === false, 'ส่งข้อมูลนิรนามต้องปิดเป็นค่าเริ่มต้น');
+  assert.equal((await call('PUT', '/api/admin/features', { nope: true })).s, 400, 'สวิตช์ที่ไม่รู้จัก');
+  assert.equal((await call('PUT', '/api/admin/features', { scoring: 'yes' })).s, 400, 'ค่าต้องเป็น true/false');
+  assert.equal((await call('PUT', '/api/admin/features', { telemetry: true, claims: false })).s, 200);
+  assert.equal((await call('POST', '/api/admin/publish', { note: 'สวิตช์' })).s, 200);
+  const cf = (await call('GET', '/api/config')).j; assert.deepEqual(cf.features, { telemetry: true, claims: false });
+  assert.equal((await call('PUT', '/api/admin/features', {})).s, 200); assert.deepEqual((await call('GET', '/api/admin/features')).j.overrides, {});
+  await pool.query('DELETE FROM config_versions WHERE true');
+
   // ===== เรือ / ลูกเรือ / ตัวนับทริปนิรนาม / ผู้ดู =====
   cookie = ''; await call('POST', '/api/admin/auth/login', { email: 'smoke-owner@x.test', password: 'smoke-password-1' });
   await pool.query("DELETE FROM boats WHERE boat_id LIKE 'T%'"); await pool.query('DELETE FROM telemetry_events');

@@ -54,6 +54,8 @@ async function buildDraft() {
   cfg.checkpoints = cps.rows.map((r) => ({ ...r.data, id: r.checkpoint_id }));
   const sc = (await pool.query("SELECT data FROM settings WHERE key='scoring'")).rows[0];
   if (sc) cfg.scoring = sc.data;
+  const ft = (await pool.query("SELECT data FROM settings WHERE key='features'")).rows[0];
+  if (ft) cfg.features = ft.data;
   const animals = {};
   for (const r of ans.rows) if (r.data && Object.keys(r.data).length) animals[r.animal_id] = r.data;
   if (Object.keys(animals).length) cfg.animals = animals;
