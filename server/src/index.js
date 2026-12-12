@@ -33,6 +33,9 @@ app.use('/media', cors({ origin: true, methods: ['GET'], maxAge: 86400 }), expre
 const gamePublic = path.join(__dirname, '..', '..', 'public');
 if (fs.existsSync(gamePublic)) for (const d of ['models', 'sounds', 'ui']) app.use('/game-assets/' + d, express.static(path.join(gamePublic, d), { index: false, maxAge: '1h' }));
 
+// สาธารณะ: หน้า/API ของลูกเรือ + รับเหตุการณ์ทริปนิรนาม (กันด้วยความลับในลิงก์/ตรวจรูปแบบ/จำกัดอัตรา)
+app.use(require('./routes/crew').router);
+
 // API แอดมิน: same-origin เท่านั้น (ไม่เปิด CORS) + ตัวกัน CSRF
 app.use('/api/admin/auth', csrfGuard, require('./routes/auth'));
 app.use('/api/admin', csrfGuard, require('./routes/admin'));

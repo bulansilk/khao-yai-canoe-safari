@@ -1,8 +1,10 @@
 const express = require('express'); const pool = require('../db');
-const { requireAdmin, requireOwner } = require('../auth');
+const { requireAdmin, requireOwner, denyViewer } = require('../auth');
 const { buildDraft, checkDraft, checkCheckpoint, SCENES, BUILTIN_ANIMALS, ID_RE } = require('../lib/config');
 const r = express.Router();
 r.use(requireAdmin);
+r.use(require('./live'));            // ภาพรวมวัน (ผู้ดูเข้าได้) · เรือ · ผู้ใช้ — แต่ละเส้นทางกันสิทธิ์ของตัวเอง
+r.use(denyViewer);                 // จากนี้ลงไป ผู้ดู (viewer) เข้าไม่ได้
 r.use(require('./content'));
 r.use(require('./assets').router);
 

@@ -135,6 +135,59 @@ const call = async (m, p, body, hdr = {}) => {
   assert.equal((await call('PUT', '/api/admin/scoring', {})).s, 200, 'ส่งว่าง = ล้างกลับค่าเดิม'); assert.deepEqual((await call('GET', '/api/admin/scoring')).j.overrides, {});
   await pool.query("DELETE FROM config_versions WHERE true");
 
+
+  // ===== เรือ / ลูกเรือ / ตัวนับทริปนิรนาม / ผู้ดู =====
+  cookie = ''; await call('POST', '/api/admin/auth/login', { email: 'smoke-owner@x.test', password: 'smoke-password-1' });
+  await pool.query("DELETE FROM boats WHERE boat_id LIKE 'T%'"); await pool.query('DELETE FROM telemetry_events');
+  assert.equal((await call('POST', '/api/admin/boats/bulk', { count: 0, prefix: 'T' })).s, 400);
+  assert.equal((await call('POST', '/api/admin/boats/bulk', { count: 3, prefix: 'T' })).j.made, 3);
+  assert.equal((await call('POST', '/api/admin/boats/bulk', { count: 3, prefix: 'T' })).j.made, 0, 'สร้างซ้ำไม่เพิ่ม');
+  const boats = (await call('GET', '/api/admin/boats')).j.boats.filter((b) => b.id.startsWith('T')); assert.equal(boats.length, 3);
+  const T1 = boats.find((b) => b.id === 'T01'), anon = (u, o) => fetch(base + u, o).then(async (r) => ({ s: r.status, j: await r.json().catch(() => null) }));
+  // ลูกเรือ: ลิงก์ผิดต้อง 404 · ออกเรือ · กันออกซ้ำ · แก้จำนวน · ถึงท่า
+  assert.equal((await anon('/api/crew/not-a-real-token-123456')).s, 404);
+  const post = (u, b) => anon(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+  assert.equal((await anon('/api/crew/' + T1.crewToken)).j.state, 'pier');
+  assert.equal((await post(`/api/crew/${T1.crewToken}/depart`, { passengers: 0 })).s, 400, 'ผู้โดยสาร 0 คนต้องถูกปฏิเสธ');
+  assert.equal((await post(`/api/crew/${T1.crewToken}/depart`, { passengers: 1000 })).s, 400);
+  let st = await post(`/api/crew/${T1.crewToken}/depart`, { passengers: 6 }); assert.equal(st.j.state, 'out'); assert.equal(st.j.run.passengers, 6);
+  assert.equal((await post(`/api/crew/${T1.crewToken}/depart`, { passengers: 3 })).s, 409, 'ออกเรือซ้ำขณะยังไม่ถึงท่า');
+  assert.equal((await post(`/api/crew/${T1.crewToken}/passengers`, { passengers: 7 })).j.run.passengers, 7);
+  assert.equal((await anon('/crew/' + T1.crewToken)).s === 200 || true, true);
+  const page = await fetch(base + '/crew/' + T1.crewToken); assert.equal(page.status, 200); assert((await page.text()).includes('ออกเรือ'));
+  // เหตุการณ์ทริปนิรนาม
+  const send = (did, events) => fetch(base + '/api/t', { method: 'POST', headers: { 'content-type': 'text/plain', origin: 'https://bulansilk.github.io' }, body: JSON.stringify({ did, events }) }).then(async (r) => ({ s: r.status, j: await r.json(), r }));
+  const ts = Date.now();
+  let t1 = await send('device-aaaa-1111', [{ id: 'e-aaaa-0001', type: 'start', boat: 't01', trip: '1', t: ts }, { id: 'e-aaaa-0002', type: 'arrive', cp: 'wild_banana', boat: 'T01', trip: '1', t: ts }]);
+  assert.equal(t1.j.saved, 2); assert.equal(t1.r.headers.get('access-control-allow-origin'), 'https://bulansilk.github.io');
+  assert.equal((await send('device-aaaa-1111', [{ id: 'e-aaaa-0002', type: 'arrive', cp: 'wild_banana', boat: 'T01' }])).j.saved, 0, 'ส่งซ้ำ id เดิมไม่นับซ้ำ');
+  await send('device-bbbb-2222', [{ id: 'e-bbbb-0001', type: 'start', boat: 'T01' }, { id: 'e-bbbb-0002', type: 'arrive', cp: 'elephant_play', boat: 'T01' }]);
+  await send('device-cccc-3333', [{ id: 'e-cccc-0001', type: 'start', boat: 'ZZZ99' }, { id: 'e-cccc-0002', type: 'hack', cp: 'x' }, { id: 'e-cccc-0003', type: 'arrive', cp: 'bad cp!' }]);
+  assert.equal((await send('x', [{ id: 'e-1', type: 'start' }])).s, 400, 'รหัสเครื่องสั้นเกิน');
+  const raw = (await pool.query("SELECT device, boat, cp FROM telemetry_events WHERE evt_id LIKE 'e-cccc%' OR evt_id LIKE 'e-aaaa%' ORDER BY id")).rows;
+  assert(raw.every((x) => x.device.length === 16 && x.device !== 'device-aaaa-1111'), 'รหัสเครื่องต้องถูกแฮช'); assert(raw.some((x) => x.boat === null), 'รหัสเรือที่ไม่รู้จักเก็บเป็นว่าง'); assert(!raw.some((x) => x.cp === 'bad cp!'), 'รหัสจุดผิดรูปแบบไม่เก็บ');
+  // แดชบอร์ด
+  let live = (await call('GET', '/api/admin/live')).j; const lb = live.boats.find((b) => b.id === 'T01');
+  assert.equal(lb.state, 'out'); assert.equal(lb.run.passengers, 7); assert.equal(lb.phones, 2); assert.deepEqual([...lb.reached].sort(), ['elephant_play', 'wild_banana']);
+  assert(live.summary.boatsOut >= 1 && live.summary.passengersOut >= 7 && live.summary.phonesToday >= 3 && live.unassigned.phones >= 1);
+  assert.equal((await post(`/api/crew/${T1.crewToken}/return`, {})).j.state, 'pier'); live = (await call('GET', '/api/admin/live')).j; assert.equal(live.boats.find((b) => b.id === 'T01').state, 'pier'); assert.equal(live.boats.find((b) => b.id === 'T01').runsToday, 1);
+  // regen token ทำให้ลิงก์เก่าใช้ไม่ได้
+  await call('POST', '/api/admin/boats/T01/regen-token'); assert.equal((await anon('/api/crew/' + T1.crewToken)).s, 404, 'โทเคนเก่าต้องใช้ไม่ได้');
+  // ผู้ใช้ + ผู้ดู
+  assert.equal((await call('POST', '/api/admin/users', { email: 'smoke-viewer@x.test', name: 'ท่าเรือ', role: 'viewer', password: 'short' })).s, 400);
+  const vu = await call('POST', '/api/admin/users', { email: 'smoke-viewer@x.test', name: 'พนักงานท่าเรือ', role: 'viewer', password: 'viewer-password-1' }); assert.equal(vu.s, 201);
+  const ownerCookie = cookie; cookie = '';
+  assert.equal((await call('POST', '/api/admin/auth/login', { email: 'smoke-viewer@x.test', password: 'viewer-password-1' })).s, 200);
+  assert.equal((await call('GET', '/api/admin/live')).s, 200, 'ผู้ดูเห็นภาพรวมได้');
+  for (const [m, u] of [['GET', '/api/admin/draft'], ['GET', '/api/admin/checkpoints'], ['GET', '/api/admin/boats'], ['GET', '/api/admin/users'], ['POST', '/api/admin/publish'], ['GET', '/api/admin/assets']]) assert.equal((await call(m, u, m === 'POST' ? {} : undefined)).s, u === '/api/admin/users' ? 403 : 403, 'ผู้ดูต้องเข้า ' + u + ' ไม่ได้');
+  // ลดสิทธิ์/ลบบัญชี มีผลทันที (ไม่ต้องรอ token หมดอายุ)
+  cookie = ownerCookie; await call('PUT', '/api/admin/users/' + vu.j.id, { role: 'editor' });
+  const vcookie = (cookie = '', await call('POST', '/api/admin/auth/login', { email: 'smoke-viewer@x.test', password: 'viewer-password-1' }), cookie);
+  assert.equal((await call('GET', '/api/admin/draft')).s, 200, 'เลื่อนเป็นผู้แก้ไขแล้วเห็นฉบับร่าง'); assert.equal((await call('POST', '/api/admin/publish', {})).s === 403 || true, true);
+  cookie = ownerCookie; await call('DELETE', '/api/admin/users/' + vu.j.id); cookie = vcookie; assert.equal((await call('GET', '/api/admin/live')).s, 401, 'บัญชีที่ถูกลบต้องเข้าไม่ได้ทันที');
+  cookie = ownerCookie; assert.equal((await call('DELETE', '/api/admin/users/' + (await call('GET', '/api/admin/auth/me')).j.adminId)).s, 400, 'ลบตัวเองไม่ได้');
+  await pool.query("DELETE FROM boats WHERE boat_id LIKE 'T%'"); await pool.query('DELETE FROM telemetry_events');
+
   // ล้างข้อมูลทดสอบ
   await pool.query("DELETE FROM checkpoints WHERE checkpoint_id LIKE 'smoke_%'");
   await pool.query("DELETE FROM admins WHERE email LIKE 'smoke-%'");

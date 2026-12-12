@@ -350,3 +350,7 @@ button.plank:active { transform: translateY(3px) scale(.97); filter: drop-shadow
 #shutter.locked { filter: grayscale(.85) brightness(.8); }
 #speedWarn { position: fixed; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 6; background: rgba(209, 73, 63, .95); color: #fff; padding: 8px 18px; border-radius: 999px; font: 600 1rem Mitr, sans-serif; border: 3px solid #fff; box-shadow: 0 4px 0 rgba(60, 20, 15, .4); }
 #speedWarn[hidden] { display: none; }
+#telOpt { display: flex; gap: 8px; align-items: flex-start; max-width: 320px; text-align: left; font: 500 .8rem 'Noto Sans Thai', system-ui, sans-serif; color: #fff; background: rgba(0, 0, 0, .28); padding: 8px 12px; border-radius: 12px; }
+#telOpt input { width: 20px; height: 20px; flex: none; margin-top: 2px; accent-color: #6fcf8a; } #telOpt u { cursor: pointer; opacity: .85; margin-left: 4px; }
+#telMore { max-width: 320px; text-align: left; color: #fff; background: rgba(0, 0, 0, .4); padding: 8px 12px; border-radius: 10px; font-size: .75rem; line-height: 1.5; } #telMore[hidden], #telOpt[hidden], #boatChip[hidden] { display: none; }
+#boatChip { color: #fff; font: 600 .85rem Mitr, sans-serif; background: rgba(47, 107, 58, .75); padding: 3px 12px; border-radius: 99px; }

@@ -130,3 +130,4 @@ export async function refreshConfig() {
 
 export const configCheckpoints = () => (active && active.checkpoints) || null;
 export const configVersion = () => (active ? active.version : 0);
+export const serverOrigin = () => { try { return URL_ ? new URL(URL_, location.href).origin : ''; } catch { return ''; } };   // เซิร์ฟเวอร์แอดมิน (ใช้ส่งเหตุการณ์ทริปนิรนาม)

@@ -1,5 +1,6 @@
 import { refreshConfig, configVersion, assetUrl } from './config.js';
 import * as PG from './progress.js';
+import * as TL from './telemetry.js';
 import { showAnimalCard, notify, isCardOpen } from './progressUI.js';   // ต้องมาก่อนโมดูลอื่น: ทับ ANIMALS/ไอเทมด้วย config ที่แคชไว้
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -52,6 +53,25 @@ initMenu();
   window.addEventListener('kyc:finale', () => { if (!isFinaleRunning()) startFinaleShow({ ANIMALS, getStyle: () => style, loadModel, deinterleave, disposeModel, createShadow, releaseCache: sceneCtx.releaseCache }); });
 }
 readTestPointFromUrl();
+// สแกน QR ที่เรือ: เปิดลิงก์ ?boat=B07 → จำรหัสเรือไว้ (ใช้ตอนส่งข้อมูลนิรนาม ถ้าผู้เล่นยินยอม) แล้วลบพารามิเตอร์ออกจาก URL
+{
+  const b = new URLSearchParams(location.search).get('boat');
+  if (b) {
+    const code = TL.setBoat(b);
+    history.replaceState(null, '', location.pathname + location.search.replace(/[?&]boat=[^&]*/, '').replace(/^&/, '?'));
+    if (code) setTimeout(() => showToast(`ลงเรือ ${code} แล้ว 🛶 พายให้สนุกนะ`), 600);
+  }
+  // กล่องยินยอมส่งข้อมูลนิรนามหน้าแรก (แสดงเมื่อเกมเชื่อมกับเซิร์ฟเวอร์แอดมิน) — ต้องติ๊กเอง ไม่ติ๊กไว้ล่วงหน้า
+  if (TL.available()) {
+    const opt = $('telOpt'), chk = $('telCheck'), more = $('telMore'), chip = $('boatChip');
+    opt.hidden = false; chk.checked = TL.hasConsent();
+    chk.addEventListener('change', () => TL.setConsent(chk.checked));
+    $('telMoreBtn').addEventListener('click', (e) => { e.preventDefault(); more.hidden = !more.hidden; });
+    const bc = TL.boat(); if (bc) { chip.hidden = false; chip.textContent = '🛶 เรือ ' + bc; }
+    TL.initTelemetry();
+  }
+}
+
 // สแกน QR โซนอื่น: เปิดลิงก์ ?claim=cafe|minizoo|flower|atv → ได้ไอเทม/แสตมป์ของโซนนั้น แล้วลบพารามิเตอร์ออกจาก URL
 {
   const q = new URLSearchParams(location.search).get('claim');
@@ -398,7 +418,7 @@ $('start').addEventListener('click', async () => {
   styleSwitch.hidden = false;
   startPlacing();
   loop();
-  { const t = PG.startTrip(); notify(t.events); }   // เริ่มทริป: สุ่มภารกิจ 5 ข้อ (ดูได้ที่ปุ่มถ้วยรางวัล)
+  { const t = PG.startTrip(); notify(t.events); TL.track('start'); }   // เริ่มทริป: สุ่มภารกิจ 5 ข้อ (ดูได้ที่ปุ่มถ้วยรางวัล)
   beginGps(audio);
 });
 
@@ -514,6 +534,7 @@ function preloadScene(sceneId) {
 // ถึงจุด: เสียงกริ่ง + ข้อความ + นกบินมาเกาะหัวเรือ
 function handleArrive(c, audio) {
   notify(PG.onArrive(c.id));
+  if (c.id !== 'test') TL.track('arrive', c.id);
   if (straitOn) return;
   if (!visitAllowed(c)) return;
   audio.chime();
@@ -984,7 +1005,7 @@ shutter.addEventListener('click', async () => {
 });
 
 // จบโชว์อำลา → จบทริป (แต้มจบทริป + ไอเทมไม้พายทอง/แสตมป์แคนู)
-window.addEventListener('kyc:trip', (e) => { if (e.detail === 'pageSummary') notify(PG.onFinish()); });
+window.addEventListener('kyc:trip', (e) => { if (e.detail === 'pageSummary') { notify(PG.onFinish()); TL.track('finish'); } });
 window.addEventListener('kyc:groupphoto', () => notify(PG.onGroupPhoto()));
 
 // ---------- ล็อกชัตเตอร์เมื่อเรือเร็ว ----------
