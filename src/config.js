@@ -28,6 +28,13 @@ const MEDIA_ORIGIN = URL_ ? new URL(URL_, location.href).origin : '';       // �
 export const assetUrl = (kind, f) => (/^https?:\/\//.test(f) ? f : BASE + kind + '/' + f);
 const okAsset = (f) => typeof f === 'string' && (/^[\w.-]{1,120}$/.test(f) || (MEDIA_ORIGIN && f.startsWith(MEDIA_ORIGIN + '/media/') && f.length < 300));
 
+// สมุดภาคสนามของสัตว์ (ดู guide.js registerDynamic): ข้อความสั้น ตัวเลข 1–5 และรูปจากเซิร์ฟเวอร์แอดมินเท่านั้น
+const str = (v, max) => v == null || (typeof v === 'string' && v.length <= max);
+const okGuide = (g) => isObj(g) && (g.enabled == null || typeof g.enabled === 'boolean') && (g.secret == null || typeof g.secret === 'boolean')
+  && str(g.fact, 300) && (g.cat == null || ['big', 'bird', 'monkey', 'reptile'].includes(g.cat))
+  && (g.art == null || g.art === '' || okAsset(g.art)) && (g.sil == null || g.sil === '' || okAsset(g.sil))
+  && (g.card == null || (isObj(g.card) && ['power', 'speed', 'brain', 'rarity'].every((k) => g.card[k] == null || (Number.isInteger(g.card[k]) && g.card[k] >= 1 && g.card[k] <= 5)) && str(g.card.special, 40) && str(g.card.text, 160)));
+
 let active = null;                            // config ที่ใช้อยู่ตอนนี้ (หลังตรวจแล้ว) หรือ null
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
@@ -63,6 +70,7 @@ export function validateConfig(cfg) {
         for (const f of [st.file, st.fly && st.fly.file, st.sleep && st.sleep.file, st.alert && st.alert.file]) if (f != null && !okAsset(f)) return null;
       }
       if (a.sounds != null) { if (!isObj(a.sounds) || !Object.values(a.sounds).every(okAsset)) return null; }
+      if (a.guide != null && !okGuide(a.guide)) return null;
       out.animals[id] = a;
     }
   }

@@ -90,8 +90,10 @@ const call = async (m, p, body, hdr = {}) => {
   assert.equal((await call('PUT', '/api/admin/animals/deer', { styles: { cute: { height: 99 } } })).s, 400, 'สูงเกินต้องถูกปฏิเสธ');
   assert.equal((await call('PUT', '/api/admin/animals/deer', { styles: { cute: { motion: 'moonwalk' } } })).s, 400, 'ท่าที่ไม่มีต้องถูกปฏิเสธ');
   assert.equal((await call('PUT', '/api/admin/animals/deer', { styles: { cute: { file: '../../etc/passwd' } } })).s, 400, 'path แปลกต้องถูกปฏิเสธ');
-  assert.equal((await call('PUT', '/api/admin/animals/deer', { styles: { cute: { height: 1.3, motion: 'calm' } } })).s, 200);
-  const newA = { id: 'smoke_otter', name: 'นากทดสอบ', sounds: { call: 'asset:' + s1.j.filename }, styles: { cute: { file: 'asset:' + m1.j.filename, height: 0.6, motion: 'bouncy' }, real: { file: 'asset:' + m1.j.filename, height: 0.7, motion: 'calm' } } };
+  assert.equal((await call('PUT', '/api/admin/animals/deer', { styles: { cute: { height: 1.3, motion: 'calm' } }, guide: { card: { power: 9 } } })).s, 400, 'ค่าการ์ดนอก 1–5 ต้องถูกปฏิเสธ');
+  assert.equal((await call('PUT', '/api/admin/animals/deer', { styles: { cute: { height: 1.3, motion: 'calm' } }, guide: { fact: 'x'.repeat(301) } })).s, 400);
+  assert.equal((await call('PUT', '/api/admin/animals/deer', { styles: { cute: { height: 1.3, motion: 'calm' } }, guide: { fact: 'กวางม้าทดสอบ', card: { power: 4, special: 'หูทดสอบ' }, enabled: true, art: 'asset:nope.png' } })).s, 200, 'สัตว์ที่มากับเกมไม่รับ enabled/art (ถูกตัดทิ้ง)');
+  const newA = { id: 'smoke_otter', name: 'นากทดสอบ', sounds: { call: 'asset:' + s1.j.filename }, guide: { enabled: true, cat: 'big', secret: false, fact: 'นากทดสอบชอบเล่นน้ำ', card: { power: 2, speed: 4, brain: 4, rarity: 2, special: 'ว่ายน้ำไว', text: 'ว่ายน้ำเก่งมาก' }, art: 'asset:' + i1.j.filename }, styles: { cute: { file: 'asset:' + m1.j.filename, height: 0.6, motion: 'bouncy' }, real: { file: 'asset:' + m1.j.filename, height: 0.7, motion: 'calm' } } };
   assert.equal((await call('POST', '/api/admin/animals', { ...newA, styles: { cute: newA.styles.cute } })).s, 400, 'สัตว์ใหม่ต้องมีครบสองสไตล์');
   assert.equal((await call('POST', '/api/admin/animals', newA)).s, 201);
   assert.equal((await call('DELETE', '/api/admin/assets/' + m1.j.filename)).s, 409, 'ไฟล์ที่ใช้อยู่ห้ามลบ');
@@ -107,6 +109,7 @@ const call = async (m, p, body, hdr = {}) => {
   assert.equal(cfg.animals.deer.styles.cute.height, 1.3);
   assert(cfg.animals.smoke_otter.styles.cute.file.startsWith('http://localhost:' + process.env.PORT + '/media/'), 'asset: ต้องถูกแปลงเป็น URL เต็ม');
   assert(cfg.items.stamps.find((x) => x.id === 'smoke_stamp').img.includes('/media/'));
+  assert(cfg.animals.smoke_otter.guide.art.startsWith('http://localhost:'), 'รูปการ์ดต้องถูกแปลงเป็น URL'); assert.equal(cfg.animals.smoke_otter.guide.card.special, 'ว่ายน้ำไว'); assert.equal(cfg.animals.deer.guide.fact, 'กวางม้าทดสอบ'); assert(!('art' in cfg.animals.deer.guide) && !('enabled' in cfg.animals.deer.guide), 'สัตว์เดิมไม่รับ art/enabled');
   assert.equal((await call('DELETE', '/api/admin/assets/' + m1.j.filename)).s, 409);
   await call('PUT', '/api/admin/zones/smoke_zone', { status: 'open' });
   assert.equal((await call('POST', '/api/admin/publish', {})).s, 200); cfg = (await call('GET', '/api/config')).j;

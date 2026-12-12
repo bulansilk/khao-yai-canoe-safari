@@ -5,20 +5,32 @@
 //   แตะการ์ด = เปิดหน้าดูภาพที่ผู้เล่นถ่ายได้ดีที่สุด + ดาว 1–3 + ความรู้ 1 ประโยค + แชร์ (ใช้ decorate ถ้ามี)
 import { uiUrl } from './collection.js';
 import { openDecorate } from './decorate.js';
-import { hasSeen } from './progress.js';
+import { hasSeen, SPECIES_IDS, SECRET_IDS } from './progress.js';
+import { BUILTIN_SPECIES } from './speciesData.js';
+import { CARDS } from './cards.js';
+import { ANIMALS } from './animals.js';
 import LAYOUT from './fieldguide-layout.json';
 
 export const PHOTO_W = 640, PHOTO_H = 548;            // ภาพที่เก็บ (สัดส่วนช่องรูปของกรอบ card_normal/gold ในหน้าดูภาพ)
-export const SPECIES = [
-  { id: 'elephant', name: 'ช้างป่า', cat: 'big', fact: 'ช้างป่าใช้งวงได้เหมือนมือ และกินอาหารได้มากกว่า 100 กิโลกรัมต่อวัน' },
-  { id: 'gaur', name: 'กระทิง', cat: 'big', fact: 'กระทิงเป็นวัวป่าที่ตัวใหญ่ที่สุดในโลก ตัวผู้หนักได้ราว 1 ตัน' },
-  { id: 'tiger', name: 'เสือโคร่ง', cat: 'big', fact: 'ลายของเสือโคร่งไม่ซ้ำกันเลยสักตัว เหมือนลายนิ้วมือของคนเรา' },
-  { id: 'hornbill', name: 'นกกก', cat: 'bird', fact: 'นกกกกินผลไม้แล้วกระจายเมล็ดไปทั่วป่า จึงเป็นนักปลูกป่าตัวจริงของเขาใหญ่' },
-  { id: 'deer', name: 'กวางม้า', cat: 'big', fact: 'กวางม้าเป็นกวางที่ตัวใหญ่ที่สุดในเมืองไทย ตัวผู้ผลัดเขาใหม่ทุกปี' },
-  { id: 'macaque', name: 'ลิงกัง', cat: 'monkey', fact: 'ลิงกังช่วยกันหาเหาให้เพื่อนในฝูง เป็นวิธีบอกว่าเรารักกัน' },
-  { id: 'takong', name: 'ตะกอง', cat: 'reptile', fact: 'ตะกองชอบนอนผึ่งแดดบนขอนไม้ริมน้ำ และกระโดดลงน้ำทันทีเมื่อตกใจ' },
-  { id: 'gibbon', name: 'ชะนี', cat: 'monkey', fact: 'ชะนีไม่มีหาง โหนกิ่งไม้ด้วยแขนที่ยาวมาก และร้องเพลงเสียงใสทักทายกันตอนเช้า' },
-];
+export const SPECIES = BUILTIN_SPECIES.map((s) => ({ ...s }));          // สัตว์ที่มากับเกม 8 ชนิด + สัตว์ที่เพิ่มผ่านแอดมิน (ต่อท้าย ดู registerDynamic)
+
+// สัตว์ใหม่/ข้อความที่แอดมินตั้ง: อ่านจาก ANIMALS[id].guide ที่ config ทับมาแล้ว (config.js โหลดก่อนไฟล์นี้เสมอ)
+//   guide = { enabled, cat, secret, fact, art, sil, card: { power, speed, brain, rarity, special, text } }
+//   • สัตว์ใหม่ (ไม่มีในโค้ด) ที่ enabled → ต่อท้ายสมุด (หน้า 2+ เมื่อเกิน 9 ช่อง) · art = รูปการ์ดที่ปลดล็อก · sil = เงาในหน้าดูการ์ด (ไม่มี = ใช้ไอคอนรอยเท้า)
+//   • สัตว์ที่มากับเกม: แก้ได้เฉพาะข้อความความรู้ (fact) และค่าการ์ดพลัง
+function registerDynamic() {
+  for (const [id, a] of Object.entries(ANIMALS)) {
+    const g = a && a.guide; if (!g) continue;
+    const have = SPECIES.find((s) => s.id === id);
+    if (have) { if (g.fact) have.fact = g.fact; if (g.card) CARDS[id] = { ...(CARDS[id] || {}), ...g.card }; continue; }
+    if (!g.enabled) continue;
+    SPECIES.push({ id, name: a.name || id, cat: g.cat || 'big', fact: g.fact || '', dyn: true, art: g.art || '', sil: g.sil || '' });
+    if (!SPECIES_IDS.includes(id)) SPECIES_IDS.push(id);
+    if (g.secret && !SECRET_IDS.includes(id)) SECRET_IDS.push(id);
+    CARDS[id] = { power: 3, speed: 3, brain: 3, rarity: 3, special: '', text: '', ...(g.card || {}) };
+  }
+}
+registerDynamic();
 const KEY = 'kyc_guide', SEEN = 'kyc_guide_seen';
 const $ = (id) => document.getElementById(id);
 const FG = (name) => import.meta.env.BASE_URL + 'ui/fieldguide/' + name;
@@ -59,26 +71,41 @@ function build() {
   const b = LAYOUT.progress_branch;
   Object.assign($('guideCount').style, { left: (b.x + b.w - 0.005) * 100 + '%', top: (b.y + b.h * 0.78) * 100 + '%' });
   pct(LAYOUT.sticker, $('guideSticker')); pct(LAYOUT.btn_back, $('guideBack'));
-  slots = LAYOUT._slots.map((id, i) => {
-    const btn = document.createElement('button'); btn.className = 'gabs gslot'; btn.dataset.id = id; pct(SLOT_POS[i], btn);
-    const img = new Image(); img.draggable = false; const name = document.createElement('span'); name.className = 'gname';
-    btn.append(img, name); frame.append(btn);
-    return { id, sp: SPECIES.find((s) => s.id === id), btn, img, name };
+  slots = SLOT_POS.map((pos) => {
+    const btn = document.createElement('button'); btn.className = 'gabs gslot'; pct(pos, btn);
+    const img = new Image(); img.draggable = false; const thumb = new Image(); thumb.className = 'gthumb'; thumb.hidden = true;
+    const emo = document.createElement('span'); emo.className = 'gemo'; emo.hidden = true;
+    const name = document.createElement('span'); name.className = 'gname';
+    btn.append(img, thumb, emo, name); frame.append(btn);
+    return { btn, img, thumb, emo, name, id: 'bonus', sp: null };
   });
+  // ปุ่มพลิกหน้า (แสดงเมื่อมีสัตว์เกิน 9 ตัว)
+  const mk = (id, txt, left) => { const x = document.createElement('button'); x.id = id; x.className = 'gabs gpg'; x.textContent = txt; x.style.left = left; x.hidden = true; frame.append(x); return x; };
+  mk('guidePrev', '‹', '27%'); const lab = document.createElement('span'); lab.id = 'guidePageLab'; lab.className = 'gabs'; lab.hidden = true; frame.append(lab); mk('guideNext', '›', '65%');
 }
 
+const PER_PAGE = 9; let page = 0;
+const pageCount = () => Math.max(1, Math.ceil(SPECIES.length / PER_PAGE));
 function render() {
   const d = load(), seen = seenSet();
-  for (const s of slots) {
-    const on = !!(s.sp && (d[s.id] || hasSeen(s.id)));            // ปลดล็อกการ์ดเมื่อถ่ายรูปได้ หรือแตะทักทายตัวสัตว์ (ค้นพบ) แล้ว
-    s.img.src = on ? FG(`card_${s.id}.png`) : FG(s.id === 'gibbon' ? 'card_locked_gibbon.png' : 'card_locked.png');
-    s.name.textContent = on ? s.sp.name : '???';
-    s.btn.classList.toggle('new', on && !seen.has(s.id));     // ปลดล็อกใหม่ครั้งแรกที่เปิดสมุด = เด้ง
-    s.btn.setAttribute('aria-label', on ? s.sp.name : 'ยังไม่เจอ');
-  }
+  page = Math.max(0, Math.min(page, pageCount() - 1));
+  slots.forEach((s, i) => {
+    const sp = SPECIES[page * PER_PAGE + i] || null; s.sp = sp; s.id = sp ? sp.id : 'bonus'; s.btn.dataset.id = s.id;
+    const on = !!(sp && (d[sp.id] || hasSeen(sp.id)));            // ปลดล็อกการ์ดเมื่อถ่ายรูปได้ หรือแตะทักทายตัวสัตว์ (ค้นพบ) แล้ว
+    s.thumb.hidden = true; s.emo.hidden = true;
+    if (on && sp.dyn) {                                            // สัตว์ใหม่: ใช้รูปการ์ดที่อัปโหลด ถ้าไม่มี = กรอบกลาง + ภาพที่ถ่ายได้ (หรือรอยเท้า)
+      if (sp.art) s.img.src = sp.art;
+      else { s.img.src = uiUrl('card_normal'); const rec = d[sp.id]; if (rec) { s.thumb.src = rec.img; s.thumb.hidden = false; } else { s.emo.textContent = '🐾'; s.emo.hidden = false; } }
+    } else s.img.src = on ? FG(`card_${sp.id}.png`) : FG(sp && sp.id === 'gibbon' ? 'card_locked_gibbon.png' : 'card_locked.png');
+    s.name.textContent = on ? sp.name : '???';
+    s.btn.classList.toggle('new', on && !seen.has(s.id));         // ปลดล็อกใหม่ครั้งแรกที่เปิดสมุด = เด้ง
+    s.btn.setAttribute('aria-label', on ? sp.name : 'ยังไม่เจอ');
+  });
   const n = SPECIES.filter((x) => d[x.id] || hasSeen(x.id)).length, total = SPECIES.length;
   $('guideFill').style.width = (LAYOUT.progress_groove.w * 100 * n / total) + '%';
   $('guideCount').textContent = `${n}/${total}`;
+  const pc = pageCount(); for (const id of ['guidePrev', 'guideNext', 'guidePageLab']) $(id).hidden = pc < 2;
+  $('guidePageLab').textContent = `หน้า ${page + 1}/${pc}`; $('guidePrev').disabled = page === 0; $('guideNext').disabled = page >= pc - 1;
   try { localStorage.setItem(SEEN, JSON.stringify(SPECIES.filter((x) => d[x.id]).map((x) => x.id))); } catch { /* ข้าม */ }
 }
 
@@ -94,8 +121,8 @@ function openDetail(id) {
   box.querySelector('.gcard').className = 'gcard big ' + kind;
   box.querySelector('.gcard').innerHTML = rec
     ? `<img class="gphoto" src="${rec.img}" alt=""><span class="gstars">${star(rec.stars)}</span>`
-    : `<img class="gsil" src="${uiUrl('animals/' + sp.id + '_sil')}" alt="">`;
-  box.querySelector('h3').textContent = rec ? sp.name + (rec.rare ? ' · ภาพหายาก' : '') : seen ? sp.name + ' · เจอแล้ว' : (id === 'gibbon' ? 'สัตว์ลับ ยังไม่เจอ' : 'ยังไม่เจอตัวนี้');
+    : sp.dyn ? (sp.sil ? `<img class="gsil" src="${sp.sil}" alt="">` : '<span class="gemo big">🐾</span>') : `<img class="gsil" src="${uiUrl('animals/' + sp.id + '_sil')}" alt="">`;
+  box.querySelector('h3').textContent = rec ? sp.name + (rec.rare ? ' · ภาพหายาก' : '') : seen ? sp.name + ' · เจอแล้ว' : (SECRET_IDS.includes(id) ? 'สัตว์ลับ ยังไม่เจอ' : 'ยังไม่เจอตัวนี้');
   box.querySelector('p').textContent = rec ? sp.fact : seen ? sp.fact + ' (ยังไม่มีรูป — ถ่ายรูปตัวนี้เพื่อใส่ในการ์ด)' : 'ลองตามหาตามจุดต่างๆ ระหว่างพายเรือ แล้วยกกล้องถ่ายรูปนะ';
   box.querySelector('[data-power]').hidden = !seen;
   const sh = box.querySelector('[data-share]'); sh.hidden = !rec;
@@ -107,7 +134,11 @@ export function openGuide() { render(); $('pageGuide').hidden = false; }
 
 export function initGuide() {
   build();
-  $('guideFrame').addEventListener('click', (e) => { const b = e.target.closest('.gslot'); if (b) openDetail(b.dataset.id); });
+  $('guideFrame').addEventListener('click', (e) => {
+    if (e.target.closest('#guidePrev')) { page--; render(); return; }
+    if (e.target.closest('#guideNext')) { page++; render(); return; }
+    const b = e.target.closest('.gslot'); if (b) openDetail(b.dataset.id);
+  });
   $('guideDetail').addEventListener('click', (e) => { if (e.target.id === 'guideDetail' || e.target.closest('[data-dclose]')) $('guideDetail').hidden = true; });
 }
 
@@ -116,7 +147,7 @@ export async function seedDemo() {
   const c = document.createElement('canvas'); c.width = PHOTO_W; c.height = PHOTO_H; const g = c.getContext('2d');
   const d = {};
   for (const [i, sp] of SPECIES.entries()) {
-    if (i === SPECIES.length - 1) continue;
+    if (sp.id === 'gibbon') continue;
     const im = new Image(); im.src = uiUrl('animals/' + sp.id + '_sil'); await im.decode().catch(() => {});
     const grad = g.createLinearGradient(0, 0, 0, PHOTO_H); grad.addColorStop(0, '#9ccf9a'); grad.addColorStop(1, '#4f8a5a');
     g.fillStyle = grad; g.fillRect(0, 0, PHOTO_W, PHOTO_H);

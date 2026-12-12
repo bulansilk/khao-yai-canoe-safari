@@ -15,7 +15,8 @@ import { TigerScene } from './tiger.js';
 import { MacaqueFamily } from './macaque.js';
 import { TakongAnimator } from './takong.js';
 import { GibbonRig } from './gibbon.js';
-import { SPECIES, guideData } from './guide.js';
+import { SPECIES as ALL_SPECIES, guideData } from './guide.js';
+const SPECIES = ALL_SPECIES.filter((s) => !s.dyn);        // โชว์อำลามีท่าเต้นเฉพาะสัตว์ 8 ชนิดที่มากับเกม — สัตว์ใหม่จากแอดมินยังไม่ขึ้นเวที
 import { selfie } from './photospot.js';
 import { addPhoto } from './photodb.js';
 import * as snd from './finaleAudio.js';

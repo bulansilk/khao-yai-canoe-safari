@@ -26,13 +26,38 @@ r.get('/animals', async (req, res) => {
   for (const [id, o] of Object.entries(ov)) if (!DEF.animals[id]) animals.push({ id, builtin: false, defaults: null, overrides: o });
   res.json({ motions: DEF.motions, builtin: DEF.builtin, animals });
 });
-async function cleanAnimal(body, isNew) {
+const IMG_KIND = async (f) => (await pool.query("SELECT 1 FROM assets WHERE filename=$1 AND kind='image'", [f])).rowCount > 0;
+// สมุดภาคสนามของสัตว์ (เกมอ่านใน guide.js): สัตว์ที่มากับเกมแก้ได้เฉพาะ fact + card · สัตว์ใหม่ตั้งได้ครบ (enabled/cat/secret/art/sil)
+async function cleanGuide(g, builtin, errs) {
+  if (!g || typeof g !== 'object' || Array.isArray(g)) { errs.push('ข้อมูลสมุดภาคสนามไม่ถูกต้อง'); return undefined; }
+  const o = {};
+  if (g.fact !== undefined) { if (typeof g.fact !== 'string' || g.fact.length > 300) errs.push('ข้อความความรู้ยาวเกิน 300 ตัวอักษร'); else o.fact = g.fact.trim(); }
+  if (g.card !== undefined) {
+    const c = g.card, k = {};
+    if (!c || typeof c !== 'object') errs.push('ค่าการ์ดพลังไม่ถูกต้อง');
+    else {
+      for (const f of ['power', 'speed', 'brain', 'rarity']) if (c[f] !== undefined) { if (!Number.isInteger(c[f]) || c[f] < 1 || c[f] > 5) errs.push(`ค่า ${f} ต้อง 1–5`); else k[f] = c[f]; }
+      if (c.special !== undefined) { if (typeof c.special !== 'string' || c.special.length > 40) errs.push('ชื่อพลังพิเศษยาวเกิน 40 ตัวอักษร'); else k.special = c.special.trim(); }
+      if (c.text !== undefined) { if (typeof c.text !== 'string' || c.text.length > 160) errs.push('ข้อความพลังพิเศษยาวเกิน 160 ตัวอักษร'); else k.text = c.text.trim(); }
+      o.card = k;
+    }
+  }
+  if (!builtin) {
+    if (g.enabled !== undefined) { if (typeof g.enabled !== 'boolean') errs.push('enabled ต้องเป็น true/false'); else o.enabled = g.enabled; }
+    if (g.secret !== undefined) { if (typeof g.secret !== 'boolean') errs.push('secret ต้องเป็น true/false'); else o.secret = g.secret; }
+    if (g.cat !== undefined) { if (!['big', 'bird', 'monkey', 'reptile'].includes(g.cat)) errs.push('ประเภทสัตว์ไม่ถูกต้อง'); else o.cat = g.cat; }
+    for (const f of ['art', 'sil']) if (g[f] !== undefined && g[f] !== '') { if (typeof g[f] !== 'string' || !g[f].startsWith('asset:') || !(await IMG_KIND(g[f].slice(6)))) errs.push(`รูป ${f}: ต้องเลือกจากรูปที่อัปโหลดในคลังไฟล์`); else o[f] = g[f]; }
+  }
+  return o;
+}
+async function cleanAnimal(body, isNew, builtin = false) {
   const errs = [], out = {};
   if (body.name !== undefined) { if (typeof body.name !== 'string' || !body.name.trim() || body.name.length > 60) errs.push('ชื่อสัตว์ไม่ถูกต้อง'); else out.name = body.name.trim(); }
   if (body.sounds) {
     out.sounds = {};
     for (const k of ['call', 'land']) if (body.sounds[k]) { await checkFile(body.sounds[k], 'sound', 'เสียง ' + k, errs); out.sounds[k] = body.sounds[k]; }
   }
+  if (body.guide !== undefined) { const g = await cleanGuide(body.guide, builtin, errs); if (g && Object.keys(g).length) out.guide = g; }
   for (const st of ['cute', 'real']) {
     const s = body.styles && body.styles[st]; if (!s) { if (isNew) errs.push('สัตว์ใหม่ต้องมีทั้งสไตล์ cute และ real'); continue; }
     const o = out.styles ||= {}; const t = o[st] = {};
@@ -47,7 +72,7 @@ r.put('/animals/:id', async (req, res) => {
   const id = req.params.id, builtin = !!DEF.animals[id];
   const old = (await pool.query('SELECT data FROM animals WHERE animal_id=$1', [id])).rows[0];
   if (!builtin && !old) return res.status(404).json({ error: 'not_found' });
-  const { out, errs } = await cleanAnimal(req.body, false); if (errs.length) return bad(res, ...errs);
+  const { out, errs } = await cleanAnimal(req.body, false, builtin); if (errs.length) return bad(res, ...errs);
   await pool.query(`INSERT INTO animals(animal_id,data) VALUES($1,$2) ON CONFLICT(animal_id) DO UPDATE SET data=EXCLUDED.data, updated_at=now()`, [id, JSON.stringify(out)]);
   await audit(req, 'animal.update', id, old && old.data, out); res.json({ ok: true });
 });

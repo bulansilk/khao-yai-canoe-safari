@@ -45,7 +45,8 @@ export function showAnimalCard(id, events = [], { photoMissing = false } = {}) {
   const box = cardBox(), panel = el('div', 'acPanel');
   panel.append(el('div', 'acRibbon', 'การ์ดพลัง'));
   const head = el('div', 'acHead');
-  const art = new Image(); art.src = FG(`card_${id}.png`); art.alt = ''; art.className = 'acArt';
+  const art = new Image(); art.alt = ''; art.className = 'acArt';
+  art.src = sp.dyn ? (sp.art || uiUrl('card_normal')) : FG(`card_${id}.png`);      // สัตว์ใหม่: รูปการ์ดที่อัปโหลด ไม่มี = กรอบกลาง
   const info = el('div', 'acInfo'); info.append(el('h3', null, sp.name));
   const pts = events.filter((e) => e.type === 'points').reduce((a, e) => a + e.amount, 0);
   if (pts) { const b = el('div', 'acPts'); b.append(el('b', null, `+${pts}`), el('span', null, ' ' + (events.find((e) => e.type === 'points').label || 'แต้ม'))); info.append(b); }

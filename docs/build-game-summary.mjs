@@ -20,6 +20,7 @@ const featRows = F.FEATURE_DEFS.map((f) => `<tr><td>${esc(f.name)}</td><td>${f.d
 const secrets = sp.filter((c) => c.chance != null).map((c) => `${esc(c.name)}: โอกาส ${Math.round(c.chance * 100)}% ช่วง ${c.hours[0]}:00–${c.hours[1]}:00`).join(' · ');
 const NAME = { elephant: 'ช้างป่า', gaur: 'กระทิง', tiger: 'เสือโคร่ง', hornbill: 'นกกก', deer: 'กวางม้า', macaque: 'ลิงกัง', takong: 'ตะกอง', gibbon: 'ชะนี' };
 const cardRows2 = Object.entries(K.CARDS).map(([id, c]) => `<tr><td><b>${NAME[id] || id}</b></td><td>${c.power}</td><td>${c.speed}</td><td>${c.brain}</td><td>${c.rarity}</td><td><b>${esc(c.special)}</b> — ${esc(c.text)}</td></tr>`).join('');
+const img = (n) => { const f = path.join(root, 'docs/assets', `power-card-${n}.png`); return fs.existsSync(f) ? 'data:image/png;base64,' + fs.readFileSync(f).toString('base64') : ''; };
 const date = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Bangkok' });
 const html = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>สรุปวิธีเล่น — Khaoyai Canoe Safari</title>
 <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@400;500;600&family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
@@ -49,7 +50,7 @@ code{background:#f0e2b7;border-radius:6px;padding:1px 6px;font-size:.88em}footer
 <li><b>แตะที่ตัวสัตว์</b> → ค้นพบ ได้คะแนนพร้อม <b>การ์ดพลัง</b> และข้อมูลสัตว์ (การ์ดในสมุดภาคสนามปลดล็อกทันที)</li>
 <li><b>กดชัตเตอร์ถ่ายรูป</b> → ได้ดาว 1–3 ถ้าถ่ายตอนสัตว์ทำท่าพิเศษ = <b>ภาพหายาก</b> แต่งรูปด้วยกรอบและสติกเกอร์แล้วแชร์ได้</li>
 <li><b>จบทริป</b> — ถึงจุดสิ้นสุดก่อนกลับเรือ ชม <b>ฉาก AR สัตว์ทั้งหมด</b> แล้วเข้า <b>โชว์อำลาบนเวที 40 วินาที</b> สัตว์ทุกตัวเต้นตามเพลง และถ่ายรูปหมู่ ได้สรุปทริป โปสการ์ด และใบประกาศนียบัตร</li></ol>
-<h3>สัตว์ลับ</h3><p>${secrets}</p>
+<h3>สมุดภาคสนาม (อัตโนมัติ)</h3><p>การ์ดสัตว์ปลดล็อกเองเมื่อผู้เล่น <b>แตะที่ตัวสัตว์</b> หรือ <b>ถ่ายรูปสัตว์ตัวนั้น</b> เกมเก็บรูปที่ดีที่สุดของแต่ละชนิดให้เอง (ภาพหายากได้การ์ดสีทอง) แถบความคืบหน้าเดินเอง สัตว์ที่เพิ่มใหม่ในแอดมินจะขึ้นต่อท้ายสมุดเองโดยไม่ต้องแก้โค้ด (เกิน 9 ตัวจะมีปุ่มพลิกหน้า) — รูปและสมุดเก็บในมือถือเครื่องนั้นเท่านั้น</p><h3>สัตว์ลับ</h3><p>${secrets}</p>
 <div class="note"><b>ดาวที่ได้จากรูป:</b> ★ สัตว์อยู่ในกรอบอย่างน้อย 70% · ★★ ใกล้กลางจอและตัวใหญ่พอ · ★★★ ถ่ายตอนทำท่าพิเศษ (เช่น ช้างพ่นน้ำ เสือตื่นมองกล้อง กวางเงยหน้าระวังภัย)</div></section>
 
 <section id="score"><div class="eyebrow">SCORING</div><h2>การให้คะแนน</h2>
@@ -76,6 +77,8 @@ code{background:#f0e2b7;border-radius:6px;padding:1px 6px;font-size:.88em}footer
 
 <section id="cards"><div class="eyebrow">POWER CARDS</div><h2>การ์ดพลังของสัตว์</h2>
 <p>แตะที่ตัวสัตว์ในเกมจะขึ้นการ์ดพลัง (ค่า 1–5) เป็นความสนุกแบบเกมสะสมการ์ด ไม่ใช่ข้อมูลวิชาการ — <b>ข้อความ "พลังพิเศษ" ควรให้ผู้เชี่ยวชาญอุทยานตรวจก่อนเผยแพร่จริง</b></p>
+<h3>ตัวอย่างการ์ดในเกม (ภาพจริงจากเกม)</h3><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${['elephant', 'tiger', 'gibbon'].map((n) => `<div class="card" style="text-align:center"><img src="${img(n)}" alt="การ์ดพลัง ${n}" style="width:100%;max-width:300px;border-radius:14px"><div style="font-size:.85rem;color:#7a6446">${{ elephant: 'ช้างป่า', tiger: 'เสือโคร่ง (สัตว์ลับ)', gibbon: 'ชะนี (สัตว์ลับ)' }[n]}</div></div>`).join('')}</div>
+<p>แตะที่ตัวสัตว์ในเกม (หรือแตะการ์ดในสมุดภาคสนามแล้วกด "การ์ดพลัง") การ์ดแสดงชื่อ รูปการ์ด ค่าพลัง 4 ด้าน พลังพิเศษ ข้อความความรู้ และระดับของผู้เล่น · <b>ในแอดมิน แท็บ "สัตว์" แก้ค่าการ์ดและดูตัวอย่างการ์ดสดได้</b> · สัตว์ที่เพิ่มใหม่ในแอดมินก็มีการ์ดแบบเดียวกัน</p>
 <div class="scroll"><table><tr><th>สัตว์</th><th>💪 กาย</th><th>⚡ ไว</th><th>🧠 ฉลาด</th><th>💎 หายาก</th><th>พลังพิเศษ</th></tr>${cardRows2}</table></div></section>
 
 <section id="safety"><div class="eyebrow">SAFETY</div><h2>ความปลอดภัย</h2>

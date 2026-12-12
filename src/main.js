@@ -932,7 +932,7 @@ function awardPhoto(rare) {
 
 // ---------- สมุดภาคสนาม: ตัดสินว่าภาพที่ถ่ายมีสัตว์ตัวไหน กี่ดาว (เกณฑ์ตาม docs/game-design.md) ----------
 // ★ สัตว์อยู่ในกรอบภาพเกิน 70% · ★★ ใกล้กึ่งกลาง (|x|,|y| < 0.5) และใหญ่ ≥ 15% ของจอ · ★★★ ถ่ายตอนทำท่าพิเศษ (ภาพหายาก)
-const SPECIES_IDS = new Set(SPECIES.map((x) => x.id));
+const isSpeciesId = (id) => SPECIES.some((x) => x.id === id);      // รวมสัตว์ที่เพิ่มผ่านแอดมิน (ลงทะเบียนใน guide.js ตอนโหลด)
 const projV = new THREE.Vector3(), projBox = new THREE.Box3();
 function ndcRect(box) {   // กล่อง 3D ในโลก → สี่เหลี่ยมบนจอ (NDC -1..1); null ถ้ามีมุมอยู่หลังกล้อง
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -946,7 +946,7 @@ function ndcRect(box) {   // กล่อง 3D ในโลก → สี่เ
 function pointBox(p, size) { return projBox.setFromCenterAndSize(p, new THREE.Vector3(size, size, size)); }
 function subjectsInView() {
   const list = [];
-  const add = (id, rect, special) => { if (rect && SPECIES_IDS.has(id) && !list.some((x) => x.id === id)) list.push({ id, rect, special }); };
+  const add = (id, rect, special) => { if (rect && isSpeciesId(id) && !list.some((x) => x.id === id)) list.push({ id, rect, special }); };
   if (flyGroup.visible) add('hornbill', ndcRect(projBox.setFromObject(flyGroup)), false);
   else if (birdHolder.visible) add('hornbill', ndcRect(projBox.setFromObject(birdHolder)), false);
   if (gaurShown && gaurHolder.visible) add(gaurShown, ndcRect(projBox.setFromObject(gaurHolder)), true);
