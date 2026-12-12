@@ -64,13 +64,13 @@ const CSS = `
 .pc-ground{position:absolute;left:0;right:0;bottom:0;height:28%;background:radial-gradient(120% 100% at 50% 100%,rgba(70,120,40,.55),transparent 70%)}
 .pc-leaf{position:absolute;width:16cqw;height:16cqw;background:radial-gradient(circle at 30% 30%,#9fdc6a,#3f8f34 70%);border-radius:0 100% 0 100%;opacity:.9}
 .pc-leaf.l1{left:-4cqw;bottom:-4cqw;rotate:10deg}.pc-leaf.l2{right:-5cqw;top:-5cqw;rotate:190deg;width:13cqw;height:13cqw}
-.pc-animal{position:absolute;left:50%;bottom:5%;height:100%;max-width:94%;translate:-50% 0;object-fit:contain;filter:drop-shadow(0 1.4cqw 1.2cqw rgba(30,40,10,.35));transform-origin:50% 100%;animation:pc-breathe 3.4s ease-in-out infinite;pointer-events:none}
+.pc-animal{position:absolute;left:3%;bottom:5%;width:94%;height:100%;object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 1.4cqw 1.2cqw rgba(30,40,10,.35));transform-origin:50% 100%;animation:pc-breathe 3.4s ease-in-out infinite;pointer-events:none}
 @keyframes pc-breathe{50%{transform:scale(1.025,0.985)}}
-.pc-shadow{position:absolute;left:50%;bottom:3%;width:52%;height:7%;translate:-50% 0;background:radial-gradient(closest-side,rgba(20,40,10,.4),transparent);border-radius:50%}
+.pc-shadow{position:absolute;left:24%;bottom:3%;width:52%;height:7%;background:radial-gradient(closest-side,rgba(20,40,10,.4),transparent);border-radius:50%}
 .pc-hab,.pc-found{position:absolute;bottom:2.2cqw;font-size:3.1cqw;font-weight:700;border-radius:99px;padding:.6cqw 2.4cqw .9cqw;box-shadow:0 .6cqw 0 rgba(0,0,0,.15)}
 .pc-hab{left:2.4cqw;background:rgba(255,255,255,.9);color:#2f6b25}
 .pc-found{right:2.4cqw;background:#5bb84a;color:#fff}
-.pc-secret{position:absolute;left:50%;top:2cqw;translate:-50% 0;font-size:3.2cqw;font-weight:800;color:#fff;background:linear-gradient(#ff7a6b,#e0433a);border-radius:99px;padding:.4cqw 3cqw .7cqw;box-shadow:0 .7cqw 0 #8f2017;white-space:nowrap;z-index:3}
+.pc-secret{position:absolute;left:0;right:0;margin:0 auto;width:max-content;top:2cqw;font-size:3.2cqw;font-weight:800;color:#fff;background:linear-gradient(#ff7a6b,#e0433a);border-radius:99px;padding:.4cqw 3cqw .7cqw;box-shadow:0 .7cqw 0 #8f2017;white-space:nowrap;z-index:3}
 /* ---------- stats ---------- */
 .pc-stats{margin-top:2.4cqw;display:grid;gap:.9cqw}
 .pc-stat{display:grid;grid-template-columns:6.4cqw 19.5cqw 1fr 3cqw;align-items:center;gap:1.3cqw;font-size:3.4cqw;white-space:nowrap;font-weight:700}
