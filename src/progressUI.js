@@ -1,7 +1,8 @@
 // progressUI.js — หน้าจอของระบบคะแนน: การ์ดพลังตอนแตะสัตว์ · ป้ายแจ้งรางวัล · หน้า "ความก้าวหน้า" (ระดับ ภารกิจ ตรา)
 import * as P from './progress.js';
-import { CARDS, POWER_LABELS } from './cards.js';
-import { SPECIES, openGuide } from './guide.js';
+import { SPECIES, openGuide, guideData } from './guide.js';
+import { createPowerCard } from './powercard.js';
+import { cardAnimal, PC_LOGO } from './cardData.js';
 import { uiUrl } from './collection.js';
 
 const $ = (id) => document.getElementById(id);
@@ -31,42 +32,48 @@ export function notify(events, { skipPoints = false } = {}) {
   }
 }
 
-// ---------- การ์ดพลัง ----------
-let card = null;
+// ---------- การ์ดพลัง (ใช้ powercard.js: createPowerCard) ----------
+// แสดงเป็นหน้าต่างทับเกม · isNew = ค้นพบครั้งแรก → หัวข้อ "การ์ดใหม่!" + card.reveal() (แอนิเมชันเปิดการ์ด)
+// source: 'game' (แตะสัตว์/ถ่ายรูป → ปุ่ม "ดูในสมุด") หรือ 'guide' (แตะการ์ดในสมุด → ปุ่ม "ดูรูปที่ถ่าย" ถ้ามีรูป) · found:false = การ์ดเงาดำ "???"
+let card = null, cardApi = null, cardOpenedAt = 0; const cardQueue = [];
 function cardBox() {
   if (card) return card;
   card = el('div'); card.id = 'animalCard'; card.hidden = true;
-  card.addEventListener('click', (e) => { if (e.target === card || e.target.closest('[data-cclose]')) card.hidden = true; else if (e.target.closest('[data-cguide]')) { card.hidden = true; openGuide(); } });
+  card.addEventListener('click', (e) => {
+    if (Date.now() - cardOpenedAt < 600) return;        // click ที่ตามหลังการแตะสัตว์ (หน้าต่างเพิ่งเปิดใต้นิ้ว) ต้องไม่พลิกการ์ด/ปิดหน้าต่างทันที
+    if (e.target === card || e.target.closest('[data-cclose]')) closeCard();
+    else if (e.target.closest('[data-cguide]')) { closeCard(); openGuide(); }
+    else if (e.target.closest('[data-cphoto]')) { const id = card.dataset.id; closeCard(); window.dispatchEvent(new CustomEvent('kyc:guidephoto', { detail: id })); }
+  });
   document.body.append(card); return card;
 }
+function closeCard() {
+  card.hidden = true; if (cardApi) { cardApi.destroy(); cardApi = null; }
+  const next = cardQueue.shift(); if (next) setTimeout(() => showAnimalCard(...next), 250);        // ค้นพบหลายตัวในรูปเดียว → เปิดทีละใบ
+}
 export const isCardOpen = () => !!card && !card.hidden;
-export function showAnimalCard(id, events = [], { photoMissing = false } = {}) {
-  const sp = SPECIES.find((s) => s.id === id), c = CARDS[id]; if (!sp || !c) return;
-  const box = cardBox(), panel = el('div', 'acPanel');
-  panel.append(el('div', 'acRibbon', 'การ์ดพลัง'));
-  const head = el('div', 'acHead');
-  const art = new Image(); art.alt = ''; art.className = 'acArt';
-  art.src = sp.dyn ? (sp.art || uiUrl('card_normal')) : FG(`card_${id}.png`);      // สัตว์ใหม่: รูปการ์ดที่อัปโหลด ไม่มี = กรอบกลาง
-  const info = el('div', 'acInfo'); info.append(el('h3', null, sp.name));
-  const pts = events.filter((e) => e.type === 'points').reduce((a, e) => a + e.amount, 0);
-  if (pts) { const b = el('div', 'acPts'); b.append(el('b', null, `+${pts}`), el('span', null, ' ' + (events.find((e) => e.type === 'points').label || 'แต้ม'))); info.append(b); }
-  else info.append(el('div', 'acPts old', 'เจอตัวนี้แล้ว'));
-  const stats = el('div', 'acStats');
-  for (const [k, label, ico] of POWER_LABELS) {
-    const r = el('div', 'acRow'); r.append(el('span', 'acL', `${ico} ${label}`));
-    const bar = el('span', 'acBar'); for (let i = 1; i <= 5; i++) bar.append(el('i', i <= c[k] ? 'on' : ''));
-    r.append(bar); stats.append(r);
-  }
-  info.append(stats); head.append(art, info); panel.append(head);
-  const sp2 = el('div', 'acSpecial'); sp2.append(el('b', null, `✨ พลังพิเศษ: ${c.special}`), el('span', null, c.text)); panel.append(sp2);
-  panel.append(el('p', 'acFact', sp.fact));
-  if (photoMissing) panel.append(el('p', 'acHint', '📸 ยังไม่มีรูปในสมุด — ถ่ายรูปตัวนี้เพื่อใส่ในการ์ด'));
-  const lv = P.levelInfo(); panel.append(el('div', 'acLv', `ระดับ ${lv.level.n} ${lv.level.name} · ${lv.points} แต้ม`));
+export function showAnimalCard(id, events = [], opts = {}) {
+  if (isCardOpen()) { cardQueue.push([id, events, opts]); return; }
+  const animal = cardAnimal(id); if (!animal) return;
+  const found = opts.found != null ? opts.found : P.hasSeen(id) || !!guideData()[id];
+  const lv = P.levelInfo();
+  cardApi = createPowerCard(animal, { found, level: { tier: lv.level.n, title: lv.level.name, points: lv.points }, logo: PC_LOGO });
+  const box = cardBox(); box.dataset.id = id;
+  const wrap = el('div', 'acWrap');
+  wrap.append(el('div', 'acTitle', opts.isNew ? '🎉 การ์ดใหม่!' : found ? 'การ์ดพลัง' : 'ยังไม่เจอตัวนี้'));
+  const pts = events.filter((e) => e.type === 'points'), sum = pts.reduce((a, e) => a + e.amount, 0);
+  if (sum) { const c = el('div', 'acPts'); c.append(el('b', null, `+${sum}`), el('span', null, ' ' + pts[0].label)); wrap.append(c); }
+  const holder = el('div', 'acCard'); holder.append(cardApi.el); wrap.append(holder);
+  if (found && opts.photoMissing) wrap.append(el('p', 'acHint', '📸 ยังไม่มีรูปในสมุด — ถ่ายรูปตัวนี้เพื่อเก็บไว้ในสมุด'));
+  wrap.append(el('div', 'acTapHint', 'แตะการ์ดเพื่อพลิก'));
   const btns = el('div', 'acBtns');
-  const b1 = el('button', 'acBtn', '📖 ดูในสมุด'); b1.dataset.cguide = '1'; const b2 = el('button', 'acBtn wood', 'ปิด'); b2.dataset.cclose = '1';
-  btns.append(b1, b2); panel.append(btns);
-  box.replaceChildren(panel); box.hidden = false;
-  notify(events, { skipPoints: true });            // ตรา/ระดับ/ไอเทม/ภารกิจ ที่เกิดจากการแตะนี้ ขึ้นเป็นป้ายแยก
+  if (opts.source === 'guide') { if (opts.hasPhoto) { const b = el('button', 'acBtn', '📷 ดูรูปที่ถ่าย'); b.dataset.cphoto = '1'; btns.append(b); } }
+  else { const b = el('button', 'acBtn', '📖 ดูในสมุด'); b.dataset.cguide = '1'; btns.append(b); }
+  const x = el('button', 'acBtn wood', 'ปิด'); x.dataset.cclose = '1'; btns.append(x); wrap.append(btns);
+  box.replaceChildren(wrap); box.hidden = false; cardOpenedAt = Date.now();
+  cardApi.el.style.pointerEvents = 'none'; const ce = cardApi.el; setTimeout(() => { ce.style.pointerEvents = ''; }, 600);
+  if (opts.isNew && found) cardApi.reveal();
+  notify(events.filter((e) => e.type !== 'points'));               // ตรา/ระดับ/ไอเทม/ภารกิจที่เกิดจากการแตะนี้ ขึ้นเป็นป้ายแยก (แต้มแสดงบนหน้าต่างนี้แล้ว)
 }
 
 // ---------- หน้าความก้าวหน้า ----------
@@ -107,11 +114,13 @@ export function openProgress() { buildProgress().hidden = false; }
 
 export function initProgressUI() {
   const btn = $('openProgress'); if (btn) btn.addEventListener('click', openProgress);
-  // ปุ่ม "การ์ดพลัง" ในหน้าดูการ์ดของสมุดภาคสนาม
+  // สมุดภาคสนามแตะการ์ด → แสดงการ์ดพลังของตัวนั้น (ยังไม่เจอ = การ์ดเงา)
+  window.addEventListener('kyc:card', (e) => { const { id, hasPhoto, found } = e.detail || {}; showAnimalCard(id, [], { source: 'guide', hasPhoto, found, isNew: false }); });
+  // ปุ่ม "การ์ดพลัง" ในหน้าดูรูปของสมุด (หน้าดูรูปเดิม)
   const gd = $('guideDetail');
-  if (gd) gd.addEventListener('click', (e) => {
-    if (!e.target.closest('[data-power]')) return;
-    const id = gd.dataset.id; if (!id || !P.hasSeen(id)) return;
-    gd.hidden = true; showAnimalCard(id, [], { photoMissing: false });
+  if (gd) gd.addEventListener('click', (ev) => {
+    if (!ev.target.closest('[data-power]')) return;
+    const id = gd.dataset.id; if (!id) return;
+    gd.hidden = true; showAnimalCard(id, [], { source: 'guide', hasPhoto: !!guideData()[id] });
   });
 }

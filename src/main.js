@@ -1003,7 +1003,12 @@ shutter.addEventListener('click', async () => {
   if (!blob) { showToast('ถ่ายรูปไม่สำเร็จ'); return; }
   awardPhoto(rare);
   const fresh = recordGuide(out, w, h, rare);
-  { const ev = PG.onShots(lastShots); if (feature('scoring')) notify(ev); }                                   // แต้ม ภารกิจ ตรา ไอเทม จากรูปนี้
+  {
+    const ev = PG.onShots(lastShots), disc = ev.filter((e) => e.type === 'discover');
+    // ถ่ายสัตว์ตัวใหม่ได้ → หน้าต่าง "การ์ดใหม่!" (เปิดทีละใบ) · ไม่มีตัวใหม่ → ป้ายแจ้งรางวัลตามปกติ
+    if (disc.length && feature('powerCards')) disc.forEach((d, i) => showAnimalCard(d.id, i === 0 && feature('scoring') ? ev : [], { isNew: true, source: 'game' }));
+    else if (feature('scoring')) notify(ev);
+  }                                   // แต้ม ภารกิจ ตรา ไอเทม จากรูปนี้
   if (fresh.length) showToast(`เจอ${fresh.join(' ')}ครั้งแรก! เก็บลงสมุดภาคสนามแล้ว`);
   openDecorate(out);   // เลือกกรอบ/สติกเกอร์ก่อน แล้วค่อยแชร์หรือบันทึก (src/decorate.js)
 });
@@ -1031,7 +1036,7 @@ window.addEventListener('pointerup', (e) => {
   }
   if (!hit) return;
   const res = PG.onTap(hit.id);
-  showAnimalCard(hit.id, res.events, { photoMissing: !guideData()[hit.id] });
+  showAnimalCard(hit.id, feature('scoring') ? res.events : [], { isNew: res.first, source: 'game', photoMissing: !guideData()[hit.id] });
 });
 
 // ---------- ปุ่มสลับ น่ารัก / สมจริง ----------

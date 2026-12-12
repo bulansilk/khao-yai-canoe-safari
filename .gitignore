@@ -2,3 +2,4 @@ node_modules
 dist
 assets/animals/original-2048/
 .certs/
+assets/ui/powercard/img/*.png

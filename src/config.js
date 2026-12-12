@@ -31,7 +31,7 @@ const okAsset = (f) => typeof f === 'string' && (/^[\w.-]{1,120}$/.test(f) || (M
 // สมุดภาคสนามของสัตว์ (ดู guide.js registerDynamic): ข้อความสั้น ตัวเลข 1–5 และรูปจากเซิร์ฟเวอร์แอดมินเท่านั้น
 const str = (v, max) => v == null || (typeof v === 'string' && v.length <= max);
 const okGuide = (g) => isObj(g) && (g.enabled == null || typeof g.enabled === 'boolean') && (g.secret == null || typeof g.secret === 'boolean')
-  && str(g.fact, 300) && (g.cat == null || ['big', 'bird', 'monkey', 'reptile'].includes(g.cat))
+  && str(g.fact, 300) && str(g.en, 40) && (g.habitat == null || ['forest', 'water', 'grass', 'canopy'].includes(g.habitat)) && (g.no == null || (Number.isInteger(g.no) && g.no >= 1 && g.no <= 99)) && (g.cat == null || ['big', 'bird', 'monkey', 'reptile'].includes(g.cat))
   && (g.art == null || g.art === '' || okAsset(g.art)) && (g.sil == null || g.sil === '' || okAsset(g.sil))
   && (g.card == null || (isObj(g.card) && ['power', 'speed', 'brain', 'rarity'].every((k) => g.card[k] == null || (Number.isInteger(g.card[k]) && g.card[k] >= 1 && g.card[k] <= 5)) && str(g.card.special, 40) && str(g.card.text, 160)));
 

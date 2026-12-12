@@ -16,7 +16,11 @@
      "rarity": 3,
      "special": "นักปลูกป่า",
      "text": "กินผลไม้แล้วพาเมล็ดไปทิ้งไกลๆ ป่าจึงงอกใหม่ได้เรื่อยๆ"
-    }
+    },
+    "en": "Great Hornbill",
+    "habitat": "canopy",
+    "secret": false,
+    "no": 4
    },
    "name": "นกกก",
    "sounds": {
@@ -47,7 +51,11 @@
      "rarity": 2,
      "special": "หูเรดาร์",
      "text": "หมุนหูฟังเสียงรอบตัว เงยหน้าระวังภัยอยู่เสมอ"
-    }
+    },
+    "en": "Sambar Deer",
+    "habitat": "grass",
+    "secret": false,
+    "no": 5
    },
    "name": "กวางม้า",
    "sounds": {},
@@ -75,7 +83,11 @@
      "rarity": 1,
      "special": "ช่างหาเหา",
      "text": "ช่วยกันหาเหาให้เพื่อนในฝูง เป็นวิธีบอกว่ารักและไว้ใจกัน"
-    }
+    },
+    "en": "Pig-tailed Macaque",
+    "habitat": "forest",
+    "secret": false,
+    "no": 6
    },
    "name": "ลิงกัง",
    "sounds": {},
@@ -105,7 +117,11 @@
      "rarity": 5,
      "special": "ลายพรางลับ",
      "text": "ลายบนตัวช่วยให้กลืนไปกับเงาไม้ และลายของแต่ละตัวไม่เหมือนกันเลย"
-    }
+    },
+    "en": "Indochinese Tiger",
+    "habitat": "forest",
+    "secret": true,
+    "no": 3
    },
    "name": "เสือโคร่ง",
    "sounds": {},
@@ -131,7 +147,11 @@
      "rarity": 5,
      "special": "เสียงเพลงป่า",
      "text": "โหนกิ่งไม้ด้วยแขนยาวๆ และร้องเพลงทักทายป่ายามเช้า"
-    }
+    },
+    "en": "White-handed Gibbon",
+    "habitat": "canopy",
+    "secret": true,
+    "no": 8
    },
    "name": "ชะนี",
    "sounds": {},
@@ -159,7 +179,11 @@
      "rarity": 3,
      "special": "นักผึ่งแดด",
      "text": "นอนผึ่งแดดบนขอนไม้ริมน้ำ ตกใจเมื่อไรก็กระโดดลงน้ำทันที"
-    }
+    },
+    "en": "Chinese Water Dragon",
+    "habitat": "water",
+    "secret": false,
+    "no": 7
    },
    "name": "ตะกอง",
    "sounds": {},
@@ -185,7 +209,11 @@
      "rarity": 3,
      "special": "งวงพลังน้ำ",
      "text": "ใช้งวงพ่นน้ำและหยิบจับได้เหมือนมือ จำเพื่อนในฝูงได้แม่นมาก"
-    }
+    },
+    "en": "Asian Elephant",
+    "habitat": "water",
+    "secret": false,
+    "no": 1
    },
    "name": "ช้างป่า",
    "sounds": {},
@@ -247,7 +275,11 @@
      "rarity": 3,
      "special": "เขาเหล็ก",
      "text": "ตัวใหญ่และแข็งแรงที่สุดในหมู่วัวป่า ยืนนิ่งสงบอยู่ริมน้ำ"
-    }
+    },
+    "en": "Gaur",
+    "habitat": "grass",
+    "secret": false,
+    "no": 2
    },
    "name": "กระทิง",
    "sounds": {},

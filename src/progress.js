@@ -196,6 +196,7 @@ export function onArrive(cpId) {
 function discover(id, ev) {
   const s = load(); if (s.seen[id]) return false;
   s.seen[id] = Date.now(); const t = ensureTrip(); t.discovered.push(id);
+  ev.push({ type: 'discover', id });                  // ให้ UI เปิดหน้าต่าง "การ์ดใหม่!"
   if (SECRET_IDS.includes(id)) { t.secret++; addPoints(ev, SCORING.newSecret, 'ค้นพบสัตว์ลับ!'); } else addPoints(ev, SCORING.newSpecies, 'ค้นพบสัตว์ใหม่');
   return true;
 }

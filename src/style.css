@@ -1,3 +1,4 @@
+:root { --pc-font: Mitr, 'Noto Sans Thai', system-ui, sans-serif; }   /* ฟอนต์ของการ์ดพลัง (powercard.js) = ฟอนต์เดียวกับเกม */
 [hidden] { display: none !important; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0b2a1e; font-family: system-ui, -apple-system, "Noto Sans Thai", sans-serif; }
@@ -324,19 +325,12 @@ button.plank:active { transform: translateY(3px) scale(.97); filter: drop-shadow
 .rf img { width: 34px; height: 34px; object-fit: contain; } .rf .rfi { font-size: 1.5rem; line-height: 1; }
 .rf.lvl { background: linear-gradient(#fff2b8, #ffd45a); border-color: #b57a12; font-size: 1.05rem; } .rf.badge { background: #e9f6df; border-color: #4e9a4a; } .rf.item { background: #fff0d8; } .rf.note { background: #eef3f7; border-color: #6a8aa0; }
 @keyframes rfIn { from { transform: translateY(-14px) scale(.94); opacity: 0; } to { transform: none; opacity: 1; } }
-#animalCard { position: fixed; inset: 0; z-index: 13; background: rgba(10, 25, 12, .6); display: grid; place-items: center; padding: 14px; overflow-y: auto; }
+#animalCard { position: fixed; inset: 0; z-index: 13; background: rgba(10, 25, 12, .68); display: grid; place-items: center; padding: 14px; overflow-y: auto; }
 #animalCard[hidden] { display: none; }
-.acPanel { width: min(94vw, 420px); background: linear-gradient(#fffaf0, #f6e8c4); border: 4px solid #8a5a2b; border-radius: 22px; padding: 38px 16px 14px; position: relative; box-shadow: 0 8px 0 rgba(60, 35, 15, .4); color: #3b2a1a; font-family: 'Noto Sans Thai', system-ui, sans-serif; animation: acPop .28s cubic-bezier(.2, 1.4, .4, 1); }
-@keyframes acPop { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
-.acRibbon { position: absolute; left: 50%; top: -16px; transform: translateX(-50%); background: linear-gradient(#ff9a3c, #e8702a); color: #fff; font: 600 1.05rem Mitr, sans-serif; padding: 5px 26px; border-radius: 12px; border: 3px solid #8a4a18; text-shadow: 0 2px 0 rgba(0, 0, 0, .25); }
-.acHead { display: flex; gap: 12px; align-items: flex-start; } .acArt { width: 40%; max-width: 150px; flex: none; filter: drop-shadow(0 4px 0 rgba(60, 35, 15, .3)); }
-.acInfo { flex: 1; min-width: 0; } .acInfo h3 { margin: 0 0 4px; font: 600 1.5rem Mitr, sans-serif; color: #2f6b3a; }
-.acPts { display: inline-block; background: #ffe27a; border: 2px solid #c8921c; border-radius: 99px; padding: 1px 12px; margin-bottom: 6px; font-size: .9rem; } .acPts b { font: 600 1.3rem Mitr, sans-serif; color: #b45a00; } .acPts.old { background: #e8e1cf; border-color: #b9ad8a; color: #6b5a3a; }
-.acStats { display: grid; gap: 5px; } .acRow { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; font-size: .8rem; font-weight: 600; white-space: nowrap; }
-.acBar { display: inline-flex; gap: 3px; } .acBar i { width: 13px; height: 10px; border-radius: 4px; background: #d9c9a0; } .acBar i.on { background: linear-gradient(#ffb43a, #e8832a); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .15); }
-.acSpecial { margin: 10px 0 6px; background: #eaf5df; border: 2px solid #8cc16a; border-radius: 12px; padding: 8px 10px; display: grid; gap: 2px; font-size: .88rem; } .acSpecial b { color: #2f6b3a; }
-.acFact { margin: 6px 0; font-size: .86rem; line-height: 1.5; } .acHint { margin: 4px 0; font-size: .82rem; color: #8a5a2b; font-weight: 600; }
-.acLv { text-align: center; font: 600 .85rem Mitr, sans-serif; color: #7a6446; margin: 6px 0 8px; }
+.acWrap { width: min(84vw, 360px); display: grid; gap: 8px; justify-items: center; }
+.acTitle { font: 600 1.5rem Mitr, sans-serif; color: #fff; text-shadow: 0 3px 0 #3b2714; background: linear-gradient(#ffb941, #f08a1d); border: 4px solid #3b2714; border-radius: 18px; padding: 2px 22px 5px; box-shadow: 0 5px 0 #3b2714; }
+.acPts { background: #ffe27a; border: 3px solid #c8921c; border-radius: 99px; padding: 1px 16px; font: 600 .95rem 'Noto Sans Thai', system-ui, sans-serif; color: #7a4a10; } .acPts b { font: 600 1.4rem Mitr, sans-serif; color: #b45a00; }
+.acCard { width: 100%; } .acHint { margin: 0; color: #fff3d6; font: 600 .82rem 'Noto Sans Thai', system-ui, sans-serif; text-align: center; } .acTapHint { color: rgba(255, 255, 255, .7); font: 500 .75rem 'Noto Sans Thai', system-ui, sans-serif; }
 .acBtns { display: flex; gap: 10px; justify-content: center; } .acBtn { border: 3px solid #2f6b3a; background: linear-gradient(#7cc652, #4e9a4a); color: #fff; font: 600 1rem Mitr, sans-serif; padding: 7px 18px; border-radius: 14px; box-shadow: 0 4px 0 rgba(30, 60, 20, .4); } .acBtn.wood { background: linear-gradient(#b98147, #8a5a2b); border-color: #5a3a22; }
 .acBtn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(30, 60, 20, .4); }
 #pageProgress { background: #fbf3da; color: #3b2a1a; padding: 14px; font-family: 'Noto Sans Thai', system-ui, sans-serif; }
@@ -359,3 +353,5 @@ button.plank:active { transform: translateY(3px) scale(.97); filter: drop-shadow
 .gemo { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(22px, 7vw, 34px); pointer-events: none; } .gemo.big { font-size: 5rem; opacity: .55; inset: 14% 14% 36%; }
 .gpg { bottom: 1.2%; width: 8%; aspect-ratio: 1; padding: 0; border-radius: 50%; border: 3px solid #8a5a2b; background: radial-gradient(circle at 35% 30%, #ffd978, #e0a02a 70%); font: 700 clamp(18px, 6vw, 26px) Mitr, sans-serif; color: #5a3a22; line-height: 1; }
 .gpg:disabled { opacity: .35; } #guidePageLab { bottom: 1.9%; left: 36%; width: 28%; text-align: center; font: 700 clamp(11px, 3vw, 14px) 'Noto Sans Thai', system-ui, sans-serif; color: #3b2a1a; } .gpg[hidden], #guidePageLab[hidden] { display: none; }
+
+.gthumb.contain { object-fit: contain; background: rgba(255, 255, 255, .45); }

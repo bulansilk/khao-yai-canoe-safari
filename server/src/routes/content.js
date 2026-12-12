@@ -27,7 +27,7 @@ r.get('/animals', async (req, res) => {
   res.json({ motions: DEF.motions, builtin: DEF.builtin, animals });
 });
 const IMG_KIND = async (f) => (await pool.query("SELECT 1 FROM assets WHERE filename=$1 AND kind='image'", [f])).rowCount > 0;
-// สมุดภาคสนามของสัตว์ (เกมอ่านใน guide.js): สัตว์ที่มากับเกมแก้ได้เฉพาะ fact + card · สัตว์ใหม่ตั้งได้ครบ (enabled/cat/secret/art/sil)
+// สมุดภาคสนามของสัตว์ (เกมอ่านใน guide.js): สัตว์ที่มากับเกมแก้ได้ fact/card/en/habitat/no/secret · สัตว์ใหม่ตั้งได้ครบ (เพิ่ม enabled/cat/art/sil)
 async function cleanGuide(g, builtin, errs) {
   if (!g || typeof g !== 'object' || Array.isArray(g)) { errs.push('ข้อมูลสมุดภาคสนามไม่ถูกต้อง'); return undefined; }
   const o = {};
@@ -42,9 +42,12 @@ async function cleanGuide(g, builtin, errs) {
       o.card = k;
     }
   }
+  if (g.en !== undefined) { if (typeof g.en !== 'string' || g.en.length > 40) errs.push('ชื่ออังกฤษยาวเกิน 40 ตัวอักษร'); else o.en = g.en.trim(); }
+  if (g.habitat !== undefined) { if (!['forest', 'water', 'grass', 'canopy'].includes(g.habitat)) errs.push('ถิ่นที่อยู่ไม่ถูกต้อง'); else o.habitat = g.habitat; }
+  if (g.no !== undefined) { if (!Number.isInteger(g.no) || g.no < 1 || g.no > 99) errs.push('เลขที่การ์ดต้อง 1–99'); else o.no = g.no; }
+  if (g.secret !== undefined) { if (typeof g.secret !== 'boolean') errs.push('secret ต้องเป็น true/false'); else o.secret = g.secret; }
   if (!builtin) {
     if (g.enabled !== undefined) { if (typeof g.enabled !== 'boolean') errs.push('enabled ต้องเป็น true/false'); else o.enabled = g.enabled; }
-    if (g.secret !== undefined) { if (typeof g.secret !== 'boolean') errs.push('secret ต้องเป็น true/false'); else o.secret = g.secret; }
     if (g.cat !== undefined) { if (!['big', 'bird', 'monkey', 'reptile'].includes(g.cat)) errs.push('ประเภทสัตว์ไม่ถูกต้อง'); else o.cat = g.cat; }
     for (const f of ['art', 'sil']) if (g[f] !== undefined && g[f] !== '') { if (typeof g[f] !== 'string' || !g[f].startsWith('asset:') || !(await IMG_KIND(g[f].slice(6)))) errs.push(`รูป ${f}: ต้องเลือกจากรูปที่อัปโหลดในคลังไฟล์`); else o[f] = g[f]; }
   }

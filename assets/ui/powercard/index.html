@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>การ์ดพลัง: Khao Yai Canoe Safari</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/kanit@5/500.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/kanit@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/kanit@5/800.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Kanit,system-ui,sans-serif;color:#3b2714;background:#fdf6e6 radial-gradient(circle at 20% 0,#fffaf0,#f4e6c8 80%);min-height:100vh}
+header{padding:20px 20px 6px;max-width:1180px;margin:auto}
+h1{margin:0;font-size:24px;font-weight:800}
+header p{margin:6px 0 0;color:#7a6040;font-size:15px;line-height:1.55}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;max-width:1180px;margin:10px auto 0;padding:0 20px}
+button{font:inherit;font-weight:700;border:0;border-radius:14px;padding:10px 16px;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.2)}
+.b-green{background:linear-gradient(#7fd35a,#4aa63a);color:#fff}
+.b-wood{background:linear-gradient(#b47a44,#8a5a2c);color:#fff}
+.b-ghost{background:#fff;color:#3b2714;box-shadow:0 4px 0 #e2cfa9}
+.b-ghost.on{background:#3b2714;color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:8px;font-size:13px;margin-left:auto}
+.legend span{border-radius:99px;padding:3px 10px;color:#fff;font-weight:700}
+.grid{max-width:1180px;margin:18px auto 40px;padding:0 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:34px 26px}
+.cell{display:flex;flex-direction:column;align-items:center;gap:10px}
+.cell small{color:#8a6a44;font-size:13px}
+#modal{position:fixed;inset:0;background:rgba(20,30,15,.72);display:none;place-items:center;z-index:9;padding:16px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#modal.on{display:grid}
+.mbox{display:flex;flex-direction:column;align-items:center;gap:16px;width:min(86vw,360px)}
+.mtitle{font-weight:800;font-size:22px;color:#fff;text-shadow:0 3px 0 #3b2714;background:linear-gradient(#ffb941,#f08a1d);border:4px solid #3b2714;border-radius:18px;padding:4px 22px 7px;box-shadow:0 5px 0 #3b2714}
+.mbtns{display:flex;gap:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>การ์ดพลัง (Power Card)</h1>
+  <p>แตะการ์ดเพื่อพลิกดูด้านหลัง เลื่อนนิ้วหรือเมาส์บนการ์ดเพื่อเอียงดูแสงสะท้อน กรอบการ์ดเปลี่ยนสีตามความหายาก และสัตว์ลับเป็นการ์ดทองมีประกายรุ้ง ลองกด "จำลองเจอสัตว์ใหม่" เพื่อดูตอนปลดล็อกการ์ด</p>
+</header>
+<div class="bar">
+  <button class="b-green" id="newBtn">🎉 จำลองเจอสัตว์ใหม่</button>
+  <button class="b-ghost" id="lockBtn">แสดงแบบยังไม่เจอ</button>
+  <div class="legend"><span style="background:#8f5a2c">พบบ่อย</span><span style="background:#2e9e8f">หายาก</span><span style="background:#8a5fd6">หายากมาก</span><span style="background:#d48b12">สัตว์ลับ</span></div>
+</div>
+<div class="grid" id="grid"></div>
+<div id="modal"><div class="mbox"><div class="mtitle">การ์ดใหม่!</div><div id="mcard" style="width:100%"></div><div class="mbtns"><button class="b-green" id="mBook">📖 ดูในสมุด</button><button class="b-wood" id="mClose">ปิด</button></div></div></div>
+<script type="module">
+import { createPowerCard } from './powercard.js';
+const animals = await (await fetch('animals.json')).json();
+const level = { tier: 1, title: 'ลูกเรือฝึกหัด', points: 120 };
+const grid = document.getElementById('grid');
+let locked = false; const cards = [];
+for (const a of animals) {
+  const cell = document.createElement('div'); cell.className = 'cell';
+  const c = createPowerCard(a, { found: true, level }); c.el.style.width = '100%'; c.el.style.maxWidth = '300px';
+  cell.append(c.el); const s = document.createElement('small'); s.textContent = `${a.name}${a.secret ? ' (สัตว์ลับ)' : ''}`; cell.append(s);
+  grid.append(cell); cards.push({ a, c });
+}
+document.getElementById('lockBtn').onclick = (e) => {
+  locked = !locked; e.target.classList.toggle('on', locked); e.target.textContent = locked ? 'แสดงแบบเจอแล้ว' : 'แสดงแบบยังไม่เจอ';
+  cards.forEach(({ c }, i) => c.update(null, { found: !locked || i % 3 === 0 }));
+};
+const modal = document.getElementById('modal'), mcard = document.getElementById('mcard');
+let k = 0;
+document.getElementById('newBtn').onclick = () => {
+  const a = animals[k++ % animals.length]; mcard.innerHTML = '';
+  const c = createPowerCard(a, { found: true, level, flipOnTap: true }); mcard.append(c.el);
+  modal.classList.add('on'); requestAnimationFrame(() => c.reveal());
+};
+const close = () => modal.classList.remove('on');
+document.getElementById('mClose').onclick = close; document.getElementById('mBook').onclick = close;
+modal.onclick = (e) => { if (e.target === modal) close(); };
+window.__ready = true;
+</script>
+</body>
+</html>

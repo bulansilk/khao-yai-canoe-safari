@@ -1,6 +1,7 @@
 import { api } from './api.js';
 import { h, toast, put } from './dom.js';
 import { createViewer } from './viewer.js';
+import { createPowerCard } from '../../src/powercard.js';        // ตัวเดียวกับที่เกมใช้ — ตัวอย่างในแอดมินจึงตรงกับในเกม 100%
 
 const LABEL = { cute: 'น่ารัก', real: 'สมจริง' };
 const MOTION_LABEL = { still: 'นิ่ง (ตัวสัตว์ขยับเอง)', bouncy: 'โยกตัว + กระโดดดึ๋ง (น่ารัก)', calm: 'นิ่งสงบ หันหัวช้าๆ (สมจริง)' };
@@ -9,11 +10,12 @@ const soundUrl = (v) => (v && v.startsWith('asset:') ? '/media/' + v.slice(6) : 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const CAT = { big: 'สัตว์ใหญ่/กีบ', bird: 'นก', monkey: 'ลิง/ชะนี', reptile: 'สัตว์เลื้อยคลาน' };
 const POWERS = [['power', '💪 พลังกาย'], ['speed', '⚡ ความไว'], ['brain', '🧠 ความฉลาด'], ['rarity', '💎 ความหายาก']];
-const newGuide = () => ({ enabled: false, cat: 'big', secret: false, fact: '', art: '', sil: '', card: { power: 3, speed: 3, brain: 3, rarity: 3, special: '', text: '' } });
+const HAB = { forest: '🌳 ป่าลึก', water: '💧 ริมน้ำ', grass: '🌾 ทุ่งหญ้า', canopy: '🍃 ยอดไม้' };
+const newGuide = () => ({ enabled: false, cat: 'big', secret: false, en: '', habitat: 'forest', no: 9, fact: '', art: '', sil: '', card: { power: 3, speed: 3, brain: 3, rarity: 3, special: '', text: '' } });
 // ค่าที่แก้ได้ในส่วนสมุดภาคสนาม: สัตว์เดิม = ค่าเดิมของเกม + ที่เคยแก้ · สัตว์ใหม่ = ที่ตั้งไว้ (หรือค่าว่าง)
 function guideState(a) {
   const o = (a.overrides && a.overrides.guide) || {};
-  if (a.builtin) { const d = (a.defaults && a.defaults.guide) || null; return d ? { fact: o.fact ?? d.fact, card: { ...d.card, ...(o.card || {}) } } : null; }
+  if (a.builtin) { const d = (a.defaults && a.defaults.guide) || null; return d ? { fact: o.fact ?? d.fact, en: o.en ?? d.en, habitat: o.habitat ?? d.habitat, secret: o.secret ?? d.secret, no: o.no ?? d.no, card: { ...d.card, ...(o.card || {}) } } : null; }
   const g = newGuide(); return { ...g, ...o, card: { ...g.card, ...(o.card || {}) } };
 }
 
@@ -92,36 +94,37 @@ export async function animalsPage(root) {
       h('div', { class: 'hint' }, 'บันทึกแล้วยังไม่ถึงผู้เล่น — ไปแท็บ "เผยแพร่"'));
   }
   // ---------- สมุดภาคสนาม + การ์ดพลัง (พร้อมตัวอย่างการ์ดสด) ----------
-  function cardPreview(id) {
-    const g = edit.guide, a = cur(), builtin = !creating && a && a.builtin;
-    const artUrl = builtin ? `/game-assets/ui/fieldguide/card_${a.id}.png` : (g.art ? '/media/' + g.art.slice(6) : '/game-assets/ui/card_normal.png');
-    const c = g.card;
-    const bar = (n) => h('span', { class: 'acBar' }, ...[1, 2, 3, 4, 5].map((i) => h('i', { class: i <= n ? 'on' : '' })));
-    return h('div', { class: 'acPanel', style: 'margin:18px auto 0;max-width:340px' }, h('div', { class: 'acRibbon' }, 'การ์ดพลัง'),
-      h('div', { class: 'acHead' }, h('img', { class: 'acArt', src: artUrl, alt: '' }), h('div', { class: 'acInfo' }, h('h3', null, edit.name || '(ชื่อสัตว์)'), h('div', { class: 'acPts' }, h('b', null, '+30'), ' ค้นพบสัตว์ใหม่'),
-        h('div', { class: 'acStats' }, ...POWERS.map(([k, l]) => h('div', { class: 'acRow' }, h('span', { class: 'acL' }, l), bar(c[k])))))),
-      h('div', { class: 'acSpecial' }, h('b', null, '✨ พลังพิเศษ: ' + (c.special || '—')), h('span', null, c.text || '')), h('p', { class: 'acFact' }, g.fact || ''));
-  }
+  const cardAnimal = () => {                         // ข้อมูลที่แก้อยู่ → รูปแบบของ powercard.js
+    const g = edit.guide, a = cur(), builtin = !creating && a && a.builtin, c = g.card;
+    return { id: (a && a.id) || edit.id || 'new', no: g.no || 0, name: edit.name || '(ชื่อสัตว์)', en: g.en || '', habitat: g.habitat || 'forest', secret: !!g.secret,
+      stats: { body: c.power, speed: c.speed, smart: c.brain, rare: c.rarity }, power: { name: c.special || '—', desc: c.text || '' }, fact: g.fact || '',
+      img: builtin ? `/game-assets/ui/powercard/${a.id}.webp` : (g.art ? '/media/' + g.art.slice(6) : '/game-assets/ui/powercard/hekzgo_sticker.webp') };
+  };
   function guideSection(a) {
     const g = edit.guide; if (!g) return h('div', { class: 'hint' }, 'สัตว์ตัวนี้ไม่มีการ์ดในสมุดภาคสนาม');
     const builtin = !creating && a && a.builtin, box = h('details', { open: true, style: 'border:1px solid var(--line);border-radius:10px;padding:8px' });
-    const prev = h('div'); const refresh = () => prev.replaceChildren(cardPreview());
+    let pc = null, found = true;
+    const prev = h('div', { style: 'width:min(100%,330px);margin:14px auto 0' });
+    const refresh = () => { const an = cardAnimal(), op = { found, level: { tier: 1, title: 'ตัวอย่าง', points: 0 }, logo: '/game-assets/ui/powercard/logo.webp' }; if (!pc) { pc = createPowerCard(an, op); prev.replaceChildren(pc.el); } else pc.update(an, op); };
     const lab = (t, el) => h('label', null, t, el);
     const imgs = assets.filter((x) => x.kind === 'image');
     const imgSel = (key, label) => lab(label, h('select', { onchange: (e) => { g[key] = e.target.value; refresh(); } }, h('option', { value: '' }, '— ไม่มี —'), imgs.map((x) => h('option', { value: 'asset:' + x.filename, selected: g[key] === 'asset:' + x.filename }, x.original_name))));
     const rows = [
       !builtin ? h('label', { style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', checked: g.enabled, onchange: (e) => { g.enabled = e.target.checked; } }), 'ให้ขึ้นในสมุดภาคสนาม (ผู้เล่นปลดล็อกการ์ดได้)') : null,
-      !builtin ? h('div', { class: 'two' }, lab('ประเภท', h('select', { onchange: (e) => { g.cat = e.target.value; } }, Object.entries(CAT).map(([k, t]) => h('option', { value: k, selected: k === g.cat }, t)))),
-        h('label', { style: 'display:flex;gap:8px;align-items:center;margin-top:18px' }, h('input', { type: 'checkbox', checked: g.secret, onchange: (e) => { g.secret = e.target.checked; } }), 'สัตว์ลับ')) : null,
+      !builtin ? lab('ประเภท', h('select', { onchange: (e) => { g.cat = e.target.value; } }, Object.entries(CAT).map(([k, t]) => h('option', { value: k, selected: k === g.cat }, t)))) : null,
+      h('div', { class: 'two' }, lab('เลขที่การ์ด', h('input', { type: 'number', min: 1, max: 99, value: g.no, oninput: (e) => { g.no = Number(e.target.value) || 1; refresh(); } })), lab('ถิ่นที่อยู่', h('select', { onchange: (e) => { g.habitat = e.target.value; refresh(); } }, Object.entries(HAB).map(([k, t]) => h('option', { value: k, selected: k === g.habitat }, t))))),
+      lab('ชื่ออังกฤษ', h('input', { value: g.en, maxlength: 40, oninput: (e) => { g.en = e.target.value; refresh(); } })),
+      h('label', { style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'checkbox', checked: !!g.secret, onchange: (e) => { g.secret = e.target.checked; refresh(); } }), 'สัตว์ลับ (กรอบทองประกายรุ้ง)'),
       lab('ข้อความความรู้ (ไม่เกิน 300 ตัวอักษร)', h('textarea', { rows: 3, maxlength: 300, oninput: (e) => { g.fact = e.target.value; refresh(); } }, g.fact)),
       ...POWERS.map(([k, l]) => { const v = h('span', null, g.card[k]); return lab(l, h('div', { style: 'display:flex;gap:8px;align-items:center' }, h('input', { type: 'range', min: 1, max: 5, step: 1, value: g.card[k], style: 'flex:1', oninput: (e) => { g.card[k] = Number(e.target.value); v.textContent = g.card[k]; refresh(); } }), v)); }),
       lab('ชื่อพลังพิเศษ', h('input', { value: g.card.special, maxlength: 40, oninput: (e) => { g.card.special = e.target.value; refresh(); } })),
       lab('ข้อความพลังพิเศษ', h('textarea', { rows: 2, maxlength: 160, oninput: (e) => { g.card.text = e.target.value; refresh(); } }, g.card.text)),
-      !builtin ? imgSel('art', 'รูปการ์ดที่ปลดล็อก (PNG แนวตั้ง ~168×199 px พื้นหลังโปร่งใส) — ไม่เลือก = ใช้กรอบกลาง') : null,
+      !builtin ? imgSel('art', 'รูปสัตว์สำหรับการ์ดพลัง (PNG พื้นหลังโปร่งใส ตัดขอบสัตว์ ขนาดตั้งแต่ 600×600 px) — ไม่เลือก = ใช้มาสคอตแทนไปก่อน') : null,
       !builtin ? imgSel('sil', 'รูปเงาสัตว์ (ในหน้าดูการ์ดตอนยังไม่มีรูป) — ไม่เลือก = ไอคอนรอยเท้า') : null,
       !builtin ? h('div', { class: 'hint' }, 'สัตว์ใหม่ขึ้นต่อท้ายสมุด (หน้า 2 เมื่อเกิน 9 ตัว) · ยังไม่ขึ้นในโชว์อำลา · ต้องมีจุดพบสัตว์ที่เลือกสัตว์ตัวนี้ จึงจะเจอในเกม') : h('div', { class: 'hint' }, 'สัตว์ที่มากับเกมแก้ได้เฉพาะข้อความความรู้และค่าการ์ด (รูปการ์ดเป็นของเดิม)'),
     ];
-    box.append(h('summary', { style: 'cursor:pointer;font-weight:600' }, '📖 สมุดภาคสนาม + การ์ดพลัง'), h('div', { class: 'form', style: 'border:0;padding:8px 0 0' }, ...rows.filter(Boolean)), prev);
+    const seeBtn = h('label', { style: 'display:flex;gap:6px;align-items:center;justify-content:center;margin-top:8px;color:var(--mut);font-size:13px' }, h('input', { type: 'checkbox', onchange: (e) => { found = !e.target.checked; refresh(); } }), 'ดูแบบ "ยังไม่เจอ" (การ์ดเงา)');
+    box.append(h('summary', { style: 'cursor:pointer;font-weight:600' }, '📖 สมุดภาคสนาม + การ์ดพลัง'), h('div', { class: 'form', style: 'border:0;padding:8px 0 0' }, ...rows.filter(Boolean)), prev, seeBtn, h('div', { class: 'hint', style: 'text-align:center' }, 'ตัวอย่างสด — แตะการ์ดเพื่อพลิก'));
     refresh(); return box;
   }
 
@@ -149,6 +152,7 @@ export async function animalsPage(root) {
     if (edit.guide && d.guide) {                         // สัตว์เดิม: ส่งเฉพาะ fact/ค่าการ์ดที่ต่างจากของเกม
       const o = {}, dg = d.guide;
       if (edit.guide.fact !== dg.fact) o.fact = edit.guide.fact;
+      for (const k of ['en', 'habitat', 'secret', 'no']) if (edit.guide[k] !== dg[k]) o[k] = edit.guide[k];
       const c = {}; for (const k of ['power', 'speed', 'brain', 'rarity', 'special', 'text']) if (edit.guide.card[k] !== dg.card[k] && !(k === 'text' && edit.guide.card[k] === '' && dg.card[k] == null)) c[k] = edit.guide.card[k];
       if (Object.keys(c).length) o.card = c; if (Object.keys(o).length) out.guide = o;
     }

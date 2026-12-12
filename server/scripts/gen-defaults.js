@@ -8,7 +8,7 @@ const path = require('path'); const fs = require('fs'); const { pathToFileURL } 
   const out = { motions: Object.keys(m.MOTIONS), animals: {} };
   for (const [id, a] of Object.entries(m.ANIMALS)) {
     const sp = sd.BUILTIN_SPECIES.find((x) => x.id === id);
-    out.animals[id] = { guide: sp ? { fact: sp.fact, cat: sp.cat, card: cd.CARDS[id] } : null, name: a.name || id, sounds: a.sounds || {}, styles: Object.fromEntries(Object.entries(a.styles || {}).map(([k, v]) => [k, pick(v)])) };
+    out.animals[id] = { guide: sp ? { fact: sp.fact, cat: sp.cat, card: cd.CARDS[id], en: sp.en, habitat: sp.habitat, secret: sp.secret, no: sp.no } : null, name: a.name || id, sounds: a.sounds || {}, styles: Object.fromEntries(Object.entries(a.styles || {}).map(([k, v]) => [k, pick(v)])) };
   }
   // ไฟล์ที่มากับเกม (ให้เลือกในแอดมิน)
   const pub = path.join(__dirname, '..', '..', 'public');

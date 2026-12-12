@@ -14,6 +14,7 @@ import LAYOUT from './fieldguide-layout.json';
 export const PHOTO_W = 640, PHOTO_H = 548;            // ภาพที่เก็บ (สัดส่วนช่องรูปของกรอบ card_normal/gold ในหน้าดูภาพ)
 export const SPECIES = BUILTIN_SPECIES.map((s) => ({ ...s }));          // สัตว์ที่มากับเกม 8 ชนิด + สัตว์ที่เพิ่มผ่านแอดมิน (ต่อท้าย ดู registerDynamic)
 
+// guide.art = รูปสัตว์ตัดพื้นหลัง (PNG พื้นใส) ใช้บนการ์ดพลังและช่องสมุด
 // สัตว์ใหม่/ข้อความที่แอดมินตั้ง: อ่านจาก ANIMALS[id].guide ที่ config ทับมาแล้ว (config.js โหลดก่อนไฟล์นี้เสมอ)
 //   guide = { enabled, cat, secret, fact, art, sil, card: { power, speed, brain, rarity, special, text } }
 //   • สัตว์ใหม่ (ไม่มีในโค้ด) ที่ enabled → ต่อท้ายสมุด (หน้า 2+ เมื่อเกิน 9 ช่อง) · art = รูปการ์ดที่ปลดล็อก · sil = เงาในหน้าดูการ์ด (ไม่มี = ใช้ไอคอนรอยเท้า)
@@ -22,9 +23,14 @@ function registerDynamic() {
   for (const [id, a] of Object.entries(ANIMALS)) {
     const g = a && a.guide; if (!g) continue;
     const have = SPECIES.find((s) => s.id === id);
-    if (have) { if (g.fact) have.fact = g.fact; if (g.card) CARDS[id] = { ...(CARDS[id] || {}), ...g.card }; continue; }
+    if (have) {
+      if (g.fact) have.fact = g.fact; if (g.card) CARDS[id] = { ...(CARDS[id] || {}), ...g.card };
+      if (g.en != null) have.en = g.en; if (g.habitat) have.habitat = g.habitat; if (g.no) have.no = g.no;
+      if (g.secret != null) { have.secret = !!g.secret; const i = SECRET_IDS.indexOf(id); if (g.secret && i < 0) SECRET_IDS.push(id); if (!g.secret && i >= 0) SECRET_IDS.splice(i, 1); }
+      continue;
+    }
     if (!g.enabled) continue;
-    SPECIES.push({ id, name: a.name || id, cat: g.cat || 'big', fact: g.fact || '', dyn: true, art: g.art || '', sil: g.sil || '' });
+    SPECIES.push({ id, name: a.name || id, cat: g.cat || 'big', fact: g.fact || '', dyn: true, art: g.art || '', sil: g.sil || '', no: g.no || SPECIES.length + 1, en: g.en || '', habitat: g.habitat || 'forest', secret: !!g.secret });
     if (!SPECIES_IDS.includes(id)) SPECIES_IDS.push(id);
     if (g.secret && !SECRET_IDS.includes(id)) SECRET_IDS.push(id);
     CARDS[id] = { power: 3, speed: 3, brain: 3, rarity: 3, special: '', text: '', ...(g.card || {}) };
@@ -94,8 +100,10 @@ function render() {
     const on = !!(sp && (d[sp.id] || hasSeen(sp.id)));            // ปลดล็อกการ์ดเมื่อถ่ายรูปได้ หรือแตะทักทายตัวสัตว์ (ค้นพบ) แล้ว
     s.thumb.hidden = true; s.emo.hidden = true;
     if (on && sp.dyn) {                                            // สัตว์ใหม่: ใช้รูปการ์ดที่อัปโหลด ถ้าไม่มี = กรอบกลาง + ภาพที่ถ่ายได้ (หรือรอยเท้า)
-      if (sp.art) s.img.src = sp.art;
-      else { s.img.src = uiUrl('card_normal'); const rec = d[sp.id]; if (rec) { s.thumb.src = rec.img; s.thumb.hidden = false; } else { s.emo.textContent = '🐾'; s.emo.hidden = false; } }
+      s.img.src = uiUrl('card_normal'); const rec = d[sp.id];       // กรอบกลาง + รูปที่ผู้เล่นถ่าย → ไม่มีรูป = รูปสัตว์ตัดพื้น (art) → ไม่มี = รอยเท้า
+      if (rec) { s.thumb.src = rec.img; s.thumb.classList.remove('contain'); s.thumb.hidden = false; }
+      else if (sp.art) { s.thumb.src = sp.art; s.thumb.classList.add('contain'); s.thumb.hidden = false; }
+      else { s.emo.textContent = '🐾'; s.emo.hidden = false; }
     } else s.img.src = on ? FG(`card_${sp.id}.png`) : FG(sp && sp.id === 'gibbon' ? 'card_locked_gibbon.png' : 'card_locked.png');
     s.name.textContent = on ? sp.name : '???';
     s.btn.classList.toggle('new', on && !seen.has(s.id));         // ปลดล็อกใหม่ครั้งแรกที่เปิดสมุด = เด้ง
@@ -137,8 +145,12 @@ export function initGuide() {
   $('guideFrame').addEventListener('click', (e) => {
     if (e.target.closest('#guidePrev')) { page--; render(); return; }
     if (e.target.closest('#guideNext')) { page++; render(); return; }
-    const b = e.target.closest('.gslot'); if (b) openDetail(b.dataset.id);
+    const b = e.target.closest('.gslot'); if (!b) return;
+    const id = b.dataset.id, sp = SPECIES.find((x) => x.id === id); if (!sp) return;              // ช่องว่าง (bonus) ไม่ทำอะไร
+    const rec = load()[id];
+    window.dispatchEvent(new CustomEvent('kyc:card', { detail: { id, hasPhoto: !!rec, found: !!(rec || hasSeen(id)) } }));     // แสดงการ์ดพลังตัวนั้น (progressUI.js) — ยังไม่เจอ = การ์ดเงา
   });
+  window.addEventListener('kyc:guidephoto', (e) => openDetail(e.detail));                   // ปุ่ม "ดูรูปที่ถ่าย" บนการ์ดพลัง
   $('guideDetail').addEventListener('click', (e) => { if (e.target.id === 'guideDetail' || e.target.closest('[data-dclose]')) $('guideDetail').hidden = true; });
 }
 
