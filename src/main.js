@@ -370,6 +370,7 @@ function loop() {
   updateFlight(now, dt);
   if (gaurBehavior) gaurBehavior.update(dt, gaurPlace ? gaurPlace.faceDeg : 0);   // ก่อน anim.update (ปรับท่าหัว/หูให้ animator)
   if (gaurAnim) gaurAnim.update(dt);
+  if (gaurMotion && gaurMotionPivot) gaurMotion(gaurMotionPivot, now);
   if (scenes) scenes.update(dt, now);
   updateRipples(now);
   updateGaurArrow();
@@ -552,11 +553,16 @@ function handleArrive(c, audio) {
     scenes.lockPlace(c.scene);                 // ล็อกตำแหน่งตามทิศที่มองตอนถึงจุด (เหมือนที่นกเกาะ)
   } else {
     pendingAnimal = c.animal && ANIMALS[c.animal] && c.animal !== CURRENT_ANIMAL ? c.animal : null;
-    if (pendingAnimal) { const dd = ANIMALS[pendingAnimal].styles[style].drink; gaurPlace = computeGaurPlace(dd && dd.dist); }
+    if (pendingAnimal) { const sd = ANIMALS[pendingAnimal].styles[style], dd = sd.drink; gaurPlace = computeGaurPlace((dd && dd.dist) || sd.dist || undefined); }
   }
   startFlight(audio, ['takong_log', 'tiger_secret', 'macaque_family', 'gibbon_secret', 'pier_finish'].includes(c.scene) ? -0.5 : 0);   // จุดตะกอง/เสือ/ลิง: นกเกาะเยื้องขวา (ลบ = ขวา) ไม่บังสิ่งที่ผู้เล่นต้องเล็ง/ถ่าย   // ต้องอยู่หลังตั้งคิวด้านบน
 }
 
+// เสียงของสัตว์ตอนปรากฏ (ANIMALS[id].sounds.voice) — ไม่มีไฟล์ก็เงียบ (audio.play จัดการไฟล์หายเอง)
+function playVoice(id, delayMs = 0) {
+  const f = ANIMALS[id] && ANIMALS[id].sounds && ANIMALS[id].sounds.voice; if (!f || !gpsAudio) return;
+  setTimeout(() => { if (gpsAudio) gpsAudio.play(assetUrl('sounds', f)); }, delayMs);
+}
 function soundUrl(kind) {
   const f = ANIMALS[CURRENT_ANIMAL].sounds && ANIMALS[CURRENT_ANIMAL].sounds[kind];
   return f ? assetUrl('sounds', f) : null;
@@ -701,9 +707,35 @@ function computeGaurPlace(dist = GAUR_DIST) {
   return { px, pz, want: Math.atan2(toPlayer.x, toPlayer.z) + 0.6, faceDeg: -0.6 * 180 / Math.PI };   // faceDeg = มุมที่หัวต้องหันไปหากล้องเทียบกับทิศหัวของตัว
 }
 
+// สัตว์ทั่วไป (ไม่มีท่ากินน้ำ — เช่น สัตว์ใหม่ที่เพิ่มผ่านแอดมิน): ยืนที่จุดวางตามระยะ dist หันหน้าเข้าหาผู้เล่น ขยับด้วยท่า MOTIONS (still/bouncy/calm)
+// def.turn = หมุนตัวสัตว์เพิ่ม (องศา) ไว้แก้เมื่อโมเดลหันหน้าไม่ตรงทิศ
+let gaurMotion = null, gaurMotionPivot = null;
+async function showGenericAnimal(animalId, def, reuse) {
+  hideGaur(true);
+  if (!reuse) gaurPlace = null;
+  try {
+    const model = await loadModel(animalId, style);
+    if (gaurShown && gaurShown !== animalId) return;
+    if (!gaurPlace) gaurPlace = computeGaurPlace(def.dist || 8);
+    const { px, pz, want } = gaurPlace;
+    gaurHolder.rotation.y = want + (def.turn || 0) * Math.PI / 180;
+    gaurHolder.position.set(px, WATER_Y, pz);
+    const pivot = new THREE.Group(); pivot.add(model); gaurHolder.add(pivot);
+    gaurHolder.scale.setScalar(1);
+    if (!gaurShadow) gaurShadow = createShadow();
+    const fp = model.userData.footprint || { x: 1, z: 1 };
+    gaurShadow.scale.set(Math.max(fp.x, fp.z) * 0.55, Math.max(fp.x, fp.z) * 0.55, 1); gaurShadow.rotation.z = 0;
+    gaurHolder.add(gaurShadow); gaurHolder.visible = true; gaurHolder.scale.setScalar(0.01);
+    gaurEnterAt = clock.getElapsedTime();
+    gaurMotion = MOTIONS[def.motion] || MOTIONS.still; gaurMotionPivot = pivot;
+    gaurAnim = null; gaurBehavior = null; gaurShown = animalId;
+  } catch (e) { console.error(e); showToast('โหลดสัตว์ไม่สำเร็จ'); }
+}
+
 async function showGaur(animalId, reuse = false) {
   const def = ANIMALS[animalId].styles[style];
-  if (!def || !def.drink) return;
+  if (!def) return;
+  if (!def.drink) return showGenericAnimal(animalId, def, reuse);
   hideGaur(true);
   if (!reuse) gaurPlace = null;
   try {
@@ -745,7 +777,7 @@ async function showGaur(animalId, reuse = false) {
     gaurHolder.visible = true;
     gaurHolder.scale.setScalar(0.01);
     gaurEnterAt = clock.getElapsedTime();
-    gaurAnim = anim; gaurBehavior = behavior;
+    gaurAnim = anim; gaurBehavior = behavior; gaurMotion = null;
     gaurShown = animalId;
   } catch (e) {
     console.error(e);
@@ -756,7 +788,7 @@ async function showGaur(animalId, reuse = false) {
 function hideGaur(keepPlace = false) {
   if (!keepPlace) { gaurPlace = null; pendingAnimal = null; pendingScene = null; clearTimeout(gaurTimer); }
   if (gaurAnim) { gaurAnim.onSip = null; gaurAnim = null; }
-  gaurBehavior = null;
+  gaurBehavior = null; gaurMotion = null; gaurMotionPivot = null;
   const animalId = gaurShown;
   gaurShown = null;
   gaurHolder.visible = false;
@@ -843,12 +875,12 @@ function landBird(perch, faceYaw, audio) {
   if (pendingAnimal) {
     const id = pendingAnimal; pendingAnimal = null;
     clearTimeout(gaurTimer);
-    gaurTimer = setTimeout(() => showGaur(id, true), GAUR_DELAY_MS);
+    gaurTimer = setTimeout(() => { showGaur(id, true); playVoice(id, 700); }, GAUR_DELAY_MS);        // สัตว์ประจำจุดปรากฏ + เสียงร้อง (สลับสไตล์ไม่เล่นซ้ำ)
   }
   if (pendingScene) {
     const sid = pendingScene; pendingScene = null;
     clearTimeout(gaurTimer);
-    gaurTimer = setTimeout(() => scenes.show(sid, true), GAUR_DELAY_MS);
+    gaurTimer = setTimeout(() => { scenes.show(sid, true); [...new Set(scenes.animalsOf(sid).map((a) => (a === 'elephant_calf' ? 'elephant' : a)))].forEach((a, i) => playVoice(a, 500 + i * 1400)); }, GAUR_DELAY_MS);
   }
   if (audio) audio.play(soundUrl('land'));
 }
@@ -1059,7 +1091,7 @@ canvas.addEventListener('webglcontextrestored', () => { ctxState = 'restored'; s
 
 // เปิดแผงตรวจสอบด้วย ?debug=1 (ปิดด้วย ?debug=0) — ใช้หาสาเหตุภาพค้าง
 if (DEBUG) {
-  window.__kyc = { placeBird: (x, z) => { birdHolder.position.set(x, -EYE_HEIGHT, z); birdHolder.visible = true; placeLayer.hidden = true; }, scenes: () => scenes, takong: () => { const t = scenes.impl((i) => i.animator); return t ? t.animator() : null; }, tk: () => scenes.impl((i) => i.animator), tg: () => scenes.impl((i) => i.tigerAnimator), mq: () => scenes.impl((i) => i.macaque), deer: () => gaurBehavior, gaurAnim: () => gaurAnim, arrive: (c) => handleArrive(c, gpsAudio), strait: () => ({ on: straitOn, paused, camEnabled: camTracks().map((t) => t.enabled) }), flight: () => (flight ? { mode: flight.wings.mode, t: +flight.lf.t.toFixed(2) } : null) };   // ให้สคริปต์ทดสอบ (tools/browser-check.mjs) อ่านสถานะฉากได้
+  window.__kyc = { gaur: () => ({ shown: gaurShown, visible: gaurHolder.visible, motion: !!gaurMotion, pos: gaurHolder.position.toArray(), scale: gaurHolder.scale.x }), placeBird: (x, z) => { birdHolder.position.set(x, -EYE_HEIGHT, z); birdHolder.visible = true; placeLayer.hidden = true; }, scenes: () => scenes, takong: () => { const t = scenes.impl((i) => i.animator); return t ? t.animator() : null; }, tk: () => scenes.impl((i) => i.animator), tg: () => scenes.impl((i) => i.tigerAnimator), mq: () => scenes.impl((i) => i.macaque), deer: () => gaurBehavior, gaurAnim: () => gaurAnim, arrive: (c) => handleArrive(c, gpsAudio), strait: () => ({ on: straitOn, paused, camEnabled: camTracks().map((t) => t.enabled) }), flight: () => (flight ? { mode: flight.wings.mode, t: +flight.lf.t.toFixed(2) } : null) };   // ให้สคริปต์ทดสอบ (tools/browser-check.mjs) อ่านสถานะฉากได้
   const d = document.createElement('div');
   d.id = 'debug';
   document.body.appendChild(d);

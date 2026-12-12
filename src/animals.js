@@ -23,7 +23,7 @@ export const TIGER_PARAMS = {
 export const ANIMALS = {
   hornbill: {
     name: 'นกกก',
-    sounds: { call: 'hornbill_call.mp3', land: 'hornbill_land.mp3' },
+    sounds: { call: 'hornbill_call.mp3', land: 'hornbill_land.mp3', voice: 'hornbill_call.mp3' },
     styles: {
       // นกนำทาง "แฮ็คส์โก้" (hekzgo.glb: นกกกใส่สายกล้อง) = ท่าเกาะที่หัวเรือ ใช้ทั้งสองสไตล์
       //   ท่าบินยังเป็นนกกกเดิม (hornbill_*_fly.glb กางปีกสำหรับ WingFlapper) แล้วค่อยๆ จางสลับเป็นแฮ็คส์โก้ตอนลงเกาะ (main.js: landSwap)
@@ -41,6 +41,7 @@ export const ANIMALS = {
   //   height = ความสูงรวมเขา/หู: กวางม้าจริงสูงที่ไหล่ ~1.3 ม. (รวมเขา ~1.9 ม.) ค่าเป็นประมาณ
   deer: {
     name: 'กวางม้า',
+    sounds: { voice: 'deer_voice.mp3' },     // เสียงตอนสัตว์ปรากฏ (สังเคราะห์เอง; ช้าง = เสียงจริง CC0 — ดู docs/sound-credits.md)
     styles: {
       cute: { file: 'deer_cute.glb', height: 1.1, motion: 'still',
         drink: { axis: 'z', headMinY: 0.47, sink: 'muzzle', muzzleYMax: 0.66, dist: 8,
@@ -60,6 +61,7 @@ export const ANIMALS = {
   //   height = ความสูงตอนนั่ง (เมตร) ค่าประมาณ ; dist = ระยะวาง (เมตร)
   macaque: {
     name: 'ลิงกัง',
+    sounds: { voice: 'macaque_voice.mp3' },     // เสียงตอนสัตว์ปรากฏ (สังเคราะห์เอง; ช้าง = เสียงจริง CC0 — ดู docs/sound-credits.md)
     styles: {
       cute: { file: 'macaque_grooming_cute.glb', height: 1.3, dist: 5, motion: 'still',
         macaque: { params: { momSeeds: [[0, -0.5, -0.35], [0, 0.4, -0.1]], babySeeds: [[0, -0.7, 0.45], [0, -0.32, 0.41], [0, -0.1, 0.55], [0.18, -0.2, 0.42], [-0.18, -0.2, 0.42]],
@@ -78,6 +80,7 @@ export const ANIMALS = {
   //   params = TIGER_PARAMS ด้านบน (แยกไว้ให้ BL จูน) ; ถ้าเสือหันผิดทางตอนเปลี่ยนเป็นท่านอน ปรับ lieTurn (องศา)
   tiger: {
     name: 'เสือโคร่ง',
+    sounds: { voice: 'tiger_voice.mp3' },     // เสียงตอนสัตว์ปรากฏ (สังเคราะห์เอง; ช้าง = เสียงจริง CC0 — ดู docs/sound-credits.md)
     styles: {
       cute: { file: 'tiger_cute.glb', sleep: { file: 'tiger_sleep_cute.glb' }, alert: { file: 'tiger_alert_cute.glb' }, length: 1.7, motion: 'still', tiger: { params: TIGER_PARAMS.cute, wakeRadius: 15, sleepRadius: 23 } },
       real: { file: 'tiger_real.glb', sleep: { file: 'tiger_sleep_real.glb' }, alert: { file: 'tiger_alert_real.glb' }, length: 2.6, motion: 'still', tiger: { params: TIGER_PARAMS.real, wakeRadius: 15, sleepRadius: 23 } },
@@ -87,6 +90,7 @@ export const ANIMALS = {
   //   height = ความสูงตอนยืนตรง (เมตร) ค่าประมาณ ; gibbon.params = ค่าแยกแขน/ขา/หัวเป็นสัดส่วนของตัว (ดู GIBBON_DEFAULTS) ; ดูผลด้วย node tools/gibbon-preview.mjs
   gibbon: {
     name: 'ชะนี',
+    sounds: { voice: 'gibbon_voice.mp3' },     // เสียงตอนสัตว์ปรากฏ (สังเคราะห์เอง; ช้าง = เสียงจริง CC0 — ดู docs/sound-credits.md)
     styles: {
       cute: { file: 'gibbon_cute.glb', height: 1.1, motion: 'still', gibbon: { params: {} } },
       real: { file: 'gibbon_real.glb', height: 1.0, motion: 'still', gibbon: { params: {} } },
@@ -96,6 +100,7 @@ export const ANIMALS = {
   //   length = ความยาวตัวจริงตามแนวนอนสุดท้าย (เมตร) ใช้แทน height เพราะตัวแบน ; tint = คูณสีพื้นผิว (สมจริง: เขียวเข้มขึ้นเล็กน้อย)
   takong: {
     name: 'ตะกอง',
+    sounds: { voice: 'takong_voice.mp3' },     // เสียงตอนสัตว์ปรากฏ (สังเคราะห์เอง; ช้าง = เสียงจริง CC0 — ดู docs/sound-credits.md)
     styles: {
       cute: { file: 'takong_cute.glb', length: 1.0, motion: 'still',
         takong: { params: { headStart: 0.62, headEnd: 0.78, neckY: 0.55, headMinY: 0.35, tailRootT: 0.3, tailAmp: 0.11, bobPitch: 13 } } },
@@ -109,6 +114,7 @@ export const ANIMALS = {
   // ไฟล์: แม่ = elephant_mom_cute / elephant_real, ลูก = elephant_cute / elephant_calf_real (ผมตีความตามชื่อไฟล์ ถ้าสลับให้แก้ตรงนี้)
   elephant: {
     name: 'ช้างป่า',
+    sounds: { voice: 'elephant_voice.mp3' },     // เสียงตอนสัตว์ปรากฏ (สังเคราะห์เอง; ช้าง = เสียงจริง CC0 — ดู docs/sound-credits.md)
     styles: {
       cute: { file: 'elephant_mom_cute.glb', height: 2.0, motion: 'still', ele: { params: {} } },
       real: { file: 'elephant_real.glb', height: 2.6, motion: 'still', ele: { params: {} } },
@@ -131,6 +137,7 @@ export const ANIMALS = {
   },
   gaur: {
     name: 'กระทิง',
+    sounds: { voice: 'gaur_voice.mp3' },     // เสียงตอนสัตว์ปรากฏ (สังเคราะห์เอง; ช้าง = เสียงจริง CC0 — ดู docs/sound-credits.md)
     styles: {
       // TODO(BL): วางค่า params จากหน้าทดสอบที่นี่ (แยก cute / real) — {} = ใช้ค่าเริ่มต้นของ DEFAULTS ใน drink.js ซึ่งอาจดัดคอไม่ตรงจุด
       // height = ความสูงตัวในโลกจริง (เมตร) ยังเป็นค่าประมาณ: กระทิงจริงสูงที่ไหล่ราว 1.6–1.9 ม.

@@ -74,6 +74,7 @@ export async function animalsPage(root) {
     const height = h('input', { type: 'number', step: '0.05', min: 0.1, max: 8, value: s.height ?? '', oninput: (e) => { s.height = e.target.value === '' ? undefined : Number(e.target.value); slider.value = s.height || 1; viewer && viewer.setHeight(s.height); showInfo(); } });
     const slider = h('input', { type: 'range', min: 0.1, max: 4, step: 0.05, value: s.height || 1, oninput: (e) => { s.height = Number(e.target.value); height.value = s.height; viewer && viewer.setHeight(s.height); showInfo(); } });
     const dist = h('input', { type: 'number', step: '0.5', min: 2, max: 30, value: s.dist ?? '', oninput: (e) => { s.dist = e.target.value === '' ? undefined : Number(e.target.value); } });
+    const turn = h('input', { type: 'number', step: '5', min: -180, max: 180, value: s.turn ?? '', placeholder: '0', oninput: (e) => { s.turn = e.target.value === '' ? undefined : Math.round(Number(e.target.value)); } });
     const motion = h('select', { onchange: (e) => { s.motion = e.target.value; viewer && viewer.setMotion(s.motion); } }, data.motions.map((m) => h('option', { value: m, selected: m === s.motion }, MOTION_LABEL[m] || m)));
     const snd = (k, label) => {
       const sel_ = h('select', { onchange: (e) => { if (e.target.value) edit.sounds[k] = e.target.value; else delete edit.sounds[k]; } }, soundOpts(edit.sounds[k]));
@@ -84,9 +85,9 @@ export async function animalsPage(root) {
       idIn ? lab('id', idIn) : null, lab('ชื่อสัตว์', name),
       h('div', { style: 'display:flex;gap:6px' }, ['cute', 'real'].map((k) => h('button', { class: k === styleTab ? 'pri' : '', onclick: () => { styleTab = k; renderForm(); loadView(); } }, 'สไตล์: ' + LABEL[k]))),
       lab('โมเดล 3D (.glb)', file), lab('ความสูงตัวสัตว์ (เมตร)', height), slider,
-      lab('ระยะวางห่างผู้เล่น (เมตร)', dist), lab('ท่าทางการเคลื่อนไหว', motion),
+      lab('ระยะวางห่างผู้เล่น (เมตร)', dist), lab('หมุนตัวสัตว์ (องศา −180..180) ใช้เมื่อสัตว์หันหน้าไม่ตรงผู้เล่น (สัตว์ที่ไม่มีท่ากินน้ำ)', turn), lab('ท่าทางการเคลื่อนไหว', motion),
       h('div', { class: 'hint' }, 'ท่าที่เลือกได้คือที่มีในเกม — พฤติกรรมพิเศษ (กินน้ำ ขึ้นขอนไม้ ฯลฯ) เป็นของฉากเฉพาะที่เขียนไว้ในโค้ด'),
-      snd('call', 'เสียงร้อง'), snd('land', 'เสียงตอนลงเกาะ'),
+      snd('voice', 'เสียงสัตว์ตอนปรากฏ'), snd('call', 'เสียงร้องตอนใกล้ถึงจุด (นกนำทาง)'), snd('land', 'เสียงตอนลงเกาะ (นกนำทาง)'),
       guideSection(a),
       h('div', { style: 'display:flex;gap:8px' }, h('button', { class: 'pri', onclick: save }, 'บันทึกฉบับร่าง'),
         !creating && a && a.builtin && Object.keys(a.overrides).length ? h('button', { onclick: reset }, 'คืนค่าเดิมของเกม') : null,
@@ -146,7 +147,7 @@ export async function animalsPage(root) {
     const snd = {}; for (const k of ['call', 'land']) if (edit.sounds[k] && edit.sounds[k] !== d.sounds[k]) snd[k] = edit.sounds[k];
     if (Object.keys(snd).length) out.sounds = snd;
     for (const st of ['cute', 'real']) {
-      const t = {}; for (const k of ['file', 'height', 'dist', 'motion']) if (edit.styles[st][k] !== undefined && edit.styles[st][k] !== (d.styles[st] || {})[k]) t[k] = edit.styles[st][k];
+      const t = {}; for (const k of ['file', 'height', 'dist', 'motion', 'turn']) if (edit.styles[st][k] !== undefined && edit.styles[st][k] !== (d.styles[st] || {})[k]) t[k] = edit.styles[st][k];
       if (Object.keys(t).length) (out.styles ||= {})[st] = t;
     }
     if (edit.guide && d.guide) {                         // สัตว์เดิม: ส่งเฉพาะ fact/ค่าการ์ดที่ต่างจากของเกม

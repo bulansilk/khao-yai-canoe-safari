@@ -25,7 +25,8 @@
    "name": "นกกก",
    "sounds": {
     "call": "hornbill_call.mp3",
-    "land": "hornbill_land.mp3"
+    "land": "hornbill_land.mp3",
+    "voice": "hornbill_call.mp3"
    },
    "styles": {
     "cute": {
@@ -58,7 +59,9 @@
     "no": 5
    },
    "name": "กวางม้า",
-   "sounds": {},
+   "sounds": {
+    "voice": "deer_voice.mp3"
+   },
    "styles": {
     "cute": {
      "file": "deer_cute.glb",
@@ -90,7 +93,9 @@
     "no": 6
    },
    "name": "ลิงกัง",
-   "sounds": {},
+   "sounds": {
+    "voice": "macaque_voice.mp3"
+   },
    "styles": {
     "cute": {
      "file": "macaque_grooming_cute.glb",
@@ -124,7 +129,9 @@
     "no": 3
    },
    "name": "เสือโคร่ง",
-   "sounds": {},
+   "sounds": {
+    "voice": "tiger_voice.mp3"
+   },
    "styles": {
     "cute": {
      "file": "tiger_cute.glb",
@@ -154,7 +161,9 @@
     "no": 8
    },
    "name": "ชะนี",
-   "sounds": {},
+   "sounds": {
+    "voice": "gibbon_voice.mp3"
+   },
    "styles": {
     "cute": {
      "file": "gibbon_cute.glb",
@@ -186,7 +195,9 @@
     "no": 7
    },
    "name": "ตะกอง",
-   "sounds": {},
+   "sounds": {
+    "voice": "takong_voice.mp3"
+   },
    "styles": {
     "cute": {
      "file": "takong_cute.glb",
@@ -216,7 +227,9 @@
     "no": 1
    },
    "name": "ช้างป่า",
-   "sounds": {},
+   "sounds": {
+    "voice": "elephant_voice.mp3"
+   },
    "styles": {
     "cute": {
      "file": "elephant_mom_cute.glb",
@@ -282,7 +295,9 @@
     "no": 2
    },
    "name": "กระทิง",
-   "sounds": {},
+   "sounds": {
+    "voice": "gaur_voice.mp3"
+   },
    "styles": {
     "cute": {
      "file": "gaur_cute.glb",
@@ -326,7 +341,17 @@
    "tiger_sleep_real.glb",
    "wild_banana.glb"
   ],
-  "sounds": [],
+  "sounds": [
+   "deer_voice.mp3",
+   "elephant_voice.mp3",
+   "gaur_voice.mp3",
+   "gibbon_voice.mp3",
+   "hornbill_call.mp3",
+   "hornbill_land.mp3",
+   "macaque_voice.mp3",
+   "takong_voice.mp3",
+   "tiger_voice.mp3"
+  ],
   "ui": [
    "btn_green",
    "btn_orange",

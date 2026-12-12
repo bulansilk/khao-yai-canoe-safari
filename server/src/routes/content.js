@@ -58,7 +58,7 @@ async function cleanAnimal(body, isNew, builtin = false) {
   if (body.name !== undefined) { if (typeof body.name !== 'string' || !body.name.trim() || body.name.length > 60) errs.push('ชื่อสัตว์ไม่ถูกต้อง'); else out.name = body.name.trim(); }
   if (body.sounds) {
     out.sounds = {};
-    for (const k of ['call', 'land']) if (body.sounds[k]) { await checkFile(body.sounds[k], 'sound', 'เสียง ' + k, errs); out.sounds[k] = body.sounds[k]; }
+    for (const k of ['call', 'land', 'voice']) if (body.sounds[k]) { await checkFile(body.sounds[k], 'sound', 'เสียง ' + k, errs); out.sounds[k] = body.sounds[k]; }
   }
   if (body.guide !== undefined) { const g = await cleanGuide(body.guide, builtin, errs); if (g && Object.keys(g).length) out.guide = g; }
   for (const st of ['cute', 'real']) {
@@ -67,6 +67,7 @@ async function cleanAnimal(body, isNew, builtin = false) {
     if (s.file !== undefined) { await checkFile(s.file, 'model', `โมเดล ${st}`, errs); t.file = s.file; } else if (isNew) errs.push(`ต้องเลือกโมเดล ${st}`);
     if (s.height !== undefined) { if (!num(s.height) || s.height < 0.1 || s.height > 8) errs.push(`ความสูง ${st} ต้อง 0.1–8 เมตร`); else t.height = s.height; } else if (isNew) errs.push(`ต้องระบุความสูง ${st}`);
     if (s.dist !== undefined && s.dist !== null) { if (!num(s.dist) || s.dist < 2 || s.dist > 30) errs.push(`ระยะวาง ${st} ต้อง 2–30 เมตร`); else t.dist = s.dist; }
+    if (s.turn !== undefined && s.turn !== null) { if (!Number.isInteger(s.turn) || s.turn < -180 || s.turn > 180) errs.push(`หมุนตัว ${st} ต้อง −180..180 องศา`); else t.turn = s.turn; }
     if (s.motion !== undefined) { if (!DEF.motions.includes(s.motion)) errs.push(`ท่า "${s.motion}" ไม่มีในเกม`); else t.motion = s.motion; }
   }
   return { out, errs };
