@@ -19,7 +19,7 @@ import { createScenes } from './elephantScenes.js';
 import { createTakongScene } from './takongScene.js';
 import { createTigerScene } from './tigerScene.js';
 import { createGibbonScene } from './gibbonScene.js';
-import { createEndScene } from './endScene.js';
+import { createHerdScene } from './herdScene.js';
 import { startFinaleShow, isFinaleRunning } from './finaleShow.js';
 import { initMenu, setMenuVisible } from './menu.js';
 import { openDecorate } from './decorate.js';
@@ -849,7 +849,7 @@ function updateRipples(t) {
 // ฉากช้าง 2 จุด (src/elephantScenes.js) — ส่งเครื่องมือที่ main.js มีอยู่แล้วให้ใช้ร่วมกัน
 const logPlace = $('logPlace'), timerBar = $('timer');
 const sceneCtx = {
-  scene, camera, waterY: WATER_Y, ANIMALS,
+  scene, camera, renderer, waterY: WATER_Y, ANIMALS, playVoice,
   getStyle: () => style, loadModel, deinterleave, disposeModel, createShadow, spawnRipple, gazeDir, showToast,
   now: () => clock.getElapsedTime(),
   releaseCache(prefixes) {
@@ -862,7 +862,7 @@ const sceneCtx = {
     if (frac != null) timerBar.firstElementChild.style.width = (frac * 100).toFixed(1) + '%';
   },
 };
-scenes = createHub([createScenes(sceneCtx), createTakongScene(sceneCtx), createTigerScene(sceneCtx), createMacaqueScene(sceneCtx), createGibbonScene(sceneCtx), createEndScene(sceneCtx)]);
+scenes = createHub([createScenes(sceneCtx), createTakongScene(sceneCtx), createTigerScene(sceneCtx), createMacaqueScene(sceneCtx), createGibbonScene(sceneCtx), createHerdScene(sceneCtx)]);
 logPlace.addEventListener('click', () => scenes.tap());
 
 function landBird(perch, faceYaw, audio) {
@@ -978,7 +978,9 @@ function subjectsInView() {
   if (flyGroup.visible) add('hornbill', ndcRect(projBox.setFromObject(flyGroup)), false);
   else if (birdHolder.visible) add('hornbill', ndcRect(projBox.setFromObject(birdHolder)), false);
   if (gaurShown && gaurHolder.visible) add(gaurShown, ndcRect(projBox.setFromObject(gaurHolder)), true);
-  if (scenes && scenes.shown()) {
+  const herdSubjects = scenes && scenes.shown() ? scenes.subjects() : null;          // ฉากจุดสิ้นสุด: สัตว์หลายตัว แต่ละตัวแตะ/ถ่ายได้
+  if (herdSubjects) for (const s of herdSubjects) add(s.id, ndcRect(s.box), true);
+  else if (scenes && scenes.shown()) {
     scenes.targetWorld(arrowV);
     for (const a of scenes.animalsOf(scenes.activeId())) {
       const id = a === 'elephant_calf' ? 'elephant' : a, def = ANIMALS[a] && ANIMALS[a].styles[style];

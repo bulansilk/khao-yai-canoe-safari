@@ -59,9 +59,9 @@ export const FINALE_FILES = {
 };
 
 // height in metres (takong: body+tail length, birdFly: wingspan). Real-life-ish sizes.
-export const SIZES = { mom: 2.6, calf: 1.15, gaur: 1.8, deer: 1.35, takong: 0.95, macaque: 0.62, gibbon: 0.95, tiger: 1.0, bird: 0.6, birdFly: 1.5, banana: 3.2 };
+export const SIZES = { mom: 2.6, calf: 1.15, gaur: 1.8, deer: 1.35, takong: 0.95, macaque: 0.62, gibbon: 1.5, tiger: 1.0, bird: 0.6, birdFly: 1.5, banana: 3.2 };
 // cute style: small animals a bit bigger so they read well in the photo
-export const CUTE_BOOST = { takong: 1.35, macaque: 1.35, gibbon: 1.25, bird: 1.3, birdFly: 1.2, tiger: 1.1, calf: 1.1 };
+export const CUTE_BOOST = { takong: 1.35, macaque: 1.35, gibbon: 1.15, bird: 1.3, birdFly: 1.2, tiger: 1.1, calf: 1.1 };
 
 export const FORMATION_NAMES = { water_party: 'ปาร์ตี้เล่นน้ำ', curtain_call: 'ยืนเรียงต้อนรับ', wild_bank: 'ริมตลิ่งธรรมชาติ' };
 

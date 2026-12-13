@@ -22,5 +22,6 @@ export function createHub(impls) {
     tap: () => { const a = impls.find((i) => i.needsTap && i.needsTap()); return a ? a.tap() : false; },
     info: () => { const a = active(); return a && a.info ? a.info() : []; },
     impl: (pred) => impls.find(pred),
+    subjects: () => { const a = impls.find((i) => i.shown() && i.subjects); return a ? a.subjects() : null; },   // สัตว์ที่มองเห็นในฉากแบบหลายตัว ({ id, box })
   };
 }

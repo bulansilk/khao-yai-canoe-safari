@@ -355,3 +355,8 @@ button.plank:active { transform: translateY(3px) scale(.97); filter: drop-shadow
 .gpg:disabled { opacity: .35; } #guidePageLab { bottom: 1.9%; left: 36%; width: 28%; text-align: center; font: 700 clamp(11px, 3vw, 14px) 'Noto Sans Thai', system-ui, sans-serif; color: #3b2a1a; } .gpg[hidden], #guidePageLab[hidden] { display: none; }
 
 .gthumb.contain { object-fit: contain; background: rgba(255, 255, 255, .45); }
+
+#endUi .enAfter.herd { top: calc(70px + env(safe-area-inset-top)); gap: 6px; width: max-content; max-width: 96vw; }
+#endUi .hbtn { pointer-events: auto; border: 2px solid #2f6b3a; background: linear-gradient(#7cc652, #4e9a4a); color: #fff; font: 600 .82rem Mitr, sans-serif; padding: 6px 10px; border-radius: 99px; box-shadow: 0 3px 0 rgba(30, 60, 20, .45); white-space: nowrap; }
+#endUi .hbtn.orange { background: linear-gradient(#ffb941, #f08a1d); border-color: #a85d0a; } #endUi .hbtn.wood { background: linear-gradient(#b98147, #8a5a2b); border-color: #5a3a22; }
+#endUi .hbtn:disabled { opacity: .5; } #endUi .hbtn:active { transform: translateY(2px); }
