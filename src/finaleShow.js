@@ -47,6 +47,11 @@ const BEATLEN = () => 60 / snd.bpm();
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const sm = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+// easing ตามสไตล์: cute = easeOutBack (เด้งนิดๆ ตอนถึงที่) · real = easeInOutSine (นุ่มนวล)
+const easeOutBack = (x) => { x = clamp(x, 0, 1); const c1 = 1.2, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+const easeInOutSine = (x) => -(Math.cos(Math.PI * clamp(x, 0, 1)) - 1) / 2;
+const ease = (x) => (S && S.style === 'real' ? easeInOutSine(x) : easeOutBack(x));
+const DT_MAX = 1 / 30;                                                  // จำกัดก้าวเวลาต่อเฟรม (เฟรมกระตุกไม่ให้ท่าทางกระโดด)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let S = null;                                                          // สถานะของโชว์ที่กำลังเล่น
@@ -102,13 +107,19 @@ async function buildActor(ctx, id) {
     const ears = new EarPerk(anim, dd.ears || {});
     const beh = dd.alert ? new AlertBehavior(anim, ears, dd.alert) : null;
     holder.add(inst); actor.k = showScale(m); actor.face = Math.atan2(anim.F[0], anim.F[2]); actor.fp = m.userData.footprint;
-    actor.update = (dt) => { anim.update(dt); if (beh && !actor.dancing) beh.update(dt, 0); };
+    let nextLook = rnd(1.5, 4), lookCur = 0, lookTgt = 0, nextFlick = rnd(1.5, 4); actor.look = 0; actor.flick = 0;
+    actor.update = (dt) => {
+      anim.update(dt); if (beh && !actor.dancing) beh.update(dt, 0);
+      nextLook -= dt; if (nextLook <= 0) { nextLook = rnd(3, 6); lookTgt = Math.random() < 0.3 ? 0 : rnd(-22, 22); }       // หันหัวมองรอบตัวสุ่มทุก 3–6 วินาที
+      lookCur += (lookTgt - lookCur) * Math.min(1, dt * 2.2); actor.look = lookCur;
+      nextFlick -= dt; if (nextFlick <= 0) { nextFlick = rnd(2, 5); actor.flick = 0.35; } else if (actor.flick > 0) actor.flick -= dt;      // สะบัดหูเป็นครั้งคราว (กวาง)
+    };
     actor.pose = () => { if (beh) beh.trigger(); };
     // เต้น: กระทิง = โขกหัวลงทุกบีต (ท่าก้มกินน้ำ) หันหัวช้าๆ · กวาง = ส่ายหัวซ้ายขวาสลับ เงยหัวเล็กน้อย หูกระดิกตามบีต (หยุด animator อัตโนมัติ แล้วคุมท่าเอง)
     actor.choreo = (bt) => {
       actor.dancing = true; anim.auto = false; const idx = bt.index + bt.phase, mp = anim.p.maxPitch || 30;
-      if (id === 'gaur') { anim.pose.pitch = mp * 0.6 * Math.pow(1 - bt.phase, 2.5); anim.pose.yaw = 10 * Math.sin(idx * Math.PI * 0.5); }
-      else { anim.pose.pitch = -9 * Math.sin(bt.phase * Math.PI) + mp * 0.25 * Math.pow(1 - bt.phase, 3); anim.pose.yaw = 24 * Math.sin(idx * Math.PI); ears.apply(0.35 + 0.65 * Math.pow(1 - bt.phase, 2), 0, 0); }
+      if (id === 'gaur') { anim.pose.pitch = mp * 0.6 * Math.pow(1 - bt.phase, 2.5); anim.pose.yaw = 10 * Math.sin(idx * Math.PI * 0.5) + actor.look * 0.6; }
+      else { anim.pose.pitch = -9 * Math.sin(bt.phase * Math.PI) + mp * 0.25 * Math.pow(1 - bt.phase, 3); anim.pose.yaw = 24 * Math.sin(idx * Math.PI) + actor.look * 0.6; ears.apply(Math.min(1, 0.35 + 0.65 * Math.pow(1 - bt.phase, 2) + (actor.flick > 0 ? 0.5 * Math.sin((actor.flick / 0.35) * Math.PI) : 0)), 0, 0); }
       anim.pose.tail = (anim.p.tailSwing || 20) * Math.sin(idx * Math.PI * 2);
     };
   } else if (id === 'elephant' || id === 'calf') {
@@ -164,6 +175,8 @@ async function buildActor(ctx, id) {
     const { m, inst } = await loadClone(ctx, 'hornbill'); cloneMats(inst); holder.add(inst); actor.k = showScale(m) * 0.8; actor.fp = m.userData.footprint;
     actor.update = (dt, t) => { const tt = t - actor.t0 - WALK; inst.position.y = tt > 0 && tt < 2 ? Math.abs(Math.sin(tt * 6)) * 0.12 * (1 - tt / 2) : 0; };
   } else return null;
+  actor.rv = (id === 'tiger' || id === 'gibbon') ? 1 : rnd(0.85, 1.15);      // ความเร็วขยับ ±15% (เสือ/ชะนีผูกกับบีตโดยตรง ไม่สุ่ม) — ไม่ให้ทุกตัวขยับพร้อมกันเป๊ะ
+  actor.rp = rnd(-0.07, 0.07);                                              // เลื่อนเฟสท่าเต้นเล็กน้อย
   holder.scale.setScalar(actor.k || 0.3);
   actor.hgt = (def && (def.height || def.length)) || (id === 'calf' ? 1.1 : 1);
   return actor;
@@ -204,7 +217,8 @@ async function begin(ctx) {
   // --- three.js ---
   const gl = q('.fsGl'), fx = q('.fsFx');
   const renderer = new THREE.WebGLRenderer({ canvas: gl, alpha: true, antialias: true, preserveDrawingBuffer: false });
-  renderer.setClearColor(0x000000, 0); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  S.pr = Math.min(window.devicePixelRatio || 1, 1.5);
+  renderer.setClearColor(0x000000, 0); renderer.setPixelRatio(S.pr);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, 0.5, 0.1, 60);
   camera.position.set(0, 1.8, 7.5); camera.lookAt(0, 0.6, 0); camera.updateMatrixWorld(true);      // ต้องอัปเดตเมทริกซ์เอง ไม่งั้น Raycaster ใช้กล้องที่ยังไม่ขยับ → ตำแหน่งบนพื้นผิด
   scene.add(new THREE.HemisphereLight(0xfff0d8, style === 'real' ? 0x1a2236 : 0x6a5a7a, style === 'real' ? 1.5 : 1.9));
@@ -212,7 +226,7 @@ async function begin(ctx) {
   Object.assign(S, { renderer, scene, camera, gl, fx, fxg: fx.getContext('2d') });
   const resize = () => {
     const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
-    fx.width = Math.round(w * Math.min(devicePixelRatio || 1, 1.5)); fx.height = Math.round(h * Math.min(devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(S.pr); fx.width = Math.round(w * S.pr); fx.height = Math.round(h * S.pr);
   };
   resize(); window.addEventListener('resize', resize); S.resize = resize;
   const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -279,6 +293,7 @@ async function begin(ctx) {
   S.emitDrops = (actor, tip, dir, k) => {
     if (actor.id === 'elephant') {                                                // ช้างแม่เล่นน้ำ: พ่นเป็นน้ำพุโค้งขึ้นฟ้า
       if (S.t < TL.intro) return;
+      if (S.t - (S.lastSplash || -9) > 0.45) { S.lastSplash = S.t; snd.splash(); }       // เสียงน้ำพ่น (จำกัดความถี่)
       S.drops.emit(tip, tip.clone().addScaledVector(dir, 2.4 * actor.k).add(new THREE.Vector3(0, 0.12 + 0.5 * actor.k, 0)), Math.max(2, Math.round(4 * k * (S.low ? 0.5 : 1)))); return;
     }
     if (actor.id !== 'calf' || S.t < TL.animals + 2.2 || S.t > TL.calves - 0.5) return;
@@ -449,8 +464,12 @@ function labelAt(a, t) {
 function loop(now) {
   if (!S || !S.running) return;
   S.raf = requestAnimationFrame(loop);
-  const dt = Math.min(0.05, (now - S.last) / 1000); S.last = now; const t = (now - S.t0) / 1000; S.t = t;
-  S.frames++; if (S.frames === 60) { const avg = (now - S.t0) / 60000; if (avg > 0.026 && !S.low) { S.low = true; } }          // เฟรมช้า (>26ms เฉลี่ย) → ลดอนุภาคครึ่งหนึ่ง
+  const dt = Math.min(DT_MAX, (now - S.last) / 1000); S.last = now; const t = (now - S.t0) / 1000; S.t = t;
+  S.frames++;
+  if (!S.fpsDone && now - S.t0 >= 2000) {                                   // วัด fps 2 วินาทีแรก: ต่ำกว่า 45 → ลดภาระ (pixelRatio 1, อนุภาคครึ่งหนึ่ง, ไม่เปิดเงาจริง)
+    S.fpsDone = true; S.fps = S.frames / ((now - S.t0) / 1000);
+    if (S.fps < 45) { S.low = true; S.pr = 1; S.resize(); const f = S.flies; if (f) f.pts.geometry.setDrawRange(0, Math.floor(f.N / 2)); }
+  }
   const q = S.q;
   // ฉากสว่างขึ้น
   q('.fsFade').style.opacity = String(1 - sm(t / 4));
@@ -489,20 +508,20 @@ function loop(now) {
   const bn = q('.fsBanner'), showBn = t >= TL.formation + 0.4 && t < TL.shoot + 0.3; if (bn.hidden === showBn) { bn.hidden = !showBn; if (showBn) { bn.classList.remove('in'); void bn.offsetWidth; bn.classList.add('in'); } }
   // สัตว์
   for (const a of S.actors) {
-    if (a.FP && a.tw0 >= 0) { const e = sm((t - a.tw0) / 1.8); a.P.lerpVectors(a.P0, a.FP, e); a.kf = 1 - 0.28 * e; if (a.shadow) a.shadow.scale.setScalar(a.shadow.scale.x); }   // เดินไปยืนในแถวปิดท้าย + ย่อตัวลง
+    if (a.FP && a.tw0 >= 0) { const e = ease((t - a.tw0) / 1.8); a.P.lerpVectors(a.P0, a.FP, e); a.kf = 1 - 0.28 * e; if (a.shadow) a.shadow.scale.setScalar(a.shadow.scale.x); }   // เดินไปยืนในแถวปิดท้าย + ย่อตัวลง
     const k = clamp((t - a.t0) / WALK, 0, 1);
     if (t >= a.t0 && !a.started) { a.started = true; a.holder.visible = true; if (a.shadow) a.shadow.visible = true; if (a.branch) a.branch.visible = true; snd.voice(a.id); }
     if (a.started) {
       if (!a.selfWalk) {
-        const e = sm(k), from = a.P.clone().add(new THREE.Vector3(a.side * 2.4, 0, 0));
-        a.holder.position.lerpVectors(from, a.P, e); a.holder.position.y = Math.abs(Math.sin(k * 11)) * 0.03 * (1 - e);
-        a.setHeading(k < 1 ? (a.side < 0 ? Math.PI / 2 : -Math.PI / 2) * (1 - sm((k - 0.7) / 0.3)) + (-a.side * 0.5) * sm((k - 0.7) / 0.3) : -a.side * 0.5);
+        const e = ease(k), from = a.P.clone().add(new THREE.Vector3(a.side * 2.4, 0, 0));
+        a.holder.position.lerpVectors(from, a.P, e); a.holder.position.y = Math.abs(Math.sin(k * 11)) * 0.03 * Math.max(0, 1 - e);
+        a.setHeading(k < 1 ? (a.side < 0 ? Math.PI / 2 : -Math.PI / 2) * (1 - sm((k - 0.7) / 0.3)) + (-a.side * 0.5) * sm((k - 0.7) / 0.3) : -a.side * 0.5 * (1 - photoLook(a, t)));
         if (k >= 1 && !a.posed) { a.posed = true; a.pose(); }
       }
       if (a.selfWalk && a.FP) { a.holder.position.set(a.P.x, a.holder.position.y, a.P.z); if (a.branch) a.branch.position.set(a.P.x, a.branch.position.y, a.P.z); }   // เสือ/ชะนีเดินเองในตัว holder ไม่ผ่านโค้ดเดินเข้า → ตามตำแหน่งแถวเอง
       if (a.shadow) a.shadow.position.set(a.holder.position.x, 0.01, a.holder.position.z);
-      a.update(dt, t);
-      if (a.posed || (a.selfWalk && t > a.t0 + 1.0)) { dance(a, bt); if (a.choreo) a.choreo(bt, t, dt, newBeat); }      // ถึงที่แล้ว → เต้นตามเพลง + ท่าประจำตัว
+      a.update(dt * (a.rv || 1), t);
+      if (a.posed || (a.selfWalk && t > a.t0 + 1.0)) { const b2 = a._bt || (a._bt = {}); Object.assign(b2, bt); b2.phase = (bt.phase + (a.rp || 0) + 1) % 1; dance(a, b2); if (a.choreo) a.choreo(bt, t, dt, newBeat); }      // ถึงที่แล้ว → เต้นตามเพลง + ท่าประจำตัว
     }
     labelAt(a, t);
   }
@@ -512,11 +531,11 @@ function loop(now) {
     const k = clamp((t - c.t0) / 1.4, 0, 1);
     if (t >= c.t0 && !c.started) { c.started = true; c.holder.visible = true; snd.voice('elephant'); }
     if (c.started) {
-      const e = sm(k), from = c.P.clone().add(new THREE.Vector3(c.side * 2.4, 0, 0)); c.holder.position.lerpVectors(from, c.P, e); c.holder.position.y = Math.abs(Math.sin(k * 10)) * 0.03 * (1 - e);
+      const e = ease(k), from = c.P.clone().add(new THREE.Vector3(c.side * 2.4, 0, 0)); c.holder.position.lerpVectors(from, c.P, e); c.holder.position.y = Math.abs(Math.sin(k * 10)) * 0.03 * Math.max(0, 1 - e);
       c.setHeading(k < 1 ? (c.side < 0 ? Math.PI / 2 : -Math.PI / 2) : (c.side < 0 ? 0.9 : -0.9));
       if (t > TL.animals + 2 && !c.posed) { c.posed = true; c.pose(); }
       if (t > TL.calves - 0.2 && c.ele.mode === 'water') c.ele.setMode('manual');
-      c.update(dt);
+      c.update(dt * (c.rv || 1));
       if (k >= 1) { dance(c, bt); if (c.choreo) c.choreo(bt, t, dt, newBeat); }
       if (t >= TL.formation + 0.2) { const fk = 1 - sm((t - TL.formation - 0.2) / 0.6); c.holder.scale.multiplyScalar(fk); if (fk <= 0.01) c.holder.visible = false; }     // ลูกช้างลาออกจากเวที เปิดที่ให้แถวปิดท้าย
     }
@@ -537,9 +556,22 @@ function loop(now) {
   const cd = q('.fsCount');
   if (t >= TL.count && t < TL.shoot) { const n = 3 - Math.floor((t - TL.count) / ((TL.shoot - TL.count) / 3)); if (cd.textContent !== String(n)) { cd.textContent = String(n); cd.classList.remove('tick'); void cd.offsetWidth; cd.classList.add('tick'); } cd.hidden = false; }
   else cd.hidden = true;
+  if (t >= TL.shoot - 1.1 && !S.photoM) photoMoment(t);
   if (t >= TL.shoot && !S.shot) { S.shot = true; shoot(); }
   S.renderer.render(S.scene, S.camera);
   if (t >= TL.end && !S.ending && !S.shooting) endShow(false);
+}
+
+// ---------- ช่วงถ่ายรูป (photoMoment) ----------
+// ก่อนชัตเตอร์ ~1.1 วินาที: สัตว์ไล่หันหน้ามองกล้องทีละตัว (ห่างกันตัวละ 120 มิลลิวินาที) ค้างไว้ 1.5 วินาที — หันจากแนวแถวเดิม (~29°) เข้าหากล้อง ไม่เกิน 35°
+function photoMoment(t) {
+  S.photoM = true; snd.pop();
+  S.actors.forEach((a, i) => { a.lookT = t + i * 0.12; });
+}
+function photoLook(a, t) {
+  if (a.lookT == null) return 0;
+  const u = t - a.lookT;
+  return sm(u / 0.35) * (1 - sm((u - 1.5) / 0.35));
 }
 
 // ---------- ถ่ายรูปหมู่ ----------

@@ -29,11 +29,13 @@ export function unlock() {
   } catch { ctx = null; }
   return !!ctx;
 }
+// ชื่อเสียงของโชว์ → ไฟล์จริงใน public/sounds (ถ้าไม่มีไฟล์ ใช้เสียงสังเคราะห์ด้านล่างแทน)
+const ALIAS = { elephant: 'elephant_voice', gaur: 'gaur_voice', deer: 'deer_voice', tiger: 'tiger_voice', hornbill: 'hornbill_call', macaque: 'macaque_voice', takong: 'takong_voice', gibbon: 'gibbon_voice' };
 async function fileFor(name) {
   if (name in buffers) return buffers[name];
   buffers[name] = null;
   try {
-    const r = await fetch(`${BASE}sounds/${name}.mp3`); if (!r.ok) return null;
+    const r = await fetch(`${BASE}sounds/${ALIAS[name] || name}.mp3`); if (!r.ok) return null;
     const ct = r.headers.get('content-type') || ''; if (ct.includes('text/html')) return null;        // เซิร์ฟเวอร์ตอบหน้าเว็บแทนไฟล์
     buffers[name] = await ctx.decodeAudioData(await r.arrayBuffer());
   } catch { buffers[name] = null; }
@@ -86,6 +88,7 @@ export function shutter() {
   if (buffers.shutter && playFile('shutter', 1)) return;
   noise(0.09, 'bandpass', 1800, 1400, 0.9, 0.8); tone('sine', 900, 260, 0.09, 0.25);
 }
+export function splash() { if (ctx) { noise(0.35, 'bandpass', 1800, 600, 0.35, 0.8); tone('sine', 520, 220, 0.18, 0.06); } }       // เสียงน้ำพ่นของช้าง
 export function pop() { if (ctx) tone('sine', 700, 1100, 0.08, 0.1); }                                 // เสียงบอลลูนคำพูด
 
 // ---------- เพลง + นาฬิกาจังหวะ ----------

@@ -364,7 +364,7 @@ function loop() {
   if (paused) return;                      // ช่องแคบ: หยุดเรนเดอร์ทั้งหมด (ประหยัดแบตด้วย)
   frames++;
   updateCamera();
-  const now = clock.getElapsedTime(), dt = Math.min(now - lastT, 0.1);
+  const now = clock.getElapsedTime(), dt = Math.min(now - lastT, 1 / 30);   // ก้าวเวลาต่อเฟรมไม่เกิน 1/30 วินาที
   lastT = now;
   animateBird(now);
   updateFlight(now, dt);

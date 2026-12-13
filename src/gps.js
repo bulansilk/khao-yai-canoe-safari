@@ -3,7 +3,7 @@
 import { configCheckpoints } from './config.js';
 import { feature } from './features.js';
 const TEST_KEY = 'kyc_test_point';
-const EXIT_MARGIN = 10; // ต้องออกนอกวงเกิน radius+10 ม. ถึงจะแจ้งใหม่ได้ (กัน GPS กระเพื่อม)
+const EXIT_MARGIN = 20; // ต้องออกนอกวงเกิน radius+10 ม. ถึงจะแจ้งใหม่ได้ (กัน GPS กระเพื่อม)
 
 // เปิดลิงก์ ?test=lat,lng ครั้งเดียว -> เก็บในมือถือ แล้วลบออกจาก URL (พิกัดส่วนตัวไม่ขึ้น GitHub)
 export function readTestPointFromUrl() {
@@ -141,13 +141,16 @@ export function startGps(checkpoints, { onStatus, onEnter, onApproach, onExit })
   onStatus({ state: 'waiting' });
   const inside = new Set();
   const approached = new Set();
-  let last = null;                                  // fix ก่อนหน้า ไว้คำนวณความเร็วเอง เมื่อเครื่องไม่ส่ง coords.speed
+  let last = null; const recent = [];                                  // fix ก่อนหน้า ไว้คำนวณความเร็วเอง เมื่อเครื่องไม่ส่ง coords.speed
   return navigator.geolocation.watchPosition(
     (pos) => {
-      const me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      const raw = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       let speed = Number.isFinite(pos.coords.speed) ? pos.coords.speed : null;       // เมตร/วินาที
-      if (speed == null && last) { const dt = (pos.timestamp - last.t) / 1000; if (dt >= 1) speed = distanceM(last, me) / dt; }
-      last = { lat: me.lat, lng: me.lng, t: pos.timestamp };
+      if (speed == null && last) { const dt = (pos.timestamp - last.t) / 1000; if (dt >= 1) speed = distanceM(last, raw) / dt; }      // ความเร็วคิดจากพิกัดดิบ (ตอบสนองเร็ว)
+      last = { lat: raw.lat, lng: raw.lng, t: pos.timestamp };
+      // ตัวกรองตำแหน่ง: ค่าเฉลี่ยเคลื่อนที่ 5 ค่าล่าสุด กันตำแหน่งกระโดดจากสัญญาณ GPS ไม่นิ่ง (สัตว์โผล่-หายสลับกัน) · ออกจากจุดต้องห่างเกินรัศมี + 20 ม. (hysteresis)
+      recent.push(raw); if (recent.length > 5) recent.shift();
+      const me = { lat: recent.reduce((a, p) => a + p.lat, 0) / recent.length, lng: recent.reduce((a, p) => a + p.lng, 0) / recent.length };
       let nearest = null, best = Infinity; const dists = {};
       for (const c of checkpoints) {
         const d = distanceM(me, c); dists[c.id] = d;
