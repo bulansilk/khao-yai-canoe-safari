@@ -3,3 +3,4 @@ dist
 assets/animals/original-2048/
 .certs/
 assets/ui/powercard/img/*.png
+assets/sign_ar_lock/print/*.png

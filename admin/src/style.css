@@ -27,3 +27,5 @@ button.danger { background:#4a1f1b; border-color:#7a2f28 } button:disabled { opa
 .top { flex-wrap: wrap; gap: 8px 14px } .top nav { flex-wrap: wrap; gap: 4px } .top nav button { padding: 5px 9px; font-size: 13px }
 .cp { grid-template-columns: 340px 1fr 400px } .form { overflow-x: hidden } .form > * { min-width: 0 } .form details .form { padding: 8px 0 0 }
 @media (max-width: 1100px) { .cp { grid-template-columns: 300px 1fr 360px } }
+
+[hidden] { display: none !important; }   /* .two เป็น grid จะทับ hidden */

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>ทดสอบล็อกพิกัดด้วยป้าย (AR)</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/kanit@5/600.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/kanit@5/800.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#14231a;color:#f3ead4;font-family:Kanit,system-ui,sans-serif;overflow:hidden}
+#ar{position:fixed;inset:0;overflow:hidden;background:#000}
+#ar video{position:absolute}
+#ar canvas{position:absolute;left:0;top:0}
+#intro{position:fixed;inset:0;overflow:auto;padding:22px 18px 40px;background:radial-gradient(circle at 50% 0,#2b4a33,#14231a 70%);z-index:5}
+#intro h1{font-size:22px;margin:0 0 6px;font-weight:800}
+#intro p{font-size:15px;line-height:1.6;color:#cfd9c0;margin:6px 0}
+.go{display:block;width:100%;margin:16px 0;border:0;border-radius:16px;padding:16px;font:inherit;font-weight:800;font-size:19px;background:linear-gradient(#ffb941,#f08a1d);color:#2a1700;box-shadow:0 5px 0 #8a4a08}
+.signs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.signs a{display:block;border-radius:8px;overflow:hidden;box-shadow:0 3px 8px #0008}
+.signs img{width:100%;display:block}
+.hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 12px 8px;display:flex;justify-content:space-between;gap:8px;z-index:3;pointer-events:none}
+.pill{background:rgba(10,20,12,.72);border-radius:99px;padding:6px 14px;font-size:14px;font-weight:600;pointer-events:auto;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.pill.ok{background:rgba(70,160,60,.9);color:#fff}
+#scan{position:fixed;left:50%;top:50%;width:62vw;max-width:320px;aspect-ratio:1/1.41;translate:-50% -50%;border:3px dashed rgba(255,255,255,.7);border-radius:18px;z-index:2;pointer-events:none;display:grid;place-items:center;text-align:center;font-size:15px;font-weight:600;text-shadow:0 1px 3px #000}
+#panel{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:3;background:rgba(10,20,12,.78);border-radius:18px;padding:10px 12px;font-size:13px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#panel summary{font-weight:800;font-size:14px;cursor:pointer}
+#panel label{display:grid;grid-template-columns:110px 1fr 44px;align-items:center;gap:8px;margin-top:6px}
+#panel input[type=range]{width:100%}
+#panel .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+#panel button{border:0;border-radius:10px;padding:7px 10px;font:inherit;font-weight:600;background:#33503b;color:#f3ead4}
+#err{display:none;color:#ffb4a8;font-weight:600}
+</style>
+</head>
+<body>
+<div id="ar"></div>
+<div id="intro">
+  <h1>ทดสอบล็อกพิกัดด้วยป้าย (AR)</h1>
+  <p>เปิดหน้านี้ใน Safari บน iPhone แล้วเปิดภาพป้ายบนจอคอมหรือพิมพ์ออกมา จากนั้นส่องกล้องไปที่ป้าย สัตว์ประจำจุดจะยืนอยู่หน้าป้ายตรงตำแหน่งเดิมเสมอ ลองขยับมือถือ เดินเข้าใกล้ หรือถอยห่าง เพื่อดูว่าสัตว์นิ่งแค่ไหน</p>
+  <p>ภาพของกล้องประมวลผลในเครื่องเท่านั้น ไม่ถูกส่งไปที่ไหน</p>
+  <button class="go" id="start">📷 เริ่มส่องป้าย</button>
+  <p id="err"></p>
+  <p><b>ป้ายทดสอบ (แตะเพื่อเปิดภาพใหญ่บนจออีกเครื่อง):</b></p>
+  <div class="signs" id="signs"></div>
+</div>
+<div class="hud" id="hud" style="display:none"><span class="pill" id="st">กำลังเปิดกล้อง…</span><span class="pill" id="jit">ความนิ่ง: -</span></div>
+<div id="scan" style="display:none">ส่องให้ป้ายอยู่ในกรอบ</div>
+<details id="panel" style="display:none"><summary>⚙️ ปรับความนิ่ง / ตำแหน่งสัตว์</summary>
+  <label>ความนุ่มนวล<input type="range" id="cf" min="0.0001" max="0.01" step="0.0001" value="0.001"><span id="cfv"></span></label>
+  <label>ตามทันเวลาขยับ<input type="range" id="beta" min="0" max="5000" step="50" value="1000"><span id="betav"></span></label>
+  <label>ค้างภาพเมื่อหลุด<input type="range" id="hold" min="0" max="3" step="0.1" value="1.2"><span id="holdv"></span></label>
+  <label>ซ้าย-ขวา<input type="range" id="ox" min="-1.5" max="1.5" step="0.05" value="0.75"><span id="oxv"></span></label>
+  <label>ยื่นออกจากป้าย<input type="range" id="oz" min="0" max="1.5" step="0.05" value="0.35"><span id="ozv"></span></label>
+  <label>ขนาดสัตว์<input type="range" id="sc" min="0.3" max="2.5" step="0.05" value="0.9"><span id="scv"></span></label>
+  <div class="row"><button id="reset">ค่าเริ่มต้น</button><button id="back">กลับหน้าแรก</button></div>
+</details>
+
+<script type="module">
+import * as THREE from 'three';
+const MINDAR_URL = 'https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image.prod.js';
+const animals = await (await fetch('animals.json')).json();
+const signs = document.getElementById('signs');
+animals.forEach((a) => { const l = document.createElement('a'); l.href = `targets/${a.sign}`; l.target = '_blank'; l.innerHTML = `<img src="targets/${a.sign}" alt="ป้ายจุดที่ ${a.no}">`; signs.append(l); });
+
+const $ = (id) => document.getElementById(id);
+const P = { cf: 0.001, beta: 1000, hold: 1.2, ox: 0.75, oz: 0.35, sc: 0.9 };
+const DEF = { ...P };
+function bindSliders() {
+  for (const k of Object.keys(P)) {
+    const el = $(k), out = $(k + 'v');
+    const show = () => (out.textContent = (+el.value).toFixed(k === 'cf' ? 4 : k === 'beta' ? 0 : 2));
+    el.value = P[k]; show();
+    el.oninput = () => { P[k] = +el.value; show(); if (k === 'cf' || k === 'beta') applyFilter(); };
+  }
+}
+$('reset').onclick = () => { Object.assign(P, DEF); bindSliders(); applyFilter(); };
+$('back').onclick = () => location.reload();
+
+let controller, video, renderer, scene, camera, anchors = [], ready = false;
+function applyFilter() {
+  // the One-Euro filter values are read from these fields every frame
+  if (!controller) return;
+  for (const f of controller.trackingStates || []) if (f.filter) { f.filter.minCutOff = P.cf; f.filter.beta = P.beta; }
+  controller.filterMinCF = P.cf; controller.filterBeta = P.beta;
+}
+
+function makeAnimal(a) {
+  const tex = new THREE.TextureLoader().load(a.img); tex.colorSpace = THREE.SRGBColorSpace;
+  const g = new THREE.Group();
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, side: THREE.DoubleSide }));
+  const img = new Image(); img.onload = () => { const r = img.naturalWidth / img.naturalHeight; card.scale.set(r, 1, 1); }; img.src = a.img;
+  card.position.y = 0.5; g.add(card);
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(0.5, 32), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 }));
+  sh.rotation.x = -Math.PI / 2; sh.scale.set(0.8, 0.35, 1); sh.position.y = 0.002; g.add(sh);
+  // sparkles
+  const sp = new THREE.Group(); for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xfff3a0 : 0xffffff, transparent: true })); m.userData = { a: Math.random() * 6.28, r: 0.35 + Math.random() * 0.3, y: Math.random() * 1.1, s: 0.6 + Math.random() }; sp.add(m); }
+  g.add(sp); g.userData = { card, sp };
+  return g;
+}
+
+async function start() {
+  $('start').disabled = true; $('start').textContent = 'กำลังโหลด…';
+  try {
+    video = document.createElement('video'); video.setAttribute('playsinline', ''); video.setAttribute('muted', ''); video.setAttribute('autoplay', ''); video.muted = true;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } });
+    video.srcObject = stream; await video.play();
+    await new Promise((r) => (video.videoWidth ? r() : video.addEventListener('loadedmetadata', r, { once: true })));
+  } catch (e) { fail('เปิดกล้องไม่ได้: กรุณาอนุญาตการใช้กล้องใน Safari แล้วลองใหม่'); return; }
+  video.setAttribute('width', video.videoWidth); video.setAttribute('height', video.videoHeight); // MindAR reads these
+  $('ar').appendChild(video);
+  const { Controller, Compiler } = await import(MINDAR_URL);
+  const targetsUrl = await getTargets(Compiler);
+  renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true }); renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.outputColorSpace = THREE.SRGBColorSpace;
+  $('ar').appendChild(renderer.domElement);
+  scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera();
+  controller = new Controller({ inputWidth: video.videoWidth, inputHeight: video.videoHeight, filterMinCF: P.cf, filterBeta: P.beta, warmupTolerance: 3, missTolerance: 6, maxTrack: 1,
+    onUpdate: (d) => { if (d.type === 'updateMatrix') onMatrix(d.targetIndex, d.worldMatrix); else if (d.type === 'processDone') window.__frames = (window.__frames || 0) + 1; } });
+  const { dimensions } = await controller.addImageTargets(targetsUrl);
+  anchors = dimensions.map(([w, h], i) => {
+    const group = new THREE.Group(); group.matrixAutoUpdate = false; group.visible = false; scene.add(group);
+    // post matrix: put origin at the sign centre, 1 unit = sign width
+    const post = new THREE.Matrix4().compose(new THREE.Vector3(w / 2, w / 2 + (h - w) / 2, 0), new THREE.Quaternion(), new THREE.Vector3(w, w, w));
+    const content = new THREE.Group(); group.add(content);
+    const animal = makeAnimal(animals[i]); content.add(animal);
+    return { group, post, content, animal, w, h: h / w, lastSeen: -1e9, found: false, hist: [], fade: 0, foundAt: 0 };
+  });
+  resize(); addEventListener('resize', resize);
+  await controller.dummyRun(video);
+  controller.processVideo(video);
+  bindSliders();
+  $('intro').style.display = 'none'; $('hud').style.display = ''; $('scan').style.display = ''; $('panel').style.display = '';
+  $('st').textContent = 'กำลังหาป้าย…'; ready = true;
+  renderer.setAnimationLoop(loop);
+}
+// targets.mind if present; otherwise compile the sign images once in this browser and keep the result
+async function getTargets(Compiler) {
+  try { const r = await fetch('targets.bin', { method: 'HEAD' }); if (r.ok) return 'targets.bin'; } catch (e) {}
+  const KEY = 'kycs-targets-v1';
+  const db = await new Promise((res) => { const q = indexedDB.open('kycs', 1); q.onupgradeneeded = () => q.result.createObjectStore('f'); q.onsuccess = () => res(q.result); q.onerror = () => res(null); });
+  const get = () => new Promise((res) => { if (!db) return res(null); const q = db.transaction('f').objectStore('f').get(KEY); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); });
+  let buf = await get();
+  if (!buf) {
+    $('start').textContent = 'กำลังเตรียมป้าย (ครั้งแรกครั้งเดียว)…';
+    const imgs = await Promise.all(animals.map((a) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = 'targets/' + a.sign; })));
+    const c = new Compiler();
+    await c.compileImageTargets(imgs, (p) => { $('start').textContent = `กำลังเตรียมป้าย ${Math.round(p)}%`; });
+    buf = await c.exportData();
+    if (db) db.transaction('f', 'readwrite').objectStore('f').put(buf, KEY);
+  }
+  return URL.createObjectURL(new Blob([buf]));
+}
+function fail(msg) { $('err').style.display = 'block'; $('err').textContent = msg; $('start').disabled = false; $('start').textContent = '📷 ลองอีกครั้ง'; }
+$('start').onclick = start;
+
+const tmp = new THREE.Matrix4();
+function onMatrix(i, wm) {
+  const a = anchors[i]; if (!a) return;
+  if (wm) {
+    tmp.fromArray(wm).multiply(a.post); a.group.matrix.copy(tmp);
+    a.lastSeen = performance.now();
+    if (!a.found) { a.found = true; a.foundAt = performance.now(); a.hist = []; }
+    // jitter: track the sign centre in sign-widths
+    const p = new THREE.Vector3().setFromMatrixPosition(tmp); a.hist.push(p); if (a.hist.length > 30) a.hist.shift();
+  }
+}
+function resize() {
+  if (!video || !controller) return;
+  const W = innerWidth, H = innerHeight, vr = video.videoWidth / video.videoHeight;
+  let vw, vh; if (vr > W / H) { vh = H; vw = vh * vr; } else { vw = W; vh = vw / vr; }
+  Object.assign(video.style, { width: vw + 'px', height: vh + 'px', left: -(vw - W) / 2 + 'px', top: -(vh - H) / 2 + 'px' });
+  const proj = controller.getProjectionMatrix();
+  const fov = 2 * Math.atan(1 / proj[5] * (H / vh)) * 180 / Math.PI;
+  camera.fov = fov; camera.near = proj[14] / (proj[10] - 1); camera.far = proj[14] / (proj[10] + 1); camera.aspect = W / H; camera.updateProjectionMatrix();
+  renderer.setSize(W, H);
+}
+let last = performance.now();
+function loop() {
+  const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
+  let shown = null;
+  for (const [i, a] of anchors.entries()) {
+    const since = (now - a.lastSeen) / 1000, tracking = since < 0.12;
+    if (!tracking && a.found && since > P.hold) a.found = false;
+    const vis = a.found; a.fade += ((vis ? 1 : 0) - a.fade) * Math.min(1, dt * 8);
+    a.group.visible = a.fade > 0.02;
+    if (!a.group.visible) continue; shown = shown ?? i;
+    // place the animal: standing in front of the sign, beside it, bottom at the sign's lower edge
+    a.content.position.set(P.ox, -a.h / 2 + 0.05, P.oz);
+    const pop = Math.min(1, (now - a.foundAt) / 450), k = pop < 1 ? 1 + 0.25 * Math.sin(pop * Math.PI) : 1;
+    const s = P.sc * k * (0.4 + 0.6 * Math.min(1, pop * 2));
+    a.animal.scale.setScalar(s);
+    // gentle idle bob + face the camera (billboard around the vertical axis of the sign)
+    const card = a.animal.userData.card; card.position.y = 0.5 + Math.sin(t * 2.2) * 0.015;
+    card.material.opacity = a.fade; card.material.transparent = true;
+    a.group.updateMatrixWorld(true);
+    const camLocal = a.content.worldToLocal(camera.position.clone()); card.rotation.y = Math.atan2(camLocal.x, camLocal.z) * 0.6;
+    a.animal.userData.sp.children.forEach((m) => { const u = m.userData; const tt = t * u.s + u.a; m.position.set(Math.cos(tt) * u.r, (u.y + t * 0.25 * u.s) % 1.2, Math.sin(tt) * u.r * 0.5); m.material.opacity = a.fade * (0.4 + 0.6 * Math.abs(Math.sin(tt * 2))); });
+  }
+  const st = $('st'), jit = $('jit'), scan = $('scan');
+  if (shown !== null) {
+    const a = anchors[shown], an = animals[shown], tracking = (now - a.lastSeen) < 120;
+    st.textContent = tracking ? `✓ ล็อกแล้ว · จุดที่ ${an.no} ${an.name}` : `ค้างภาพไว้ · จุดที่ ${an.no}`; st.className = 'pill' + (tracking ? ' ok' : '');
+    if (a.hist.length > 10) { const m = a.hist.reduce((s, p) => s.add(p), new THREE.Vector3()).multiplyScalar(1 / a.hist.length); const sd = Math.sqrt(a.hist.reduce((s, p) => s + p.distanceToSquared(m), 0) / a.hist.length);
+      const cm = sd / a.w * 21; // A4 sign = 21 cm wide (scale cm for a printed A4; on a screen it is relative)
+      jit.textContent = `ถือนิ่งๆ: สั่น ±${cm.toFixed(1)} ซม.`; }
+    scan.style.display = 'none';
+  } else { st.textContent = 'กำลังหาป้าย…'; st.className = 'pill'; jit.textContent = 'ความนิ่ง: -'; scan.style.display = ''; }
+  renderer.render(scene, camera);
+}
+</script>
+</body>
+</html>

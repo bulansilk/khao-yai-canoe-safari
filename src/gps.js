@@ -65,7 +65,7 @@ export async function loadCheckpoints(baseUrl) {
 export function dropOverlapping(list) {
   const zones = list.filter((c) => c.type === 'strait');
   return list.filter((c) => {
-    if (c.type === 'strait' || !(c.animal || c.scene)) return true;
+    if (c.type === 'strait' || !(c.animal || c.scene || c.sign)) return true;
     const bad = zones.find((z) => distanceM(c, z) < (c.radius || 30) + (z.radius || 40));
     if (bad) console.warn(`[checkpoints] ตัดจุด "${c.name}" ออก: วงถ่ายภาพทับเขตช่องแคบ "${bad.name}" (ต้องอยู่ก่อนถึงช่องแคบ)`);
     return !bad;
@@ -155,7 +155,7 @@ export function startGps(checkpoints, { onStatus, onEnter, onApproach, onExit })
       for (const c of checkpoints) {
         const d = distanceM(me, c); dists[c.id] = d;
         if (d < best) { best = d; nearest = c; }
-        const r = c.radius || 30;
+        const r = c.radius || (c.sign ? 25 : 30);      // จุดล็อกด้วยป้ายใช้รัศมี 25 ม.
         const ar = c.approachRadius || 120; // ระยะ "ใกล้ถึงแล้ว"
         if (!approached.has(c.id) && d <= ar) { approached.add(c.id); if (d > r && onApproach) onApproach(c); }
         else if (approached.has(c.id) && d > ar + 20) approached.delete(c.id);

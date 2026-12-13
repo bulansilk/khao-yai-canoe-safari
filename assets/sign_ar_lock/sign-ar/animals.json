@@ -1,0 +1,58 @@
+[
+ {
+  "no": 1,
+  "id": "elephant",
+  "name": "ช้างป่า",
+  "img": "img/elephant.webp",
+  "sign": "sign_01_elephant.jpg"
+ },
+ {
+  "no": 2,
+  "id": "gaur",
+  "name": "กระทิง",
+  "img": "img/gaur.webp",
+  "sign": "sign_02_gaur.jpg"
+ },
+ {
+  "no": 3,
+  "id": "tiger",
+  "name": "เสือโคร่ง",
+  "img": "img/tiger.webp",
+  "sign": "sign_03_tiger.jpg"
+ },
+ {
+  "no": 4,
+  "id": "hornbill",
+  "name": "นกกก",
+  "img": "img/hornbill.webp",
+  "sign": "sign_04_hornbill.jpg"
+ },
+ {
+  "no": 5,
+  "id": "deer",
+  "name": "กวางม้า",
+  "img": "img/deer.webp",
+  "sign": "sign_05_deer.jpg"
+ },
+ {
+  "no": 6,
+  "id": "macaque",
+  "name": "ลิงกัง",
+  "img": "img/macaque.webp",
+  "sign": "sign_06_macaque.jpg"
+ },
+ {
+  "no": 7,
+  "id": "takong",
+  "name": "ตะกอง",
+  "img": "img/takong.webp",
+  "sign": "sign_07_takong.jpg"
+ },
+ {
+  "no": 8,
+  "id": "gibbon",
+  "name": "ชะนี",
+  "img": "img/gibbon.webp",
+  "sign": "sign_08_gibbon.jpg"
+ }
+]

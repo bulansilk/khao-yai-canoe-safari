@@ -6,10 +6,11 @@ import { h, toast, put } from './dom.js';
 const SCENE_LABEL = { elephant_banana: 'ช้างกินกล้วยป่า', elephant_play: 'ช้างเล่นน้ำ', takong_log: 'ตะกองบนขอนไม้', tiger_secret: 'เสือโคร่ง (จุดลับ)', macaque_family: 'ลิงกังหาเหา', gibbon_secret: 'ชะนีห้อยโหน', pier_finish: 'จุดสิ้นสุด (โชว์ AR)' };
 const ANIMAL_LABEL = { gaur: 'กระทิง', deer: 'กวางม้า', hornbill: 'นกกก', macaque: 'ลิงกัง', tiger: 'เสือโคร่ง', gibbon: 'ชะนี', takong: 'ตะกอง', elephant: 'ช้าง', elephant_calf: 'ลูกช้าง', wild_banana: 'กล้วยป่า' };
 const TYPE_LABEL = { '': 'จุดปกติ', strait: 'เขตช่องแคบ (ปิดกล้อง)', finale: 'ท่าปลายทาง (โชว์อำลา)' };
+const SIGN_RADIUS = 25;                 // จุดที่ล็อกด้วยป้าย: ใกล้ในระยะนี้จึงเปิดกล้องหาป้าย
 const DEFAULT_VIEW = [14.43, 101.37];
 
 export async function checkpointsPage(root, ctx) {
-  let list = [], zones = [], meta = { scenes: [], animals: [] }, sel = null, pickMode = false, isNew = false;
+  let list = [], zones = [], meta = { scenes: [], animals: [], signs: [] }, sel = null, pickMode = false, isNew = false;
   const listEl = h('div', { class: 'list' }), mapEl = h('div', { id: 'map' }), formEl = h('div', { class: 'form' });
   root.replaceChildren(h('div', { class: 'cp' }, listEl, mapEl, formEl));
 
@@ -31,7 +32,7 @@ export async function checkpointsPage(root, ctx) {
       h('div', { style: 'display:flex;gap:6px;margin-bottom:8px' }, h('button', { class: 'pri', onclick: () => { isNew = true; sel = null; renderForm(); renderMap(); } }, '+ เพิ่มจุด'), h('span', { class: 'hint', style: 'align-self:center' }, 'ลำดับ = ลำดับในรายการ')),
       ...list.map((c, i) => h('div', { class: 'row' + (c.id === sel ? ' sel' : '') + (c.enabled ? '' : ' off'), onclick: () => { sel = c.id; isNew = false; render(); if (located(c)) map.panTo([c.lat, c.lng]); } },
         h('span', { class: 'no' }, i + 1),
-        h('div', { class: 'nm' }, c.name, h('small', null, SCENE_LABEL[c.scene] || ANIMAL_LABEL[c.animal] || TYPE_LABEL[c.type || ''] || c.id)),
+        h('div', { class: 'nm' }, c.name, h('small', null, (c.sign ? 'ป้าย: ' + (ANIMAL_LABEL[c.sign.id] || c.sign.id) : null) || SCENE_LABEL[c.scene] || ANIMAL_LABEL[c.animal] || TYPE_LABEL[c.type || ''] || c.id)),
         located(c) ? h('span', { class: 'badge ok' }, 'มีพิกัด') : h('span', { class: 'badge' }, 'ไม่มีพิกัด'),
         h('button', { title: 'เลื่อนขึ้น', disabled: i === 0, onclick: (e) => { e.stopPropagation(); move(i, -1); } }, '↑'),
         h('button', { title: 'เลื่อนลง', disabled: i === list.length - 1, onclick: (e) => { e.stopPropagation(); move(i, 1); } }, '↓'))));
@@ -91,6 +92,9 @@ export async function checkpointsPage(root, ctx) {
       hFrom: h('input', { type: 'number', min: 0, max: 24, value: c.hours ? c.hours[0] : '' }), hTo: h('input', { type: 'number', min: 0, max: 24, value: c.hours ? c.hours[1] : '' }),
       chance: h('input', { type: 'number', step: '0.05', min: 0, max: 1, value: num(c.chance) }),
       fleeRadius: h('input', { type: 'number', min: 0, value: num(c.fleeRadius) }),
+      sign: h('select', null, opt('', '— ไม่ใช้ป้าย —', c.sign?.id || ''), (meta.signs || []).map((s, i) => opt(s, `ป้าย ${i + 1}: ${ANIMAL_LABEL[s] || s}`, c.sign?.id))),
+      ox: h('input', { type: 'number', step: '0.05', min: -10, max: 10, value: c.sign?.ox ?? 0.75 }), oz: h('input', { type: 'number', step: '0.05', min: -10, max: 10, value: c.sign?.oz ?? 0.35 }),
+      sc: h('input', { type: 'number', step: '0.1', min: 0.1, max: 10, value: c.sign?.sc ?? 1 }),
       zone: h('select', null, h('option', { value: '' }, '— ไม่อยู่ในโซน —'), zones.map((z) => opt(z.id, z.name + (z.status === 'open' ? '' : ' [' + z.status + ']'), c.zone_id))),
       enabled: h('input', { type: 'checkbox', checked: c.enabled !== false }),
     };
@@ -99,6 +103,11 @@ export async function checkpointsPage(root, ctx) {
     setPick(false);
     for (const k of ['lat', 'lng', 'radius', 'approachRadius']) F[k].addEventListener('input', preview);
     const tip = h('div', { class: 'hint' }, 'วงเขียว = ระยะ "ถึงจุด" (radius) · วงเหลือง = ระยะ "เตือนใกล้ถึง" (approachRadius)');
+    const signBox = h('div', { class: 'two' }, lab('ซ้าย(-) / ขวา(+)', F.ox), lab('ยื่นออกจากป้าย', F.oz), lab('ตัวคูณขนาด (1 = ขนาดจริง)', F.sc));
+    const signTip = h('div', { class: 'hint' }, `หน่วยระยะ = ความกว้างป้าย A4 (0.21 ม.) เช่น 4.3 = 0.9 ม. · ใช้ป้ายแล้วจุดนี้จะไม่ใช้ฉาก/สัตว์ด้านบน · แนะนำ radius ${SIGN_RADIUS} ม.`);
+    const showSign = () => { signBox.hidden = signTip.hidden = !F.sign.value; };
+    F.sign.addEventListener('change', () => { showSign(); if (F.sign.value && F.radius.value === '30') { F.radius.value = SIGN_RADIUS; preview(); } });
+    showSign();
     put(formEl, 
       h('h3', { style: 'margin:0' }, isNew ? 'จุดใหม่' : c.name),
       isNew ? lab('id', F.id) : null, lab('ชื่อจุด', F.name),
@@ -106,6 +115,7 @@ export async function checkpointsPage(root, ctx) {
       h('div', { class: 'two' }, lab('radius (ม.)', F.radius), lab('เตือนใกล้ถึง (ม.)', F.approachRadius)), tip,
       lab('ข้อความตอนใกล้ถึง', F.approachMessage),
       lab('โซน', F.zone), lab('ฉากที่เปิด (แม่แบบ)', F.scene), lab('สัตว์ (ถ้าไม่ใช้ฉาก)', F.animal), lab('ประเภทจุด', F.type),
+      lab('ล็อกด้วยป้าย (ส่องป้ายแล้วสัตว์ยืนที่เดิม)', F.sign), signBox, signTip,
       h('div', { class: 'two' }, lab('ปรากฏตั้งแต่ชั่วโมง', F.hFrom), lab('ถึงชั่วโมง (ไม่รวม)', F.hTo)),
       h('div', { class: 'two' }, lab('โอกาสปรากฏ 0–1', F.chance), lab('ระยะหนี (ม.) ตะกอง', F.fleeRadius)),
       h('label', { style: 'display:flex;gap:8px;align-items:center' }, F.enabled, 'เปิดใช้จุดนี้'),
@@ -120,6 +130,7 @@ export async function checkpointsPage(root, ctx) {
       name: F.name.value.trim(), lat: numOrU(F.lat), lng: numOrU(F.lng), radius: numOrU(F.radius), approachRadius: numOrU(F.approachRadius),
       approachMessage: F.approachMessage.value.trim() || undefined, scene: F.scene.value || undefined, animal: F.animal.value || undefined, type: F.type.value || undefined,
       hours: F.hFrom.value !== '' && F.hTo.value !== '' ? [Number(F.hFrom.value), Number(F.hTo.value)] : undefined,
+      sign: F.sign.value ? { id: F.sign.value, ox: numOrU(F.ox), oz: numOrU(F.oz), sc: numOrU(F.sc) } : undefined,
       chance: numOrU(F.chance), fleeRadius: numOrU(F.fleeRadius), enabled: F.enabled.checked, zone_id: F.zone.value || null,
     };
     try {

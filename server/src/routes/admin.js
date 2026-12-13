@@ -1,6 +1,6 @@
 const express = require('express'); const pool = require('../db');
 const { requireAdmin, requireOwner, denyViewer } = require('../auth');
-const { buildDraft, checkDraft, checkCheckpoint, SCENES, BUILTIN_ANIMALS, ID_RE } = require('../lib/config');
+const { buildDraft, checkDraft, checkCheckpoint, SCENES, SIGNS, BUILTIN_ANIMALS, ID_RE } = require('../lib/config');
 const r = express.Router();
 r.use(requireAdmin);
 r.use(require('./live'));            // ภาพรวมวัน (ผู้ดูเข้าได้) · เรือ · ผู้ใช้ — แต่ละเส้นทางกันสิทธิ์ของตัวเอง
@@ -12,7 +12,7 @@ const audit = (req, action, target, before, after) =>
   pool.query('INSERT INTO audit_log(admin_id,action,target,before,after) VALUES($1,$2,$3,$4,$5)', [req.admin.adminId, action, target, before == null ? null : JSON.stringify(before), after == null ? null : JSON.stringify(after)]);
 
 // ฟิลด์ของจุดที่แอดมินแก้ได้ (ตัวอื่นที่ส่งมาถูกทิ้ง กันขยะเข้า config สาธารณะ)
-const CP_FIELDS = ['name', 'lat', 'lng', 'radius', 'approachRadius', 'approachMessage', 'scene', 'animal', 'type', 'hours', 'chance', 'fleeRadius'];
+const CP_FIELDS = ['name', 'lat', 'lng', 'radius', 'approachRadius', 'approachMessage', 'scene', 'animal', 'type', 'hours', 'chance', 'fleeRadius', 'sign'];
 function pickCp(body) {
   const d = {};
   for (const k of CP_FIELDS) if (body[k] !== undefined && body[k] !== null && body[k] !== '') d[k] = body[k];
@@ -21,7 +21,7 @@ function pickCp(body) {
 
 r.get('/meta', async (req, res) => {
   const extra = (await pool.query('SELECT animal_id FROM animals')).rows.map((x) => x.animal_id).filter((id) => !BUILTIN_ANIMALS.includes(id));
-  res.json({ scenes: SCENES, animals: [...BUILTIN_ANIMALS, ...extra] });
+  res.json({ scenes: SCENES, signs: SIGNS, animals: [...BUILTIN_ANIMALS, ...extra] });
 });
 
 // ---- จุดพบสัตว์ ----

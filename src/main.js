@@ -20,6 +20,7 @@ import { createTakongScene } from './takongScene.js';
 import { createTigerScene } from './tigerScene.js';
 import { createGibbonScene } from './gibbonScene.js';
 import { createHerdScene } from './herdScene.js';
+import { createSignLock } from './signLock.js';
 import { startFinaleShow, isFinaleRunning } from './finaleShow.js';
 import { initMenu, setMenuVisible } from './menu.js';
 import { openDecorate } from './decorate.js';
@@ -43,6 +44,7 @@ initMenu();
   let released = false, pausedHere = false;
   window.addEventListener('kyc:selfie', async (e) => {
     if (e.detail === 'open') {
+      signLock.stop();                                        // ปล่อยกล้องให้โชว์อำลา/เซลฟี่ → เลิกตรวจป้าย
       const s = video.srcObject; if (s) { s.getTracks().forEach((t) => t.stop()); video.srcObject = null; released = true; }
       if (!paused) { paused = true; pausedHere = true; }                      // พักวงวาดของเกม (ประหยัดเครื่องตอนอยู่หน้าถ่ายรูป/โชว์อำลา)
     } else if (e.detail === 'close') {
@@ -371,6 +373,7 @@ function loop() {
   if (gaurAnim) gaurAnim.update(dt);
   if (gaurMotion && gaurMotionPivot) gaurMotion(gaurMotionPivot, now);
   if (scenes) scenes.update(dt, now);
+  signLock.update(dt, now);
   updateRipples(now);
   updateGaurArrow();
   if (gaurEnterAt >= 0) {                      // โผล่: ขยายจากเท้า 0.8 วินาที (เด้งนิดๆ)
@@ -452,7 +455,7 @@ async function beginGps(audio) {
     },
     onApproach: (c) => handleApproach(c, audio),
     onEnter: (c) => (c.type === 'strait' ? enterStrait(c, audio) : c.type === 'finale' ? window.dispatchEvent(new CustomEvent('kyc:finale')) : handleArrive(c, audio)),
-    onExit: (c) => { if (c.type === 'strait') exitStrait(); else { hideGaur(); if (scenes) scenes.hide(); } },
+    onExit: (c) => { if (c.type === 'strait') exitStrait(); else { hideGaur(); if (scenes) scenes.hide(); signLock.stop(); } },
   });
 }
 arrive.addEventListener('click', () => (arrive.hidden = true));
@@ -547,14 +550,18 @@ function handleArrive(c, audio) {
   // สัตว์ประจำจุด (เช่น กระทิงกินน้ำ) ปรากฏหลังนกลงเกาะ — ถ้านกไม่มีท่าบิน landBird ก็จะเรียกทันที
   hideGaur();   // เคลียร์ของเก่า (และคิวเก่า) ก่อน แล้วค่อยตั้งคิวใหม่ — ห้ามสลับลำดับ ไม่งั้นคิวถูกล้างทิ้ง
   if (scenes) scenes.hide();
-  if (c.scene && scenes.has(c.scene)) {         // จุดที่เป็นฉาก (ช้างกินกล้วย / ช้างเล่นน้ำ)
+  signLock.stop();
+  if (c.sign && c.sign.id) {                    // จุดที่ล็อกด้วยป้าย: เปิดกล้องหาป้าย (แทนฉาก/สัตว์ปกติ) — นกนำทางยังบินมาเกาะตามปกติ
+    pendingScene = null; pendingAnimal = null;
+    signLock.start(c);
+  } else if (c.scene && scenes.has(c.scene)) {         // จุดที่เป็นฉาก (ช้างกินกล้วย / ช้างเล่นน้ำ)
     pendingScene = c.scene;
     scenes.lockPlace(c.scene);                 // ล็อกตำแหน่งตามทิศที่มองตอนถึงจุด (เหมือนที่นกเกาะ)
   } else {
     pendingAnimal = c.animal && ANIMALS[c.animal] && c.animal !== CURRENT_ANIMAL ? c.animal : null;
     if (pendingAnimal) { const sd = ANIMALS[pendingAnimal].styles[style], dd = sd.drink; gaurPlace = computeGaurPlace((dd && dd.dist) || sd.dist || undefined); }
   }
-  startFlight(audio, ['takong_log', 'tiger_secret', 'macaque_family', 'gibbon_secret', 'pier_finish'].includes(c.scene) ? -0.5 : 0);   // จุดตะกอง/เสือ/ลิง: นกเกาะเยื้องขวา (ลบ = ขวา) ไม่บังสิ่งที่ผู้เล่นต้องเล็ง/ถ่าย   // ต้องอยู่หลังตั้งคิวด้านบน
+  startFlight(audio, ['takong_log', 'tiger_secret', 'macaque_family', 'gibbon_secret', 'pier_finish'].includes(c.scene) || c.sign ? -0.5 : 0);   // จุดตะกอง/เสือ/ลิง: นกเกาะเยื้องขวา (ลบ = ขวา) ไม่บังสิ่งที่ผู้เล่นต้องเล็ง/ถ่าย   // ต้องอยู่หลังตั้งคิวด้านบน
 }
 
 // เสียงของสัตว์ตอนปรากฏ (ANIMALS[id].sounds.voice) — ไม่มีไฟล์ก็เงียบ (audio.play จัดการไฟล์หายเอง)
@@ -864,6 +871,8 @@ const sceneCtx = {
 };
 scenes = createHub([createScenes(sceneCtx), createTakongScene(sceneCtx), createTigerScene(sceneCtx), createMacaqueScene(sceneCtx), createGibbonScene(sceneCtx), createHerdScene(sceneCtx)]);
 logPlace.addEventListener('click', () => scenes.tap());
+const signLock = createSignLock({ ...sceneCtx, video });      // จุดที่ตั้ง "ล็อกด้วยป้าย" (แอดมิน)
+window.addEventListener('resize', () => signLock.fit());
 
 function landBird(perch, faceYaw, audio) {
   birdHolder.position.copy(perch);
@@ -978,6 +987,7 @@ function subjectsInView() {
   if (flyGroup.visible) add('hornbill', ndcRect(projBox.setFromObject(flyGroup)), false);
   else if (birdHolder.visible) add('hornbill', ndcRect(projBox.setFromObject(birdHolder)), false);
   if (gaurShown && gaurHolder.visible) add(gaurShown, ndcRect(projBox.setFromObject(gaurHolder)), true);
+  const signSubjects = signLock.subjects(); if (signSubjects) for (const s of signSubjects) add(s.id, ndcRect(s.box), true);
   const herdSubjects = scenes && scenes.shown() ? scenes.subjects() : null;          // ฉากจุดสิ้นสุด: สัตว์หลายตัว แต่ละตัวแตะ/ถ่ายได้
   if (herdSubjects) for (const s of herdSubjects) add(s.id, ndcRect(s.box), true);
   else if (scenes && scenes.shown()) {
@@ -1103,6 +1113,7 @@ if (DEBUG) {
     + '<span class="br"></span><button id="guideSeed">สมุดภาคสนาม: ภาพตัวอย่าง</button><button id="guideClear">ล้างสมุดภาคสนาม</button><button id="giveAll">ได้ไอเทม+แสตมป์ครบ</button><button id="giveNone">ล้างไอเทม+แสตมป์</button>'
     + '<span class="br"></span><button id="simFinale">จำลอง: ฉากโชว์อำลา (เวที)</button><button id="simEnd">จำลอง: จุดสิ้นสุด (AR)</button><button id="simEndGo">จุดสิ้นสุด: เริ่มโชว์</button><button id="simGibbon">จำลอง: ชะนีห้อยโหน</button><button id="simGibbonHang">ชะนี: ข้ามไปห้อย</button>'
     + '<span class="br"></span><button id="progReset">ล้างคะแนน/ภารกิจ/ตรา</button><button id="progTrip">เริ่มทริปใหม่ (สุ่มภารกิจ)</button><button id="progFinish">จำลอง: จบทริป</button>'
+    + '<span class="br"></span><button id="simSignT">จำลอง: ป้ายเสือ</button><button id="simSignK">จำลอง: ป้ายตะกอง</button>'
     + '<span class="br"></span><button id="simTakong">จำลอง: จุดตะกอง</button><button id="simTakongNear">ตะกอง: เข้าใกล้เกิน</button><button id="simStrait">เข้าช่องแคบ</button><button id="simStraitOut">ผ่านช่องแคบ</button>'
     + '<span class="br"></span><button data-p="d-">เกาะ ใกล้</button><button data-p="d+">เกาะ ไกล</button><button data-p="y+">เกาะ สูง</button><button data-p="y-">เกาะ ต่ำ</button>';
   btns.querySelectorAll('button[data-p]').forEach((b) => b.addEventListener('click', () => {
@@ -1140,6 +1151,8 @@ if (DEBUG) {
   $('progFinish').addEventListener('click', () => notify(PG.onFinish()));
   $('giveNone').addEventListener('click', () => { clearAll(); showToast('ล้างไอเทมและแสตมป์แล้ว'); });
   const fakeGibbon = { name: 'ชะนี (จำลอง)', approachMessage: 'ชู่!! ได้ยินเสียงชะนีร้องอยู่บนยอดไม้', scene: 'gibbon_secret' };
+  // จำลองจุดที่ล็อกด้วยป้าย (โหมดทดสอบ): เปิดกล้องหาป้ายทันที
+  for (const [bid, sid] of [['simSignT', 'tiger'], ['simSignK', 'takong']]) { const b = $(bid); if (b) b.addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleArrive({ id: 'test', name: 'ป้าย (จำลอง)', approachMessage: '', sign: { id: sid, ox: 0.75, oz: 0.35, sc: 1 } }, gpsAudio); }); }
   const fakeEnd = { name: 'จุดสิ้นสุด (จำลอง)', approachMessage: 'ใกล้ถึงท่าเรือแล้ว เตรียมดูโชว์อำลานะ', scene: 'pier_finish' };
   $('simEnd').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeEnd, gpsAudio); setTimeout(() => handleArrive(fakeEnd, gpsAudio), 1500); });
   $('simEndGo').addEventListener('click', () => { const e = scenes.impl((i) => i.endBegin); if (e) e.endBegin(); });

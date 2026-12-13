@@ -6,6 +6,8 @@ const ID_RE = /^[a-z0-9_]{1,40}$/;
 const SCENES = ['elephant_banana', 'elephant_play', 'takong_log', 'tiger_secret', 'macaque_family', 'gibbon_secret', 'pier_finish'];
 const BUILTIN_ANIMALS = ['gaur', 'deer', 'hornbill', 'macaque', 'tiger', 'gibbon', 'takong', 'elephant', 'elephant_calf', 'wild_banana'];
 const TYPES = ['strait', 'finale'];
+// ป้ายที่มีใน public/sign-ar/targets.bin (ตรงกับ SIGN_IDS ใน src/signLock.js)
+const SIGNS = ['elephant', 'gaur', 'tiger', 'hornbill', 'deer', 'macaque', 'takong', 'gibbon'];
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 
 function distanceM(a, b) {
@@ -32,6 +34,11 @@ function checkCheckpoint(c, id) {
   if (c.approachMessage != null && (typeof c.approachMessage !== 'string' || c.approachMessage.length > 200)) e.push('approachMessage ยาวเกิน 200 ตัวอักษร');
   if (c.hours != null && !(Array.isArray(c.hours) && c.hours.length === 2 && c.hours.every((h) => Number.isInteger(h) && h >= 0 && h <= 24))) e.push('hours ต้องเป็น [เริ่ม, สิ้นสุด] ชั่วโมง 0–24');
   if (c.chance != null && (!num(c.chance) || c.chance < 0 || c.chance > 1)) e.push('chance ต้อง 0–1');
+  if (c.sign != null) {
+    const s = c.sign, within = (v, a, b) => v == null || (num(v) && v >= a && v <= b);
+    if (typeof s !== 'object' || !SIGNS.includes(s.id)) e.push('ไม่รู้จักป้ายนี้');
+    else if (!within(s.ox, -10, 10) || !within(s.oz, -10, 10) || !within(s.sc, 0.1, 10)) e.push('ตำแหน่งจากป้ายต้อง -10 ถึง 10 และตัวคูณขนาด 0.1–10');
+  }
   return e;
 }
 
@@ -82,7 +89,7 @@ function checkDraft(cfg) {
   const located = (cfg.checkpoints || []).filter((c) => num(c.lat) && num(c.lng));
   for (const z of located.filter((c) => c.type === 'strait')) {
     for (const c of located) {
-      if (c.type === 'strait' || !(c.animal || c.scene)) continue;
+      if (c.type === 'strait' || !(c.animal || c.scene || c.sign)) continue;
       if (distanceM(c, z) < (c.radius || 30) + (z.radius || 40)) errors.push(`จุด "${c.name}" วงถ่ายภาพทับเขตช่องแคบ "${z.name}" — เกมจะตัดจุดนี้ทิ้ง (ต้องอยู่ก่อนถึงช่องแคบ)`);
     }
   }
@@ -96,4 +103,4 @@ function checkDraft(cfg) {
   return { errors, warnings };
 }
 
-module.exports = { buildDraft, checkDraft, checkCheckpoint, SCENES, BUILTIN_ANIMALS, ID_RE };
+module.exports = { buildDraft, checkDraft, checkCheckpoint, SCENES, SIGNS, BUILTIN_ANIMALS, ID_RE };
