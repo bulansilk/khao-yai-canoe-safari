@@ -9,6 +9,8 @@
 //   drink  : (ไม่บังคับ) { params } สัตว์สี่ขาท่ากินน้ำด้วย QuadrupedAnimator (src/drink.js) — params = ค่าที่คัดลอกจากหน้าทดสอบ แยก cute / real
 //   sounds : (ไม่บังคับ) ที่ระดับสัตว์ { call, land } ชื่อไฟล์เสียงใน public/sounds/ (mp3 หรือ m4a) ไม่มีไฟล์ = เงียบ
 
+import { HEKZGO_FLY } from './wings.js';      // พารามิเตอร์ปีกของแฮ็คส์โก้ (BL จูนใน wings.js)
+
 export const STYLES = ['cute', 'real'];
 export const STYLE_LABEL = { cute: 'น่ารัก', real: 'สมจริง' };
 
@@ -30,8 +32,9 @@ export const ANIMALS = {
       //   ถ้ามีโมเดลแฮ็คส์โก้กางปีก ให้เปลี่ยน fly.file เป็นไฟล์นั้น (ตัวสลับจะไม่เห็นรอยต่อ)
       cute: { file: 'hekzgo.glb', height: 0.65, motion: 'bouncy',
         // wings: หัวของนกน่ารักกว้าง ~27% ของครึ่งปีก ค่าเริ่มต้น shoulder 0.16 จึงดึงหัวยืดตอนกระพือ → เลื่อนจุดเริ่มปีกออกไป 0.32
-        fly: { file: 'hornbill_cute_fly.glb', wings: { params: { shoulder: 0.32, elbow: 0.62 } } } },
-      real: { file: 'hekzgo.glb', height: 0.7, motion: 'calm', fly: { file: 'hornbill_real_fly.glb', wings: { params: {} } } },
+        fly: { file: 'hekzgo_fly.glb', wings: { params: HEKZGO_FLY } },
+        flock: { file: 'hornbill_cute_fly.glb', wings: { params: { shoulder: 0.32, elbow: 0.62 } } } },
+      real: { file: 'hekzgo.glb', height: 0.7, motion: 'calm', fly: { file: 'hekzgo_fly.glb', wings: { params: HEKZGO_FLY } }, flock: { file: 'hornbill_real_fly.glb', wings: { params: {} } } },
     },
   },
   // กวางม้า (Sambar) กินน้ำ (QuadrupedAnimator ผ่าน drink.js) + ท่าเงยหัวหูตั้งระวังภัยเป็นระยะ (src/alert.js) ใช้กับ checkpoint {"animal":"deer"}

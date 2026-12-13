@@ -241,8 +241,8 @@ async function begin(ctx) {
   const calvesP = Promise.all([buildActor(ctx, 'calf'), buildActor(ctx, 'calf')]).catch((e) => { console.error('calves', e); return []; });
   const mascotP = (async () => {
     try {
-      const [flyM, perchM] = await Promise.all([ctx.loadModel('hornbill', style, 'fly'), ctx.loadModel('hornbill', style)]);
-      return { flyM, perchM };
+      const [flyM, perchM, flockM] = await Promise.all([ctx.loadModel('hornbill', style, 'fly'), ctx.loadModel('hornbill', style), ctx.loadModel('hornbill', style, 'flock')]);
+      return { flyM, perchM, flockM };
     } catch (e) { console.error('mascot', e); return null; }
   })();
   const bar = q('.fsLoad u'); let done = 0; const total = loadings.length + 3;
@@ -309,7 +309,7 @@ async function begin(ctx) {
 
   // --- แฮ็คส์โก้ (มาสคอต) ---
   S.mascot = mascotModels ? makeMascot(ctx, mascotModels) : null;
-  S.flock = mascotModels ? makeFlock(ctx, mascotModels.flyM) : null;                    // นกกกบินวนเหนือเวที กระพือปีกตามบีต
+  S.flock = mascotModels ? makeFlock(ctx, mascotModels.flockM) : null;                    // นกกกบินวนเหนือเวที กระพือปีกตามบีต
 
   // --- ปุ่ม/เริ่มวิ่ง ---
   q('.fsSkip').hidden = false; q('.fsSkip').addEventListener('click', () => endShow(true));
@@ -424,7 +424,7 @@ function makeRipples(scene) {
 
 // ---------- นกกกบินวนเหนือเวที (กระพือปีก 1 ครั้งต่อบีต) ----------
 function makeFlock(ctx, flyM) {
-  const style = S.style, def = ctx.ANIMALS.hornbill.styles[style], K = 0.75, N = S.low ? 2 : 3, birds = [], wp = (def.fly && def.fly.wings && def.fly.wings.params) || {};
+  const style = S.style, def = ctx.ANIMALS.hornbill.styles[style], K = 0.75, N = S.low ? 2 : 3, birds = [], wp = (def.flock && def.flock.wings && def.flock.wings.params) || {};
   const c = S.atZ0(0.5, 0.3), dummy = new THREE.Object3D();
   for (let i = 0; i < N; i++) {
     const inst = flyM.clone(true); ctx.deinterleave(inst);

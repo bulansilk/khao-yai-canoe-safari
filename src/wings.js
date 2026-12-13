@@ -33,6 +33,9 @@ export const WING_DEFAULTS = {
   bobAmp: 0.025,     // body bob (fraction of wingspan)
 };
 
+// Hekzgo (chibi): big body, short wings -> start bending further out, slower and softer flaps
+export const HEKZGO_FLY = { shoulder: 0.28, elbow: 0.62, shoulderY: 0.6, amp: 32, handAmp: 18, freq: 2.8, bobAmp: 0.035, sweep: 10 };
+
 const smooth = (a, b, x) => { if (a === b) return x >= b ? 1 : 0; let t = (x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
 const lerp = (a, b, k) => a + (b - a) * k;
 const D2R = Math.PI / 180;

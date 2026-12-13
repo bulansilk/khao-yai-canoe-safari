@@ -216,21 +216,20 @@ async function loadModel(animalId, st, variant = 'stand') {
   if (modelCache[key]) return modelCache[key];
   const styleDef = ANIMALS[animalId].styles[st];
   const sKey = animalId + ':' + st;
-  if (variant === 'fly' && !scaleCache[sKey]) await loadModel(animalId, st, 'stand');
-  const file = variant === 'stand' ? styleDef.file : variant === 'fly' ? styleDef.fly.file : styleDef[variant].file;   // sleep / alert = โมเดลท่านอนหลับ / นอนตื่น (เสือ)
+  const flying = variant === 'fly' || variant === 'flock';           // ท่ากางปีก: fly = แฮ็คส์โก้ (นกนำทาง) · flock = นกกกที่บินวนในฉากจบ (ใช้สเกลเดียวกับท่ายืน)
+  if (flying && !scaleCache[sKey]) await loadModel(animalId, st, 'stand');
+  const file = variant === 'stand' ? styleDef.file : styleDef[variant].file;   // sleep / alert = โมเดลท่านอนหลับ / นอนตื่น (เสือ)
   return new Promise((resolve, reject) => {
     loader.load(assetUrl('models', file), (gltf) => {
       const model = gltf.scene;
-      if (styleDef.tint != null && variant !== 'fly') {   // ปรับโทนสี: คูณสีพื้นผิว (ใช้กับตะกองสมจริง ให้เขียวเข้มขึ้น)
+      if (styleDef.tint != null && !flying) {   // ปรับโทนสี: คูณสีพื้นผิว (ใช้กับตะกองสมจริง ให้เขียวเข้มขึ้น)
         const tint = new THREE.Color(styleDef.tint);
         model.traverse((o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.color && m.color.multiply(tint)); });
       }
-      if (variant === 'fly') {
+      if (flying) {
         model.scale.setScalar(scaleCache[sKey]);
-        if (variant === 'fly') {
-          flyOffset[sKey] = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3());
-        }
-        const c = flyOffset[sKey];
+        flyOffset[key] = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3());
+        const c = flyOffset[key];
         model.position.set(-c.x, -c.y, -c.z);
       } else {
         // ท่ายืน: ปรับให้สูงตาม height เมตร วางเท้าไว้ที่ y=0 กึ่งกลางที่ x,z=0
@@ -582,7 +581,7 @@ let landBounceAt = -1;
 let straitOn = false, paused = false, straitTimer = null;   // เขตช่องแคบ (ความปลอดภัย) — ต้องประกาศก่อน loop ทำงาน
 let pendingAnimal = null;
 
-async function startFlight(audio, sideAngle = 0) {
+async function startFlight(audio, sideAngle = 0, spot = null) {      // spot = { perch, faceYaw } บินลงจุดที่กำหนด (ตอนแตะวางนกเปิดเกม)
   if (flight) return;
   placeLayer.hidden = true;
   replaceBtn.hidden = false;
@@ -592,8 +591,8 @@ async function startFlight(audio, sideAngle = 0) {
   if (f.lengthSq() < 0.01) f.set(0, 0, -1);
   f.normalize();
   if (sideAngle) { const a = Math.atan2(f.x, f.z) + sideAngle; f.set(Math.sin(a), 0, Math.cos(a)); }   // เกาะเยื้องไปด้านข้าง ไม่บังสิ่งที่ผู้เล่นต้องเล็ง (เช่น ขอนไม้ของตะกอง)
-  const perch = new THREE.Vector3(f.x * perchDist, perchY, f.z * perchDist);
-  const faceYaw = Math.atan2(-perch.x, -perch.z); // หันหน้าเข้าหาผู้เล่น
+  const perch = spot ? spot.perch : new THREE.Vector3(f.x * perchDist, perchY, f.z * perchDist);
+  const faceYaw = spot ? spot.faceYaw : Math.atan2(-perch.x, -perch.z); // หันหน้าเข้าหาผู้เล่น
 
   const def = ANIMALS[CURRENT_ANIMAL].styles[style];
   let fly = null;
@@ -915,11 +914,8 @@ placeLayer.addEventListener('click', () => {
   const clamped = Math.min(Math.max(horiz, MIN_DIST), MAX_DIST);
   const k = clamped / (Math.hypot(dir.x, dir.z) || 1);
   const px = dir.x * k, pz = dir.z * k;
-  birdHolder.position.set(px, -EYE_HEIGHT, pz);
-  birdHolder.rotation.y = Math.atan2(-px, -pz); // หันหน้าเข้าหาผู้เล่น
-  birdHolder.visible = true;
-  placeLayer.hidden = true;
-  replaceBtn.hidden = false;
+  // แฮ็คส์โก้บินเข้ามาลงเกาะตรงจุดที่แตะ (ท่ากางปีก → ครอสเฟดเป็นท่าเกาะ) ; โหลดท่าบินไม่ได้ = วางลงเลย (startFlight จัดการเอง)
+  startFlight(gpsAudio, 0, { perch: new THREE.Vector3(px, -EYE_HEIGHT, pz), faceYaw: Math.atan2(-px, -pz) });
 });
 
 replaceBtn.addEventListener('click', () => {

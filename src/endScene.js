@@ -166,15 +166,15 @@ export function createEndScene(ctx) {
 
     // นกกก 3 ตัวบินวน + แฮ็คส์โก้ลงเกาะขอนไม้
     {
-      const [flyM, perchM] = await Promise.all([ctx.loadModel('hornbill', st, 'fly'), ctx.loadModel('hornbill', st)]);
-      const def = defs.hornbill.styles[st], wp = (def.fly && def.fly.wings && def.fly.wings.params) || {};
-      const mkBird = (scale) => {
-        const inst = flyM.clone(true); ctx.deinterleave(inst);
-        const wings = new WingFlapper(inst, wp), fix = new THREE.Group(); fix.quaternion.copy(wings.forwardFix()); fix.add(inst);
+      const [flyM, perchM, flockM] = await Promise.all([ctx.loadModel('hornbill', st, 'fly'), ctx.loadModel('hornbill', st), ctx.loadModel('hornbill', st, 'flock')]);
+      const def = defs.hornbill.styles[st], wp = (def.fly && def.fly.wings && def.fly.wings.params) || {}, fwp = (def.flock && def.flock.wings && def.flock.wings.params) || {};
+      const mkBird = (scale, model = flyM, params = wp) => {
+        const inst = model.clone(true); ctx.deinterleave(inst);
+        const wings = new WingFlapper(inst, params), fix = new THREE.Group(); fix.quaternion.copy(wings.forwardFix()); fix.add(inst);
         const g = new THREE.Group(), pitch = new THREE.Group(), bob = new THREE.Group(); bob.add(fix); pitch.add(bob); g.add(pitch); g.scale.setScalar(scale); g.visible = false; root.add(g);
         return { g, pitch, bob, wings, inst };
       };
-      const birds = [0, 1, 2].map((i) => Object.assign(mkBird(1), { ph: i * 2.1 }));
+      const birds = [0, 1, 2].map((i) => Object.assign(mkBird(1, flockM, fwp), { ph: i * 2.1 }));      // นกกกฝูง (ไม่ใช่แฮ็คส์โก้)
       const dummy = new THREE.Object3D(), at = (th) => new THREE.Vector3(L.flock[0] + Math.cos(th) * L.flockR, L.flockH + Math.sin(th * 2) * 0.35, L.flock[1] + Math.sin(th) * L.flockR * 0.8);
       // แฮ็คส์โก้: บินลงเกาะขอนไม้ (ท่าบินกางปีก → ครอสเฟดเป็นท่าเกาะตัวแฮ็คส์โก้)
       const fl = mkBird(1), perch = perchM.clone(true); perch.traverse((o) => { if (o.isMesh) o.material = o.material.clone(); }); const ph = new THREE.Group(); ph.add(perch); ph.visible = false; root.add(ph);

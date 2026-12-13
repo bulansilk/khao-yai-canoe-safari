@@ -67,7 +67,7 @@ export function validateConfig(cfg) {
       }
       for (const st of Object.values(a.styles || {})) {      // ไฟล์ที่อ้างถึง (โมเดล/เสียง) ต้องเป็นชื่อไฟล์ปลอดภัยหรือ URL ของเซิร์ฟเวอร์แอดมินเท่านั้น
         if (!isObj(st)) return null;
-        for (const f of [st.file, st.fly && st.fly.file, st.sleep && st.sleep.file, st.alert && st.alert.file]) if (f != null && !okAsset(f)) return null;
+        for (const f of [st.file, st.fly && st.fly.file, st.flock && st.flock.file, st.sleep && st.sleep.file, st.alert && st.alert.file]) if (f != null && !okAsset(f)) return null;
       }
       if (a.sounds != null) { if (!isObj(a.sounds) || !Object.values(a.sounds).every(okAsset)) return null; }
       if (a.guide != null && !okGuide(a.guide)) return null;
