@@ -11,6 +11,7 @@ import { shareBlob, downloadBlob, loadImage, drawCover } from './share.js';
 
 const MP_VERSION = '0.10.14';
 const MP_LIB = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
+export const MP_FILES = ['vision_bundle.mjs', 'wasm/vision_wasm_internal.js', 'wasm/vision_wasm_internal.wasm'].map((f) => `${MP_LIB}/${f}`);      // ให้ offline.js เก็บล่วงหน้า
 const W = 1080, H = 1920;                          // ขนาดภาพผลลัพธ์
 const BASE = import.meta.env.BASE_URL;
 const PRIVACY = 'ภาพของคุณประมวลผลในมือถือเท่านั้น ไม่ถูกส่งไปที่ไหน';

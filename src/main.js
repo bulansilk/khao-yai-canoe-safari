@@ -21,6 +21,7 @@ import { createTigerScene } from './tigerScene.js';
 import { createGibbonScene } from './gibbonScene.js';
 import { createHerdScene } from './herdScene.js';
 import { createSignLock } from './signLock.js';
+import { initOffline } from './offline.js';
 import { startFinaleShow, isFinaleRunning } from './finaleShow.js';
 import { initMenu, setMenuVisible } from './menu.js';
 import { openDecorate } from './decorate.js';
@@ -205,6 +206,7 @@ birdHolder.add(shadow); // อยู่กับ holder ไม่ขยับต
 const CURRENT_ANIMAL = 'hornbill'; // เฟสนี้มีสัตว์ตัวเดียว
 let style = localStorage.getItem('kyc_style');
 if (!STYLES.includes(style)) style = 'cute';
+initOffline($('offlineBtn'), () => style);        // ปุ่มเก็บเกมไว้เล่นออฟไลน์ (หน้าแรก)
 const modelCache = {};   // style -> Group (โหลดครั้งเดียวต่อสไตล์)
 let activeModel = null;
 let activeMotion = MOTIONS.bouncy;

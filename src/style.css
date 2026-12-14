@@ -366,3 +366,4 @@ button.plank:active { transform: translateY(3px) scale(.97); filter: drop-shadow
 .sgFrame[hidden] { display: none; }
 .sgHint { position: absolute; left: 0; right: 0; top: calc(66px + env(safe-area-inset-top)); text-align: center; } .sgHint b { display: inline-block; background: rgba(10, 20, 12, .75); color: #fff; padding: 6px 16px; border-radius: 99px; font-weight: 600; font-size: .95rem; }
 #signUi.locked .sgHint b { background: rgba(70, 160, 60, .92); }
+#offlineBtn { background: rgba(255, 248, 234, .94); border: 2px solid #5a3a22; color: #5a3a22; border-radius: 99px; padding: 8px 14px; font: 600 .82rem Mitr, sans-serif; max-width: 92vw; }
