@@ -22,6 +22,7 @@ import { createGibbonScene } from './gibbonScene.js';
 import { createHerdScene } from './herdScene.js';
 import { createSignLock } from './signLock.js';
 import { initOffline } from './offline.js';
+import { initSurvey } from './survey.js';
 import { startFinaleShow, isFinaleRunning } from './finaleShow.js';
 import { initMenu, setMenuVisible } from './menu.js';
 import { openDecorate } from './decorate.js';
@@ -1068,7 +1069,7 @@ setInterval(refreshSpeedLock, 2000);                                  // GPS เ
 // หาสัตว์ที่อยู่ใต้นิ้ว จากกรอบของสัตว์ที่มองเห็นบนจอ (subjectsInView) · ไม่ทำงานตอนกำลังวางนก/ตะกอง หรือมีหน้าอื่นเปิดอยู่
 window.addEventListener('pointerup', (e) => {
   if (!feature('powerCards') || (intro && !intro.hidden)) return;
-  if (e.target.closest('button, a, input, .page, #animalCard, #pageProgress, #decorate, #menuBar, #styleSwitch, #arrive, #gpsChip, #debugBtns')) return;
+  if (e.target.closest('button, a, input, .page, #animalCard, #pageProgress, #decorate, #survey, #menuBar, #styleSwitch, #arrive, #gpsChip, #debugBtns')) return;
   if (isCardOpen() || !placeLayer.hidden || !logPlace.hidden || document.querySelector('.page:not([hidden]), .tripPage:not([hidden])')) return;
   const x = (e.clientX / innerWidth) * 2 - 1, y = -((e.clientY / innerHeight) * 2 - 1);
   let hit = null;
@@ -1115,6 +1116,7 @@ if (DEBUG) {
     + '<span class="br"></span><button id="guideSeed">สมุดภาคสนาม: ภาพตัวอย่าง</button><button id="guideClear">ล้างสมุดภาคสนาม</button><button id="giveAll">ได้ไอเทม+แสตมป์ครบ</button><button id="giveNone">ล้างไอเทม+แสตมป์</button>'
     + '<span class="br"></span><button id="simFinale">จำลอง: ฉากโชว์อำลา (เวที)</button><button id="simEnd">จำลอง: จุดสิ้นสุด (AR)</button><button id="simEndGo">จุดสิ้นสุด: เริ่มโชว์</button><button id="simGibbon">จำลอง: ชะนีห้อยโหน</button><button id="simGibbonHang">ชะนี: ข้ามไปห้อย</button>'
     + '<span class="br"></span><button id="progReset">ล้างคะแนน/ภารกิจ/ตรา</button><button id="progTrip">เริ่มทริปใหม่ (สุ่มภารกิจ)</button><button id="progFinish">จำลอง: จบทริป</button>'
+    + '<span class="br"></span><button id="openSurvey">🧭 โหมดสำรวจ (เก็บเส้นทาง/จุด/ตำแหน่งสัตว์)</button>'
     + '<span class="br"></span><button id="myPos">📍 พิกัดตรงนี้ (คัดลอกไปใส่แอดมิน)</button>'
     + '<span class="br"></span><button id="simSignT">จำลอง: ป้ายเสือ</button><button id="simSignK">จำลอง: ป้ายตะกอง</button>'
     + '<span class="br"></span><button id="simTakong">จำลอง: จุดตะกอง</button><button id="simTakongNear">ตะกอง: เข้าใกล้เกิน</button><button id="simStrait">เข้าช่องแคบ</button><button id="simStraitOut">ผ่านช่องแคบ</button>'
@@ -1155,6 +1157,8 @@ if (DEBUG) {
   $('giveNone').addEventListener('click', () => { clearAll(); showToast('ล้างไอเทมและแสตมป์แล้ว'); });
   const fakeGibbon = { name: 'ชะนี (จำลอง)', approachMessage: 'ชู่!! ได้ยินเสียงชะนีร้องอยู่บนยอดไม้', scene: 'gibbon_secret' };
   // จำลองจุดที่ล็อกด้วยป้าย (โหมดทดสอบ): เปิดกล้องหาป้ายทันที
+  const survey = initSurvey({ getAnimalName: (id) => (ANIMALS[id] && ANIMALS[id].name) || id });
+  $('openSurvey').addEventListener('click', () => survey.open());
   // อ่านตำแหน่งต่อเนื่อง ~8 วินาที เฉลี่ยค่าที่แม่นพอ (ใต้ต้นไม้ GPS แกว่ง) แล้วแสดงพร้อมปุ่มคัดลอก
   $('myPos').addEventListener('click', () => {
     const box = document.createElement('div');
