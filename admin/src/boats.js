@@ -1,6 +1,7 @@
 import QRCode from 'qrcode';
 import { api } from './api.js';
 import { h, toast } from './dom.js';
+import { printBoats } from './boatprint.js';
 
 export async function boatsPage(root) {
   const box = h('div', { class: 'page', style: 'max-width:1000px' }); root.replaceChildren(box);
@@ -18,6 +19,7 @@ export async function boatsPage(root) {
       h('div', { class: 'card' }, h('h3', { style: 'margin:0 0 6px' }, '🛶 เรือและ QR'),
         h('div', { class: 'hint', style: 'line-height:1.6' }, 'แต่ละลำมี QR 2 ใบ: ',
           h('b', null, 'QR ผู้โดยสาร'), ' (ติดที่เรือ — สแกนแล้วเกมจำว่านั่งลำไหน) และ ', h('b', null, 'QR ลูกเรือ'), ' (ให้ลูกเรือเก็บไว้ — สแกนแล้วกรอกจำนวนผู้โดยสาร กดออกเรือ/ถึงท่า) · QR ลูกเรือเป็นความลับ อย่าติดให้ผู้โดยสารเห็น ถ้าหลุดกด "ออกลิงก์ลูกเรือใหม่"'),
+        h('div', { style: 'margin-top:10px' }, h('button', { class: 'pri', onclick: () => printBoats(d.boats.filter((x) => x.active), game, server) }, '🖨 พิมพ์สติกเกอร์หัวเรือ + บัตรแขวนลูกเรือ (ทุกลำที่เปิดใช้)')),
         h('div', { style: 'display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap' }, 'สร้างเรือ', pre, 'เลข 01 ถึง', cnt, 'ลำ', h('button', { class: 'pri', onclick: async () => { try { const r = await api('POST', '/boats/bulk', { count: Number(cnt.value), prefix: pre.value }); toast(r.made ? `สร้างเรือใหม่ ${r.made} ลำ` : 'มีครบแล้ว ไม่ได้สร้างเพิ่ม'); load(); } catch (e) { toast(e.message, true); } } }, 'สร้าง'))),
       ...d.boats.map((b) => {
         const name = h('input', { value: b.name, maxlength: 40 }), cap = h('input', { type: 'number', min: 1, max: 60, value: b.capacity, style: 'width:70px' }), act = h('input', { type: 'checkbox', checked: b.active });
