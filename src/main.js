@@ -1115,6 +1115,7 @@ if (DEBUG) {
     + '<span class="br"></span><button id="guideSeed">สมุดภาคสนาม: ภาพตัวอย่าง</button><button id="guideClear">ล้างสมุดภาคสนาม</button><button id="giveAll">ได้ไอเทม+แสตมป์ครบ</button><button id="giveNone">ล้างไอเทม+แสตมป์</button>'
     + '<span class="br"></span><button id="simFinale">จำลอง: ฉากโชว์อำลา (เวที)</button><button id="simEnd">จำลอง: จุดสิ้นสุด (AR)</button><button id="simEndGo">จุดสิ้นสุด: เริ่มโชว์</button><button id="simGibbon">จำลอง: ชะนีห้อยโหน</button><button id="simGibbonHang">ชะนี: ข้ามไปห้อย</button>'
     + '<span class="br"></span><button id="progReset">ล้างคะแนน/ภารกิจ/ตรา</button><button id="progTrip">เริ่มทริปใหม่ (สุ่มภารกิจ)</button><button id="progFinish">จำลอง: จบทริป</button>'
+    + '<span class="br"></span><button id="myPos">📍 พิกัดตรงนี้ (คัดลอกไปใส่แอดมิน)</button>'
     + '<span class="br"></span><button id="simSignT">จำลอง: ป้ายเสือ</button><button id="simSignK">จำลอง: ป้ายตะกอง</button>'
     + '<span class="br"></span><button id="simTakong">จำลอง: จุดตะกอง</button><button id="simTakongNear">ตะกอง: เข้าใกล้เกิน</button><button id="simStrait">เข้าช่องแคบ</button><button id="simStraitOut">ผ่านช่องแคบ</button>'
     + '<span class="br"></span><button data-p="d-">เกาะ ใกล้</button><button data-p="d+">เกาะ ไกล</button><button data-p="y+">เกาะ สูง</button><button data-p="y-">เกาะ ต่ำ</button>';
@@ -1154,6 +1155,25 @@ if (DEBUG) {
   $('giveNone').addEventListener('click', () => { clearAll(); showToast('ล้างไอเทมและแสตมป์แล้ว'); });
   const fakeGibbon = { name: 'ชะนี (จำลอง)', approachMessage: 'ชู่!! ได้ยินเสียงชะนีร้องอยู่บนยอดไม้', scene: 'gibbon_secret' };
   // จำลองจุดที่ล็อกด้วยป้าย (โหมดทดสอบ): เปิดกล้องหาป้ายทันที
+  // อ่านตำแหน่งต่อเนื่อง ~8 วินาที เฉลี่ยค่าที่แม่นพอ (ใต้ต้นไม้ GPS แกว่ง) แล้วแสดงพร้อมปุ่มคัดลอก
+  $('myPos').addEventListener('click', () => {
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:8px;right:8px;top:30%;z-index:99;background:#fff8ea;color:#3a2614;border:3px solid #5a3a22;border-radius:14px;padding:12px;font:600 .95rem Mitr,sans-serif;text-align:center';
+    box.innerHTML = '<div id="mpT">กำลังอ่านตำแหน่ง… ยืนนิ่งๆ สัก 8 วินาที</div><div style="margin-top:8px;display:flex;gap:8px;justify-content:center"><button id="mpC" disabled>คัดลอก</button><button id="mpX">ปิด</button></div>';
+    document.body.append(box);
+    const t = box.querySelector('#mpT'), cp = box.querySelector('#mpC'); let pts = [], txt = '';
+    const id = navigator.geolocation.watchPosition((p) => {
+      pts.push(p.coords); if (pts.length > 8) pts.shift();
+      const w = pts.map((c) => 1 / Math.max(c.accuracy, 3) ** 2), W = w.reduce((x, y) => x + y, 0);
+      const lat = pts.reduce((x, c, i) => x + c.latitude * w[i], 0) / W, lng = pts.reduce((x, c, i) => x + c.longitude * w[i], 0) / W;
+      txt = lat.toFixed(6) + ', ' + lng.toFixed(6);
+      const acc = Math.min(...pts.map((c) => c.accuracy));
+      t.innerHTML = `ละติจูด, ลองจิจูด<br><b style="font-size:1.15rem">${txt}</b><br><small>แม่นประมาณ ±${Math.round(acc)} ม. (${pts.length} ค่า) ${acc > 20 ? '— ยังไม่นิ่ง รอก่อน' : '— ใช้ได้'}</small>`;
+      cp.disabled = false;
+    }, () => { t.textContent = 'ไม่ได้รับสิทธิ์ตำแหน่ง'; }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+    cp.addEventListener('click', async () => { try { await navigator.clipboard.writeText(txt); cp.textContent = 'คัดลอกแล้ว ✓'; } catch { cp.textContent = 'คัดลอกไม่ได้ — จดตัวเลขเอา'; } });
+    box.querySelector('#mpX').addEventListener('click', () => { navigator.geolocation.clearWatch(id); box.remove(); });
+  });
   for (const [bid, sid] of [['simSignT', 'tiger'], ['simSignK', 'takong']]) { const b = $(bid); if (b) b.addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleArrive({ id: 'test', name: 'ป้าย (จำลอง)', approachMessage: '', sign: { id: sid, ox: 0.75, oz: 0.35, sc: 1 } }, gpsAudio); }); }
   const fakeEnd = { name: 'จุดสิ้นสุด (จำลอง)', approachMessage: 'ใกล้ถึงท่าเรือแล้ว เตรียมดูโชว์อำลานะ', scene: 'pier_finish' };
   $('simEnd').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleApproach(fakeEnd, gpsAudio); setTimeout(() => handleArrive(fakeEnd, gpsAudio), 1500); });
