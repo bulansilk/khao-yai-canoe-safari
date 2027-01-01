@@ -35,6 +35,7 @@ if (fs.existsSync(gamePublic)) for (const d of ['models', 'sounds', 'ui']) app.u
 
 // สาธารณะ: หน้า/API ของลูกเรือ + รับเหตุการณ์ทริปนิรนาม (กันด้วยความลับในลิงก์/ตรวจรูปแบบ/จำกัดอัตรา)
 app.use(require('./routes/crew').router);
+app.use(require('./routes/staff').router);
 
 // API แอดมิน: same-origin เท่านั้น (ไม่เปิด CORS) + ตัวกัน CSRF
 app.use('/api/admin/auth', csrfGuard, require('./routes/auth'));

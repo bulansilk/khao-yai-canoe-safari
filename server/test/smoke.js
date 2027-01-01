@@ -202,6 +202,24 @@ const call = async (m, p, body, hdr = {}) => {
   cookie = ownerCookie; assert.equal((await call('DELETE', '/api/admin/users/' + (await call('GET', '/api/admin/auth/me')).j.adminId)).s, 400, 'ลบตัวเองไม่ได้');
   await pool.query("DELETE FROM boats WHERE boat_id LIKE 'T%'"); await pool.query('DELETE FROM telemetry_events');
 
+  // ===== รอบทริปสตาฟ (สตาฟนำ/ปิดท้าย) =====
+  cookie = ownerCookie; await pool.query('DELETE FROM trips');
+  const stf = (await call('GET', '/api/admin/staff')).j; assert(stf.lead && stf.sweep && stf.lead !== stf.sweep, 'มีรหัสสตาฟ 2 บทบาท');
+  const stfc = async (tok, m, p, body) => { const r = await fetch(base + `/api/staff/${tok}${p}`, { method: m, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); let j = null; try { j = await r.json(); } catch {} return { s: r.status, j }; };
+  assert.equal((await stfc('not-a-real-token-123456', 'GET', '')).s, 404, 'รหัสผิดต้อง 404');
+  assert.equal((await stfc(stf.lead, 'POST', '/start', { kayaks: 5, people: 11 })).s, 400, 'คน > ลำละ 2 ต้องถูกปฏิเสธ');
+  assert.equal((await stfc(stf.lead, 'POST', '/start', { kayaks: 0, people: 1 })).s, 400);
+  assert.equal((await stfc(stf.sweep, 'POST', '/start', { kayaks: 5, people: 8 })).s, 403, 'สตาฟปิดท้ายออกเดินทางไม่ได้');
+  const tr1 = await stfc(stf.lead, 'POST', '/start', { kayaks: 10, people: 17 }); assert.equal(tr1.s, 200); assert.equal(tr1.j.open.length, 1);
+  const trid = tr1.j.open[0].id;
+  assert.equal((await stfc(stf.lead, 'POST', '/edit', { id: trid, kayaks: 10, people: 18 })).j.open[0].people, 18);
+  assert.equal((await stfc(stf.sweep, 'GET', '')).j.open.length, 1, 'สตาฟปิดท้ายเห็นรอบที่ออกอยู่');
+  const lvv = (await call('GET', '/api/admin/live')).j; assert(lvv.summary.boatsOut >= 10 && lvv.summary.passengersOut >= 18 && lvv.trips.length === 1, 'ภาพรวมนับรอบทริป');
+  assert.equal((await stfc(stf.sweep, 'POST', '/close', { id: trid })).j.open.length, 0, 'สตาฟปิดท้ายปิดรอบได้');
+  assert.equal((await pool.query('SELECT closed_by FROM trips WHERE trip_id=$1', [trid])).rows[0].closed_by, 'sweep');
+  await call('POST', '/api/admin/staff/lead/regen'); assert.equal((await stfc(stf.lead, 'GET', '')).s, 404, 'ลิงก์เก่าหลังออกใหม่ต้องใช้ไม่ได้');
+  await pool.query('DELETE FROM trips');
+
   // ล้างข้อมูลทดสอบ
   await pool.query("DELETE FROM checkpoints WHERE checkpoint_id LIKE 'smoke_%'");
   await pool.query("DELETE FROM admins WHERE email LIKE 'smoke-%'");

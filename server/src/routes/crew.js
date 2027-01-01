@@ -3,7 +3,7 @@ const express = require('express'); const crypto = require('crypto'); const cors
 const pool = require('./../db'); const rl = require('../lib/rate-limit');
 const r = express.Router();
 const STALE_H = 10;                     // รอบที่เปิดค้างเกินนี้ถือว่าลืมกดถึงท่า → ปิดให้เอง
-async function sweep() { await pool.query(`UPDATE boat_runs SET returned_at = departed_at + interval '${STALE_H} hours', closed_by='auto' WHERE returned_at IS NULL AND departed_at < now() - interval '${STALE_H} hours'`); }
+async function sweep() { await pool.query(`UPDATE trips SET returned_at = started_at + interval '${STALE_H} hours', closed_by='auto' WHERE returned_at IS NULL AND started_at < now() - interval '${STALE_H} hours'`); await pool.query(`UPDATE boat_runs SET returned_at = departed_at + interval '${STALE_H} hours', closed_by='auto' WHERE returned_at IS NULL AND departed_at < now() - interval '${STALE_H} hours'`); }
 const limited = (req, res, key, max) => { if (rl.hitExceeds(key + req.ip, max, 60000)) { res.status(429).json({ error: 'too_many_requests' }); return true; } return false; };
 
 // ---------- ลูกเรือ ----------

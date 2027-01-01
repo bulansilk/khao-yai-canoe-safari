@@ -374,3 +374,8 @@ button.plank:active { transform: translateY(3px) scale(.97); filter: drop-shadow
 #hobUi .hb { pointer-events: auto; border: 2px solid #2f6b3a; background: linear-gradient(#7cc652, #4e9a4a); color: #fff; font: 600 .85rem Mitr, sans-serif; padding: 7px 12px; border-radius: 99px; box-shadow: 0 3px 0 rgba(30, 60, 20, .45); white-space: nowrap; }
 #hobUi .hb.orange { background: linear-gradient(#ffb941, #f08a1d); border-color: #a85d0a; } #hobUi .hb.wood { background: linear-gradient(#b98147, #8a5a2b); border-color: #5a3a22; } #hobUi .hb:active { transform: translateY(2px); }
 #hobUi .hbCount { position: absolute; inset: 0; display: grid; place-items: center; font: 600 9rem Mitr, sans-serif; color: #fff; text-shadow: 0 6px 0 #a85d0a, 0 0 24px rgba(0, 0, 0, .5); }
+/* เลือกโซนหน้าแรก */
+#zonePick { display: flex; flex-direction: column; align-items: center; gap: 4px; } #zonePick p { color: #fff; font: 600 1rem Mitr, sans-serif; text-shadow: 0 2px 6px rgba(0,0,0,.6); margin: 0; }
+#zonePick .zrow { display: flex; gap: 6px; } #zonePick .plank { width: 42vw; max-width: 170px; font: 600 .9rem Mitr, 'Noto Sans Thai', sans-serif; padding: 0 6%; } #zonePick .plank span { font-size: 1em; line-height: 1.25; } #zonePick[hidden], #zoneChip[hidden] { display: none; }
+#zoneChip { color: #fff; background: rgba(10,20,12,.55); border-radius: 99px; padding: 5px 14px; font: 500 .82rem Mitr, sans-serif; } #zoneChip u { text-decoration: underline; cursor: pointer; }
+.srules { margin: 10px 4px 0; padding: 10px 14px 10px 30px; background: rgba(255, 248, 234, .92); border: 3px solid #5a3a22; border-radius: 14px; color: #3a2614; font: 500 .85rem/1.55 'Noto Sans Thai', sans-serif; text-align: left; }

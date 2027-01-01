@@ -15,12 +15,13 @@ r.get('/live', async (req, res) => {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? req.query.date : (await pool.query(`SELECT (now() AT TIME ZONE ${BKK})::date::text AS d`)).rows[0].d;
   const range = `((($1::date)::timestamp AT TIME ZONE ${BKK})), ((($1::date + 1)::timestamp AT TIME ZONE ${BKK}))`;
   const isToday = date === (await pool.query(`SELECT (now() AT TIME ZONE ${BKK})::date::text AS d`)).rows[0].d;
-  const [boats, runs, ev, cps, act] = await Promise.all([
+  const [boats, runs, ev, cps, act, trips] = await Promise.all([
     pool.query('SELECT boat_id, name, capacity, active FROM boats ORDER BY boat_id'),
     pool.query(`SELECT run_id, boat_id, departed_at, returned_at, passengers FROM boat_runs WHERE departed_at < (($1::date + 1)::timestamp AT TIME ZONE ${BKK}) AND (returned_at IS NULL OR returned_at >= (($1::date)::timestamp AT TIME ZONE ${BKK})) ORDER BY departed_at`, [date]),
     pool.query(`SELECT boat, device, type, cp, at FROM telemetry_events WHERE at >= (($1::date)::timestamp AT TIME ZONE ${BKK}) AND at < (($1::date + 1)::timestamp AT TIME ZONE ${BKK}) ORDER BY at`, [date]),
     pool.query("SELECT checkpoint_id AS id, data->>'name' AS name FROM checkpoints WHERE enabled AND jsonb_typeof(data->'lat') = 'number' AND data->>'type' IS DISTINCT FROM 'strait' ORDER BY sort_no, checkpoint_id"),
     pool.query("SELECT COUNT(DISTINCT device)::int AS n FROM telemetry_events WHERE at > now() - interval '15 minutes'"),
+    pool.query(`SELECT trip_id, started_at, returned_at, kayaks, people, closed_by FROM trips WHERE started_at >= (($1::date)::timestamp AT TIME ZONE ${BKK}) AND started_at < (($1::date + 1)::timestamp AT TIME ZONE ${BKK}) ORDER BY started_at`, [date]),
   ]);
   const cpName = Object.fromEntries(cps.rows.map((c) => [c.id, c.name]));
   const per = {}; const unassigned = { devices: new Set() };
@@ -47,10 +48,11 @@ r.get('/live', async (req, res) => {
   res.json({
     date, isToday, now: new Date().toISOString(),
     summary: {
-      boatsOut: out.length, boatsRanToday: rows.filter((b) => b.runsToday).length, runsToday: rows.reduce((a, b) => a + b.runsToday, 0),
-      passengersOut: out.reduce((a, b) => a + b.run.passengers, 0), passengersToday: rows.reduce((a, b) => a + b.passengersToday, 0),
+      boatsOut: out.length + trips.rows.filter((t) => !t.returned_at).reduce((a, t) => a + t.kayaks, 0), boatsRanToday: rows.filter((b) => b.runsToday).length + trips.rows.reduce((a, t) => a + t.kayaks, 0), runsToday: rows.reduce((a, b) => a + b.runsToday, 0) + trips.rows.length,
+      passengersOut: out.reduce((a, b) => a + b.run.passengers, 0) + trips.rows.filter((t) => !t.returned_at).reduce((a, t) => a + t.people, 0), passengersToday: rows.reduce((a, b) => a + b.passengersToday, 0) + trips.rows.reduce((a, t) => a + t.people, 0),
       phonesToday: new Set(ev.rows.map((e) => e.device)).size, phonesActive: isToday ? act.rows[0].n : null,
     },
+    trips: trips.rows.map((t) => ({ id: t.trip_id, startedAt: t.started_at, returnedAt: t.returned_at, kayaks: t.kayaks, people: t.people, closedBy: t.closed_by })),
     checkpoints: cps.rows, boats: rows, byCheckpoint: byCp, unassigned: { phones: un.devices.size },
   });
 });
@@ -89,6 +91,21 @@ r.post('/boats/:id/regen-token', denyViewer, async (req, res) => {   // ลิ�
 r.post('/boats/:id/close-run', denyViewer, async (req, res) => {
   const u = await pool.query("UPDATE boat_runs SET returned_at=now(), closed_by='admin' WHERE boat_id=$1 AND returned_at IS NULL RETURNING 1", [req.params.id]);
   await audit(req, 'boat.closeRun', req.params.id); res.json({ closed: u.rowCount });
+});
+
+// ---------- บัตรสตาฟ (สตาฟนำ / ปิดท้าย) ----------
+r.get('/staff', denyViewer, async (req, res) => {
+  const rows = (await pool.query('SELECT role, token FROM staff_tokens')).rows;
+  res.json({ lead: (rows.find((x) => x.role === 'lead') || {}).token || null, sweep: (rows.find((x) => x.role === 'sweep') || {}).token || null });
+});
+r.post('/staff/:role/regen', denyViewer, async (req, res) => {             // บัตรหาย/เปลี่ยนคน → ออกลิงก์ใหม่ ของเก่าใช้ไม่ได้ทันที
+  if (!['lead', 'sweep'].includes(req.params.role)) return bad(res, 'บทบาทไม่ถูกต้อง');
+  await pool.query('INSERT INTO staff_tokens(role, token) VALUES($1,$2) ON CONFLICT (role) DO UPDATE SET token=EXCLUDED.token, updated_at=now()', [req.params.role, newToken()]);
+  await audit(req, 'staff.regen', req.params.role); res.json({ ok: true });
+});
+r.post('/trips/:id/close', denyViewer, async (req, res) => {              // แก้ย้อนหลัง: สตาฟลืมกดถึงท่า
+  const u = await pool.query("UPDATE trips SET returned_at=now(), closed_by='admin' WHERE trip_id=$1 AND returned_at IS NULL RETURNING 1", [Number(req.params.id)]);
+  await audit(req, 'trip.close', req.params.id); res.json({ closed: u.rowCount });
 });
 
 // ---------- ผู้ใช้แอดมิน (owner) ----------

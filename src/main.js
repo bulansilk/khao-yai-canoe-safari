@@ -24,6 +24,7 @@ import { createHobbitScene } from './hobbitScene.js';
 import { createSignLock } from './signLock.js';
 import { initOffline } from './offline.js';
 import { initSurvey } from './survey.js';
+import * as ZN from './zone.js';
 import { startFinaleShow, isFinaleRunning } from './finaleShow.js';
 import { initMenu, setMenuVisible } from './menu.js';
 import { openDecorate } from './decorate.js';
@@ -63,7 +64,7 @@ readTestPointFromUrl();
 {
   const b = new URLSearchParams(location.search).get('boat');
   if (b && feature('boatCode')) {
-    const code = TL.setBoat(b);
+    const code = TL.setBoat(b); if (code) ZN.setZone('kayak');       // สแกน QR หัวเรือ = โซนพายคายัค
     history.replaceState(null, '', location.pathname + location.search.replace(/[?&]boat=[^&]*/, '').replace(/^&/, '?'));
     if (code) setTimeout(() => showToast(`ลงเรือ ${code} แล้ว 🛶 พายให้สนุกนะ`), 600);
   }
@@ -78,6 +79,23 @@ readTestPointFromUrl();
     TL.initTelemetry();
   }
 }
+
+// QR หน้างานของโซน: ?zone=hobbit → เข้าโซนนั้น (ลบพารามิเตอร์ออกจาก URL)
+{
+  const zp = new URLSearchParams(location.search).get('zone');
+  if (zp) { if (ZN.ZONES[zp]) ZN.setZone(zp); history.replaceState(null, '', location.pathname + location.search.replace(/[?&]zone=[^&]*/, '').replace(/^&/, '?')); }
+}
+// หน้าแรก: ยังไม่รู้โซน → ให้เลือก · รู้แล้ว → ป้ายโซน + ลิงก์เปลี่ยน
+function refreshZoneUi() {
+  const z = ZN.zone(), pick = $('zonePick'), chip = $('zoneChip'), st = $('start');
+  pick.hidden = !!z; st.hidden = !z; chip.hidden = !z;
+  if (z) { chip.innerHTML = `โซน: ${ZN.ZONES[z].icon} ${ZN.ZONES[z].name} · <u id="zoneChange">เปลี่ยน</u>`; $('zoneChange').addEventListener('click', () => { ZN.clearZone(); refreshZoneUi(); }); }
+  const b = $('boatChip'); if (b && z && z !== 'kayak') b.hidden = true;
+  if (offline) offline.refresh();
+}
+$('zKayak').addEventListener('click', () => { ZN.setZone('kayak'); refreshZoneUi(); });
+$('zHobbit').addEventListener('click', () => { ZN.setZone('hobbit'); refreshZoneUi(); });
+refreshZoneUi();
 
 // สแกน QR โซนอื่น: เปิดลิงก์ ?claim=cafe|minizoo|flower|atv → ได้ไอเทม/แสตมป์ของโซนนั้น แล้วลบพารามิเตอร์ออกจาก URL
 {
@@ -208,7 +226,7 @@ birdHolder.add(shadow); // อยู่กับ holder ไม่ขยับต
 const CURRENT_ANIMAL = 'hornbill'; // เฟสนี้มีสัตว์ตัวเดียว
 let style = localStorage.getItem('kyc_style');
 if (!STYLES.includes(style)) style = 'cute';
-initOffline($('offlineBtn'), () => style);        // ปุ่มเก็บเกมไว้เล่นออฟไลน์ (หน้าแรก)
+const offline = initOffline($('offlineBtn'), () => style, () => ZN.zone() || 'kayak');        // ปุ่มเก็บเกมไว้เล่นออฟไลน์ (หน้าแรก)
 const modelCache = {};   // style -> Group (โหลดครั้งเดียวต่อสไตล์)
 let activeModel = null;
 let activeMotion = MOTIONS.bouncy;
@@ -426,12 +444,23 @@ $('start').addEventListener('click', async () => {
   intro.hidden = true;
   shutter.hidden = false; setMenuVisible(true);
   styleSwitch.hidden = false;
-  startPlacing();
+  const garden = ZN.zone() === 'hobbit';          // โซนสวน: ไม่วางนก ไม่ใช้ GPS (ไม่มีกติกาพายเรือ)
+  if (!garden) { startPlacing(); setTimeout(() => showBanner({ icon: 'canoe', title: 'ก่อนออกพาย', sub: 'ใส่ชูชีพ · มือถืออยู่ในซองกันน้ำ · พายตามสตาฟนำ', cls: 'arrive' }, 6000), 900); }
   loop();
   if (feature('scoring')) { const t = PG.startTrip(); notify(t.events); } else PG.startTrip();   // ปิดคะแนน = ไม่แสดงรางวัล (ยังสร้างทริปไว้ให้ระบบนับเรือ)
   TL.track('start');   // เริ่มทริป: สุ่มภารกิจ 5 ข้อ (ดูได้ที่ปุ่มถ้วยรางวัล)
-  beginGps(audio);
+  if (garden) startGarden(audio); else beginGps(audio);
 });
+
+// โซนบ้านฮ็อบบิท: รับแสตมป์ทุ่งดอกไม้ แล้วเปิดฉากถ่ายรูปทันที (ผู้เล่นแตะวางที่โคนประตู)
+function startGarden(audio) {
+  gpsAudio = audio; gpsChip.hidden = true;
+  if (feature('claims')) {
+    const r = PG.claim(ZN.ZONES.hobbit.claim);
+    if (r.ok) setTimeout(() => { showToast(r.first ? `ยินดีต้อนรับสู่${r.name}! ได้ของสะสมจากโซนนี้แล้ว` : `${r.name}: เคยรับของโซนนี้แล้ว`); notify(r.events); }, 600);
+  }
+  scenes.show(ZN.ZONES.hobbit.scene);
+}
 
 // ---------- GPS แจ้งเตือนเมื่อเข้าใกล้จุด ----------
 let gpsWatch = null, gpsAudio = null, takongCk = null, tigerCk = null;
@@ -549,7 +578,7 @@ function handleArrive(c, audio) {
   if (straitOn) return;
   if (!visitAllowed(c)) return;
   audio.chime();
-  showBanner({ icon: 'canoe', title: 'ถึงจุดแล้ว! ' + c.name, sub: 'หยุดพายก่อน แล้วยกกล้อง', cls: 'arrive' }, 7000);
+  showBanner({ icon: 'canoe', title: 'ถึงจุดแล้ว! ' + c.name, sub: 'หยุดพายก่อน วางไม้พายขวางเรือ แล้วค่อยยกกล้อง', cls: 'arrive' }, 7000);
   // (เรียก startFlight ท้ายฟังก์ชัน: ถ้านกไม่มีท่าบิน (เช่น แฮ็คส์โก้) มันลงเกาะทันที ต้องตั้งคิวฉาก/สัตว์ให้เสร็จก่อน ไม่งั้น landBird ไม่เห็นคิว)
   // สัตว์ประจำจุด (เช่น กระทิงกินน้ำ) ปรากฏหลังนกลงเกาะ — ถ้านกไม่มีท่าบิน landBird ก็จะเรียกทันที
   hideGaur();   // เคลียร์ของเก่า (และคิวเก่า) ก่อน แล้วค่อยตั้งคิวใหม่ — ห้ามสลับลำดับ ไม่งั้นคิวถูกล้างทิ้ง

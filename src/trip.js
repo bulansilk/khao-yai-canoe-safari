@@ -38,7 +38,7 @@ function renderMap() {
 
 // ---------- การ์ดความปลอดภัย ----------
 const SAFETY = [
-  'ใส่เสื้อชูชีพตลอดเวลา', 'ห้ามลุกยืนบนเรือ', 'เก็บมือถือในซองกันน้ำ', 'ห้ามให้อาหารสัตว์', 'เงียบๆ ไม่รบกวนสัตว์', 'ทิ้งขยะลงตะกร้า',
+  'ใส่เสื้อชูชีพตลอดเวลา', 'ห้ามลุกยืนบนคายัค', 'มือถืออยู่ในซองกันน้ำ คล้องคอไว้', 'ห้ามให้อาหารสัตว์', 'เงียบๆ ไม่รบกวนสัตว์', 'ทิ้งขยะลงตะกร้า',
 ];
 function buildSafety() {
   const g = $('safetyGrid');
@@ -139,7 +139,7 @@ export function initTrip() {
   page('pageMap', 'mapPage', `<div class="mapframe" id="mapFrame"></div>
     <div class="tripbar">${BACK}<button class="plank wood" data-go="pageSafety"><span>ความปลอดภัย</span></button><button class="plank green" data-go="pageSummary"><span>สรุปทริป</span></button><button class="plank orange" data-finale><span>จบทริป</span></button></div>
     <div class="mapcount" id="mapCount"></div>`);
-  page('pageSafety', 'safetyPage', `<h2 class="plank wood"><span>ข้อควรรู้ก่อนพาย</span></h2><div class="sgrid" id="safetyGrid"></div>
+  page('pageSafety', 'safetyPage', `<h2 class="plank wood"><span>ข้อควรรู้ก่อนพาย</span></h2><div class="sgrid" id="safetyGrid"></div><ul class="srules"><li>พายตามสตาฟนำ ไม่แซง และอย่าทิ้งห่างสตาฟปิดท้าย</li><li>อยากถ่ายรูป: <b>หยุดพายก่อน</b> วางไม้พายขวางเรือ แล้วค่อยหยิบมือถือ</li><li>ไม่ถือมือถือระหว่างพาย ใส่ซองคล้องคอไว้เสมอ</li><li>มีอะไรผิดปกติ ยกไม้พายขึ้นเรียกสตาฟ</li></ul>
     <p class="snote">สัตว์ในแอปเป็นของเสมือน ถ้าเจอสัตว์จริงห้ามเข้าใกล้ ห้ามให้อาหาร</p><div class="tripbar">${BACK}</div>`);
   page('pageSummary', 'sumPage', `<div class="sumtop"><img src="${uiPath('fieldguide/sticker_hekzgo.png')}" alt=""><h2 class="ribbon"><span>สรุปทริปของฉัน</span></h2></div>
     <div class="sumpaper"><div class="polgrid" id="polGrid"></div><div class="spotrow" id="sumSpot" hidden></div></div>

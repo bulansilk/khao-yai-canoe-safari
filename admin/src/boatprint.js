@@ -6,11 +6,13 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const qr = (url) => QRCode.toDataURL(url, { margin: 1, width: 900, errorCorrectionLevel: 'M', color: { dark: '#1d2b22', light: '#ffffff' } });
 const LEAF = '<svg viewBox="0 0 60 60" class="leaf"><path d="M6 54C6 26 24 8 54 6c-2 30-20 48-48 48z" fill="currentColor"/><path d="M8 52C22 36 36 22 50 10" stroke="#fff8" stroke-width="2" fill="none"/></svg>';
 
-export async function printBoats(boats, game, server) {
+export async function printBoats(boats, game, server, staff) {
   const w = window.open('', '_blank'); if (!w) { alert('เบราว์เซอร์บล็อกหน้าต่างใหม่ — อนุญาต pop-up แล้วลองอีกครั้ง'); return; }
   w.document.write('<p style="font:16px sans-serif">กำลังสร้างไฟล์พิมพ์…</p>');
   const logo = game + 'ui/logo.png';
-  const items = await Promise.all(boats.map(async (b) => ({ b, pass: await qr(game + '?boat=' + b.id), crew: await qr(server + '/crew/' + b.crewToken) })));
+  const items = await Promise.all(boats.map(async (b) => ({ b, pass: await qr(game + '?boat=' + b.id) })));
+  const roles = [{ k: 'lead', t: 'สตาฟนำ', en: 'LEAD', d: 'สแกนเพื่อ <b>ออกเดินทาง</b><br/>ใส่จำนวนคายัค/จำนวนคน', c: '#1b5e3f' }, { k: 'sweep', t: 'สตาฟปิดท้าย', en: 'SWEEP', d: 'สแกนเพื่อ <b>ยืนยันถึงท่าครบ</b><br/>นับคายัคให้ครบก่อนกด', c: '#1f5f8a' }];
+  const staffItems = staff ? await Promise.all(roles.map(async (r) => ({ ...r, qr: await qr(server + '/staff/' + staff[r.k]) }))) : [];
   const stickers = items.map(({ b, pass }) => `
     <section class="page"><div class="sticker">
       <div class="top"><img src="${logo}" alt="Khao Yai Kayak Safari" /></div>
@@ -21,15 +23,14 @@ export async function printBoats(boats, game, server) {
       <div class="foot"><span>หยุดพายก่อนถ่ายรูปนะ</span></div>
       ${LEAF.replace('class="leaf"', 'class="leaf l1"')}${LEAF.replace('class="leaf"', 'class="leaf l2"')}
     </div><div class="cut">เส้นประ = แนวตัด</div></section>`).join('');
-  const badges = [];
-  for (let i = 0; i < items.length; i += 6) badges.push(`<section class="page badges">${items.slice(i, i + 6).map(({ b, crew }) => `
+  const badges = staffItems.length ? [`<section class="page badges">${staffItems.map((r) => `
       <div class="badge"><div class="hole"></div>
-        <div class="bh">ลูกเรือ · CREW</div>
-        <div class="bid">${esc(b.id)}</div>
-        <div class="bq"><img src="${crew}" alt="QR ลูกเรือ" /></div>
-        <div class="bt">สแกนเพื่อ <b>ออกเรือ / ถึงท่า</b><br/>และกรอกจำนวนผู้โดยสาร</div>
-        <div class="bw">ใช้เฉพาะลูกเรือ · ห้ามแจกจ่าย</div>
-      </div>`).join('')}</section>`);
+        <div class="bh" style="background:${r.c}">${r.t} · ${r.en}</div>
+        <div class="bid" style="color:${r.c}">${r.k === 'lead' ? '🚩' : '🏁'}</div>
+        <div class="bq"><img src="${r.qr}" alt="QR ${r.t}" /></div>
+        <div class="bt">${r.d}</div>
+        <div class="bw">ใช้เฉพาะสตาฟ · ห้ามแจกจ่าย</div>
+      </div>`).join('')}</section>`] : [];
   w.document.open();
   w.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8"><title>พิมพ์สติกเกอร์และบัตรลูกเรือ</title>
 <link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&family=Noto+Sans+Thai:wght@400;600&display=swap" rel="stylesheet">
