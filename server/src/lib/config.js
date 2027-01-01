@@ -3,7 +3,7 @@ const pool = require('../db');
 
 const ID_RE = /^[a-z0-9_]{1,40}$/;
 // แม่แบบฉากที่โค้ดเกมรองรับ (เพิ่มเมื่อผมเขียนแม่แบบใหม่ในเกม)
-const SCENES = ['elephant_banana', 'elephant_play', 'takong_log', 'tiger_secret', 'macaque_family', 'gibbon_secret', 'pier_finish'];
+const SCENES = ['elephant_banana', 'elephant_play', 'takong_log', 'tiger_secret', 'macaque_family', 'gibbon_secret', 'pier_finish', 'hobbit_house'];
 const BUILTIN_ANIMALS = ['gaur', 'deer', 'hornbill', 'macaque', 'tiger', 'gibbon', 'takong', 'elephant', 'elephant_calf', 'wild_banana'];
 const TYPES = ['strait', 'finale'];
 // ป้ายที่มีใน public/sign-ar/targets.bin (ตรงกับ SIGN_IDS ใน src/signLock.js)

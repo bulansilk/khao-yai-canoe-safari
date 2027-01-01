@@ -3,7 +3,7 @@ import 'leaflet/dist/leaflet.css';
 import { api } from './api.js';
 import { h, toast, put } from './dom.js';
 
-const SCENE_LABEL = { elephant_banana: 'ช้างกินกล้วยป่า', elephant_play: 'ช้างเล่นน้ำ', takong_log: 'ตะกองบนขอนไม้', tiger_secret: 'เสือโคร่ง (จุดลับ)', macaque_family: 'ลิงกังหาเหา', gibbon_secret: 'ชะนีห้อยโหน', pier_finish: 'จุดสิ้นสุด (โชว์ AR)' };
+const SCENE_LABEL = { elephant_banana: 'ช้างกินกล้วยป่า', elephant_play: 'ช้างเล่นน้ำ', takong_log: 'ตะกองบนขอนไม้', tiger_secret: 'เสือโคร่ง (จุดลับ)', macaque_family: 'ลิงกังหาเหา', gibbon_secret: 'ชะนีห้อยโหน', pier_finish: 'จุดสิ้นสุด (โชว์ AR)', hobbit_house: 'บ้านฮ็อบบิท (ทุ่งดอกไม้)' };
 const ANIMAL_LABEL = { gaur: 'กระทิง', deer: 'กวางม้า', hornbill: 'นกกก', macaque: 'ลิงกัง', tiger: 'เสือโคร่ง', gibbon: 'ชะนี', takong: 'ตะกอง', elephant: 'ช้าง', elephant_calf: 'ลูกช้าง', wild_banana: 'กล้วยป่า' };
 const TYPE_LABEL = { '': 'จุดปกติ', strait: 'เขตช่องแคบ (ปิดกล้อง)', finale: 'ท่าปลายทาง (โชว์อำลา)' };
 const SIGN_RADIUS = 25;                 // จุดที่ล็อกด้วยป้าย: ใกล้ในระยะนี้จึงเปิดกล้องหาป้าย

@@ -20,6 +20,7 @@ import { createTakongScene } from './takongScene.js';
 import { createTigerScene } from './tigerScene.js';
 import { createGibbonScene } from './gibbonScene.js';
 import { createHerdScene } from './herdScene.js';
+import { createHobbitScene } from './hobbitScene.js';
 import { createSignLock } from './signLock.js';
 import { initOffline } from './offline.js';
 import { initSurvey } from './survey.js';
@@ -557,6 +558,8 @@ function handleArrive(c, audio) {
   if (c.sign && c.sign.id) {                    // จุดที่ล็อกด้วยป้าย: เปิดกล้องหาป้าย (แทนฉาก/สัตว์ปกติ) — นกนำทางยังบินมาเกาะตามปกติ
     pendingScene = null; pendingAnimal = null;
     signLock.start(c);
+  } else if (c.scene === 'hobbit_house') {     // จุดถ่ายรูปบ้านฮ็อบบิท (ทุ่งดอกไม้ ไม่ใช่ริมน้ำ): ไม่มีนกนำทางมาเกาะบังภาพ เปิดฉากทันที
+    pendingScene = null; pendingAnimal = null; scenes.show(c.scene); return;
   } else if (c.scene && scenes.has(c.scene)) {         // จุดที่เป็นฉาก (ช้างกินกล้วย / ช้างเล่นน้ำ)
     pendingScene = c.scene;
     scenes.lockPlace(c.scene);                 // ล็อกตำแหน่งตามทิศที่มองตอนถึงจุด (เหมือนที่นกเกาะ)
@@ -857,7 +860,7 @@ function updateRipples(t) {
 }
 
 // ฉากช้าง 2 จุด (src/elephantScenes.js) — ส่งเครื่องมือที่ main.js มีอยู่แล้วให้ใช้ร่วมกัน
-const logPlace = $('logPlace'), timerBar = $('timer');
+const logPlace = $('logPlace'), timerBar = $('timer'), LOG_HINT_DEFAULT = logPlace.querySelector('p').innerHTML;
 const sceneCtx = {
   scene, camera, renderer, waterY: WATER_Y, ANIMALS, playVoice,
   getStyle: () => style, loadModel, deinterleave, disposeModel, createShadow, spawnRipple, gazeDir, showToast,
@@ -866,13 +869,13 @@ const sceneCtx = {
     for (const k in modelCache) if (prefixes.some((pf) => k.startsWith(pf))) { disposeModel(modelCache[k]); delete modelCache[k]; }
   },
   sound: (name) => { if (gpsAudio) gpsAudio.play(import.meta.env.BASE_URL + 'sounds/' + name + '.mp3'); },   // เสียง (ไม่มีไฟล์ = เงียบ)
-  setLogHint: (on) => { logPlace.hidden = !on; },                       // ข้อความ "เล็งที่ขอนไม้แล้วแตะ"
+  setLogHint: (on, html) => { logPlace.hidden = !on; if (on) logPlace.querySelector('p').innerHTML = html || LOG_HINT_DEFAULT; },          // ข้อความ "เล็งที่ขอนไม้แล้วแตะ" (ฉากอื่นส่งข้อความของตัวเองได้)
   setTimer: (frac) => {                                                  // แถบเวลาที่เหลือก่อนตะกองหนี
     timerBar.hidden = frac == null;
     if (frac != null) timerBar.firstElementChild.style.width = (frac * 100).toFixed(1) + '%';
   },
 };
-scenes = createHub([createScenes(sceneCtx), createTakongScene(sceneCtx), createTigerScene(sceneCtx), createMacaqueScene(sceneCtx), createGibbonScene(sceneCtx), createHerdScene(sceneCtx)]);
+scenes = createHub([createScenes(sceneCtx), createTakongScene(sceneCtx), createTigerScene(sceneCtx), createMacaqueScene(sceneCtx), createGibbonScene(sceneCtx), createHerdScene(sceneCtx), createHobbitScene(sceneCtx)]);
 logPlace.addEventListener('click', () => scenes.tap());
 const signLock = createSignLock({ ...sceneCtx, video });      // จุดที่ตั้ง "ล็อกด้วยป้าย" (แอดมิน)
 window.addEventListener('resize', () => signLock.fit());
@@ -1069,7 +1072,7 @@ setInterval(refreshSpeedLock, 2000);                                  // GPS เ
 // หาสัตว์ที่อยู่ใต้นิ้ว จากกรอบของสัตว์ที่มองเห็นบนจอ (subjectsInView) · ไม่ทำงานตอนกำลังวางนก/ตะกอง หรือมีหน้าอื่นเปิดอยู่
 window.addEventListener('pointerup', (e) => {
   if (!feature('powerCards') || (intro && !intro.hidden)) return;
-  if (e.target.closest('button, a, input, .page, #animalCard, #pageProgress, #decorate, #survey, #menuBar, #styleSwitch, #arrive, #gpsChip, #debugBtns')) return;
+  if (e.target.closest('button, a, input, .page, #animalCard, #pageProgress, #decorate, #survey, #hbTunePanel, #hobUi, #menuBar, #styleSwitch, #arrive, #gpsChip, #debugBtns')) return;
   if (isCardOpen() || !placeLayer.hidden || !logPlace.hidden || document.querySelector('.page:not([hidden]), .tripPage:not([hidden])')) return;
   const x = (e.clientX / innerWidth) * 2 - 1, y = -((e.clientY / innerHeight) * 2 - 1);
   let hit = null;
@@ -1116,6 +1119,7 @@ if (DEBUG) {
     + '<span class="br"></span><button id="guideSeed">สมุดภาคสนาม: ภาพตัวอย่าง</button><button id="guideClear">ล้างสมุดภาคสนาม</button><button id="giveAll">ได้ไอเทม+แสตมป์ครบ</button><button id="giveNone">ล้างไอเทม+แสตมป์</button>'
     + '<span class="br"></span><button id="simFinale">จำลอง: ฉากโชว์อำลา (เวที)</button><button id="simEnd">จำลอง: จุดสิ้นสุด (AR)</button><button id="simEndGo">จุดสิ้นสุด: เริ่มโชว์</button><button id="simGibbon">จำลอง: ชะนีห้อยโหน</button><button id="simGibbonHang">ชะนี: ข้ามไปห้อย</button>'
     + '<span class="br"></span><button id="progReset">ล้างคะแนน/ภารกิจ/ตรา</button><button id="progTrip">เริ่มทริปใหม่ (สุ่มภารกิจ)</button><button id="progFinish">จำลอง: จบทริป</button>'
+    + '<span class="br"></span><button id="simHobbit">จำลอง: บ้านฮ็อบบิท</button><button id="hbTune">ปรับตำแหน่งตัวละครบ้านฮ็อบบิท</button>'
     + '<span class="br"></span><button id="openSurvey">🧭 โหมดสำรวจ (เก็บเส้นทาง/จุด/ตำแหน่งสัตว์)</button>'
     + '<span class="br"></span><button id="myPos">📍 พิกัดตรงนี้ (คัดลอกไปใส่แอดมิน)</button>'
     + '<span class="br"></span><button id="simSignT">จำลอง: ป้ายเสือ</button><button id="simSignK">จำลอง: ป้ายตะกอง</button>'
@@ -1155,6 +1159,9 @@ if (DEBUG) {
   $('progTrip').addEventListener('click', () => { const st = PG.getState(); if (st.trip) st.trip.finished = true; notify(PG.startTrip().events); showToast('เริ่มทริปใหม่ — ภารกิจสุ่มใหม่'); });
   $('progFinish').addEventListener('click', () => notify(PG.onFinish()));
   $('giveNone').addEventListener('click', () => { clearAll(); showToast('ล้างไอเทมและแสตมป์แล้ว'); });
+  const fakeHobbit = { name: 'บ้านฮ็อบบิท (จำลอง)', approachMessage: '', scene: 'hobbit_house' };
+  $('simHobbit').addEventListener('click', () => { if (!gpsAudio) return showToast('กดเริ่มสำรวจก่อน'); handleArrive(fakeHobbit, gpsAudio); });
+  initHobbitTune();
   const fakeGibbon = { name: 'ชะนี (จำลอง)', approachMessage: 'ชู่!! ได้ยินเสียงชะนีร้องอยู่บนยอดไม้', scene: 'gibbon_secret' };
   // จำลองจุดที่ล็อกด้วยป้าย (โหมดทดสอบ): เปิดกล้องหาป้ายทันที
   const survey = initSurvey({ getAnimalName: (id) => (ANIMALS[id] && ANIMALS[id].name) || id });
@@ -1205,4 +1212,29 @@ if (DEBUG) {
     d.textContent = `fps ${Math.round(frames / sec)} | sensor ${Math.round(orientEvents / sec)}/s | webgl ${ctxState} | tex ${m.textures} geo ${m.geometries} | ${style} | gaur ${gaurShown || '-'} | scene ${(scenes && scenes.activeId()) || '-'} spray ${scenes && scenes.spraying() ? 1 : 0} | perch ${perchDist}/${perchY}`;
     frames = 0; orientEvents = 0;
   }, 1000);
+}
+
+
+// ---------- แผนปรับตำแหน่งตัวละครบ้านฮ็อบบิทหน้างาน (โหมดทดสอบ) ----------
+function initHobbitTune() {
+  const hb = scenes.impl((i) => i.setLayout); if (!hb) return;
+  const el = document.createElement('div'); el.id = 'hbTunePanel'; el.hidden = true;
+  el.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;z-index:61;background:rgba(255,248,234,.95);color:#3a2614;border:3px solid #5a3a22;border-radius:14px;padding:8px;font:500 .8rem Mitr,sans-serif';
+  const keys = Object.keys(hb.names);
+  el.innerHTML = '<style>#hbTunePanel button{font:600 .8rem Mitr,sans-serif;border:2px solid #5a3a22;border-radius:10px;background:#fff;padding:7px 11px;margin:2px;color:#3a2614} #hbTunePanel select{font:inherit;border:2px solid #5a3a22;border-radius:8px;padding:3px}</style>'
+    + '<div><b>ปรับตำแหน่ง</b> <select id="hbK">' + keys.map((k) => `<option value="${k}">${hb.names[k]}</option>`).join('') + '</select> <span id="hbV"></span> <button id="hbX">ปิด</button></div>'
+    + '<div id="hbRows"></div><div><button id="hbCopy">คัดลอกค่าทั้งหมด</button><button id="hbReset">คืนค่าเริ่มต้น</button></div>';
+  document.body.append(el);
+  const $e = (i) => el.querySelector('#' + i);
+  const STEP = { x: 0.2, z: 0.2, h: 0.1, roofY: 0.1, roofZ: 0.1, flyX: 0.3, flyZ: 0.3, flyR: 0.3, flyY: 0.2 };
+  const LABEL = { x: 'ซ้าย(−)/ขวา(+)', z: 'ถอยเข้าบ้าน(−)/ออกมาหาคน(+)', h: 'ขนาด (ความสูง ม.)', roofY: 'ความสูงหลังคา', roofZ: 'หลังคาถอยจากหน้าบ้าน', flyX: 'วงบิน ซ้าย/ขวา', flyZ: 'วงบิน หน้า/หลัง', flyR: 'รัศมีวงบิน', flyY: 'ความสูงวงบิน' };
+  function draw() {
+    const k = $e('hbK').value, L = hb.layout()[k]; $e('hbV').textContent = '';
+    $e('hbRows').innerHTML = Object.keys(L).map((f) => `<div style="display:flex;align-items:center;gap:4px;margin:2px 0"><span style="flex:1">${LABEL[f] || f}: <b>${(+L[f]).toFixed(2)}</b></span><button data-f="${f}" data-d="-1">−</button><button data-f="${f}" data-d="1">+</button></div>`).join('');
+  }
+  el.addEventListener('click', (e) => { const b = e.target.closest('button[data-f]'); if (!b) return; const k = $e('hbK').value, L = hb.layout()[k], f = b.dataset.f; hb.setLayout(k, { [f]: +(L[f] + STEP[f] * +b.dataset.d).toFixed(2) }); draw(); });
+  $e('hbK').addEventListener('change', draw); $e('hbX').addEventListener('click', () => { el.hidden = true; });
+  $e('hbCopy').addEventListener('click', async (e) => { const t = JSON.stringify(hb.layout()); try { await navigator.clipboard.writeText(t); e.target.textContent = 'คัดลอกแล้ว ✓'; } catch { prompt('คัดลอกข้อความนี้', t); } });
+  $e('hbReset').addEventListener('click', () => { hb.resetLayout(); draw(); showToast('คืนค่าเริ่มต้นแล้ว (เปิดฉากใหม่เพื่อใช้)'); });
+  $('hbTune').addEventListener('click', () => { el.hidden = false; draw(); });
 }

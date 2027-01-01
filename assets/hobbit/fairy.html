@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ทดสอบนางฟ้าบินรอบบ้านประตูกลม</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#1b2a20;color:#f6eedc;font-family:system-ui,-apple-system,"Sukhumvit Set","Noto Sans Thai",sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%}
+.ui{position:fixed;left:10px;top:10px;right:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;z-index:2}
+.ui h1{font-size:16px;margin:0 8px 0 0;text-shadow:0 1px 3px #000}
+button,label.f{border:0;border-radius:12px;padding:9px 12px;font:inherit;font-size:14px;font-weight:600;background:rgba(40,60,45,.85);color:#f6eedc;cursor:pointer}
+button.on{background:#f0a6c8;color:#3a1028}
+label.f input{display:none}
+#panel{position:fixed;right:10px;bottom:10px;width:min(320px,calc(100vw - 20px));background:rgba(20,32,24,.88);border-radius:14px;padding:10px 12px;font-size:13px;z-index:2;display:none}
+#panel label{display:grid;grid-template-columns:92px 1fr 42px;gap:8px;align-items:center;margin:5px 0}
+#note{position:fixed;left:10px;bottom:10px;max-width:min(560px,calc(100vw - 20px));font-size:13px;line-height:1.5;background:rgba(20,32,24,.8);border-radius:12px;padding:8px 12px;z-index:2}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="ui">
+  <h1>🧚 นางฟ้าบินรอบบ้านประตูกลม</h1>
+  <label class="f">เปิดโมเดลนางฟ้า (.glb)<input type="file" id="file" accept=".glb"></label>
+  <button id="cheer">✨ โปรยประกาย</button>
+  <button id="hover">ลอยนิ่ง</button>
+  <button id="cam" class="">มุมตามนางฟ้า</button>
+  <button id="slow">ช้า</button>
+  <button id="perch">🏠 นั่งบนหลังคารอถ่ายรูป</button>
+  <button id="near">🚶 นักท่องเที่ยวเข้าใกล้</button>
+  <button id="shot">📸 ถ่ายรูปคู่</button>
+  <label class="f">โมเดลท่านั่ง (.glb)<input type="file" id="sitFile" accept=".glb"></label>
+  <button id="tune">⚙️ ปรับปีก</button>
+</div>
+<div id="panel"></div>
+<div id="flash" style="position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .4s;z-index:3"></div><div id="cnt" style="position:fixed;inset:0;display:grid;place-items:center;font-size:120px;font-weight:800;color:#fff;text-shadow:0 4px 16px #000;pointer-events:none;z-index:3"></div><img id="photo" style="position:fixed;right:10px;top:60px;width:min(260px,40vw);border:6px solid #fff;border-radius:8px;box-shadow:0 8px 20px #0008;display:none;z-index:3"><div id="note">ตอนนี้แสดงนางฟ้าจำลอง กด "🏠 นั่งบนหลังคา" นางฟ้าจะบินลงนั่งบนหลังคา ขยับปีกช้าๆ หันมองนักท่องเที่ยว กด "📸 ถ่ายรูปคู่" เพื่อลองถ่าย (ถ้ามีไฟล์ท่านั่ง ให้กด "โมเดลท่านั่ง") กด "เปิดโมเดลนางฟ้า" แล้วเลือก fairy.glb เพื่อดูตัวจริง ถ้าปีกงอผิดตำแหน่ง (เช่น แขนขยับตามปีก) ให้กด ⚙️ แล้วเลื่อน "ปีกเริ่มที่" ให้มากขึ้น ถ้าปีกพับไปข้างหน้าแทนข้างหลัง ให้ติ๊ก "กลับหน้า-หลัง"</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { FairyAnimator, FairyFlight, SparkleTrail, FAIRY_DEFAULT } from './fairy.js';
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene();
+{ const c = document.createElement('canvas'); c.width = 2; c.height = 256; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#8fb9e8'); g.addColorStop(.6, '#f6c9b4'); g.addColorStop(1, '#ffe8c2'); x.fillStyle = g; x.fillRect(0, 0, 2, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; }
+scene.fog = new THREE.Fog(0xf3d8c0, 18, 60);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 200); camera.position.set(0, 2.4, 8.5);
+const controls = new OrbitControls(camera, canvas); controls.target.set(0, 1.4, 0); controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xfff1dc, 0x5a8a5a, 1.6));
+const sun = new THREE.DirectionalLight(0xffe0b0, 2.2); sun.position.set(-5, 8, 4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); scene.add(sun);
+
+// ---- hobbit-style round-door hill house (stand-in set) ----
+const M = (c, r = .9) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
+const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 48), M(0x8fcf6a)); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const hill = new THREE.Mesh(new THREE.SphereGeometry(3.2, 40, 24, 0, Math.PI * 2, 0, Math.PI / 2), M(0x7cc25d)); hill.scale.set(1.3, .8, 1); hill.position.z = -2.2; hill.receiveShadow = true; scene.add(hill);
+const door = new THREE.Mesh(new THREE.CircleGeometry(.9, 40), M(0x3f8f3a, .6)); door.position.set(0, .9, 0.95); scene.add(door);
+const frame = new THREE.Mesh(new THREE.TorusGeometry(.95, .09, 12, 40), M(0x8a5a36)); frame.position.copy(door.position); scene.add(frame);
+const knob = new THREE.Mesh(new THREE.SphereGeometry(.07, 12, 12), new THREE.MeshStandardMaterial({ color: 0xffcf4a, metalness: .8, roughness: .3 })); knob.position.set(0, .9, 1.0); scene.add(knob);
+for (const x of [-2.1, 2.1]) { const w = new THREE.Mesh(new THREE.CircleGeometry(.42, 28), M(0xfff1a8, .4)); w.position.set(x, 1.25, .2); w.lookAt(x * 1.6, 1.25, 5); scene.add(w); const f = new THREE.Mesh(new THREE.TorusGeometry(.44, .06, 8, 28), M(0x8a5a36)); f.position.copy(w.position); f.quaternion.copy(w.quaternion); scene.add(f); }
+const chim = new THREE.Mesh(new THREE.CylinderGeometry(.22, .26, 1.2, 10), M(0x9a9aa6)); chim.position.set(1.4, 2.6, -2); scene.add(chim);
+const flowers = [0xff7aa8, 0xffd54a, 0x8ec5ff, 0xffffff, 0xc9a2ff];
+for (let i = 0; i < 160; i++) { const a = Math.random() * Math.PI * 2, r = 3.6 + Math.random() * 6; const f = new THREE.Mesh(new THREE.SphereGeometry(.08 + Math.random() * .06, 8, 6), M(flowers[i % 5], .6)); f.position.set(Math.cos(a) * r, .1, Math.sin(a) * r + 1); scene.add(f); }
+for (let i = 0; i < 14; i++) { const a = -0.3 + i / 13 * (Math.PI + .6), x = Math.cos(a) * 9, z = -Math.sin(a) * 6 - 2; const t = new THREE.Mesh(new THREE.CylinderGeometry(.18, .26, 3, 8), M(0x8a5a36)); t.position.set(x, 1.5, z); scene.add(t); const l = new THREE.Mesh(new THREE.SphereGeometry(1.3, 14, 10), M(0x4fae55)); l.position.set(x, 3.4, z); scene.add(l); }
+
+// ---- fairy ----
+const holder = new THREE.Group(); scene.add(holder);
+let fairy = null, model = null;
+function proxyFairy() {
+  const g = new THREE.Group(), skin = M(0xffd9c4, .7), pink = M(0xf4a6cf, .7), hair = M(0xf2b07a, .8);
+  const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.set(sx, sy, sz); g.add(o); return o; };
+  add(new THREE.ConeGeometry(.28, .6, 16, 6), pink, 0, .55, 0);
+  add(new THREE.SphereGeometry(.24, 20, 16), skin, 0, 1.05, .02);
+  add(new THREE.SphereGeometry(.27, 20, 16, 0, Math.PI * 2, 0, Math.PI * .6), hair, 0, 1.1, -.02);
+  add(new THREE.CylinderGeometry(.04, .04, .4, 8), skin, .16, .2, .02, 0, 0, .2); add(new THREE.CylinderGeometry(.04, .04, .4, 8), skin, -.16, .2, .02, 0, 0, -.2);
+  const wingM = new THREE.MeshStandardMaterial({ color: 0xd8c4ff, transparent: true, opacity: .75, side: THREE.DoubleSide, roughness: .3 });
+  for (const s of [-1, 1]) { add(new THREE.PlaneGeometry(.7, .55, 16, 8), wingM, s * .42, .95, -.1, 0, s * .15, s * .25); add(new THREE.PlaneGeometry(.5, .4, 12, 6), wingM, s * .34, .6, -.1, 0, s * .15, -s * .35); }
+  return g;
+}
+function normalize(root, h) {
+  root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(root), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+  for (const ch of root.children) { ch.position.x -= c.x; ch.position.y -= b.min.y; ch.position.z -= c.z; }
+  root.scale.setScalar(h / s.y); return root;
+}
+function setModel(root) {
+  if (model) holder.remove(model);
+  model = normalize(root, 0.85); model.position.y = -0.42; holder.add(model);
+  model.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+  fairy = new FairyAnimator(model, { ...params }); buildPanel();
+}
+const params = { ...FAIRY_DEFAULT };
+setModel(proxyFairy());
+const flight = new FairyFlight(holder, { center: new THREE.Vector3(0, 0, 1.2), radius: 3.2, height: 2.0, speed: .45 });
+const trail = new SparkleTrail(scene);
+const shadow = new THREE.Mesh(new THREE.CircleGeometry(.25, 24), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: .25, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .01; scene.add(shadow);
+
+document.getElementById('file').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const g = await new GLTFLoader().parseAsync(await f.arrayBuffer(), ''); setModel(g.scene);
+  document.getElementById('note').textContent = 'โหลด ' + f.name + ' แล้ว';
+};
+let rate = 1, follow = false;
+document.getElementById('cheer').onclick = () => { fairy.cheer(); burst = 1.2; };
+document.getElementById('hover').onclick = () => flight.hoverAt();
+document.getElementById('slow').onclick = (e) => { rate = rate === 1 ? 0.25 : 1; e.target.classList.toggle('on', rate !== 1); };
+document.getElementById('cam').onclick = (e) => { follow = !follow; e.target.classList.toggle('on', follow); };
+document.getElementById('tune').onclick = () => { const p = document.getElementById('panel'); p.style.display = p.style.display === 'block' ? 'none' : 'block'; };
+function buildPanel() {
+  const p = document.getElementById('panel'); p.innerHTML = '';
+  const rows = [['wingStart', 'ปีกเริ่มที่', 0.05, 0.8, 0.01], ['wingFull', 'ปีกขยับเต็มที่', 0.1, 1, 0.01], ['hingeBack', 'บานพับปีก (หลัง)', -0.4, 0.6, 0.01], ['amp', 'กระพือกว้าง', 5, 90, 1], ['bias', 'ปีกพับไว้', -20, 60, 1], ['freq', 'ความเร็วปีก', 0.5, 8, 0.1], ['lowerLag', 'ปีกล่างช้ากว่า', 0, 0.5, 0.01], ['bob', 'ลอยขึ้นลง', 0, 0.2, 0.005]];
+  for (const [k, l, mn, mx, st] of rows) {
+    const d = document.createElement('label'); d.innerHTML = `<span>${l}</span><input type="range" min="${mn}" max="${mx}" step="${st}" value="${params[k]}"><span>${params[k]}</span>`;
+    const i = d.querySelector('input'), o = d.lastChild; i.oninput = () => { params[k] = +i.value; o.textContent = i.value; fairy.setParams({ [k]: +i.value }); }; p.append(d);
+  }
+  const c = document.createElement('label'); c.innerHTML = `<span>กลับหน้า-หลัง</span><input type="checkbox" ${params.flip ? 'checked' : ''}><span></span>`;
+  c.querySelector('input').onchange = (e) => { params.flip = e.target.checked; fairy.setParams({ flip: params.flip }); }; p.append(c);
+}
+let burst = 0;
+// ---- perch on the roof ----
+const ROOF = new THREE.Vector3(0, 2.56 + 0.02, -2.0); // top of the hill-house
+let state = 'fly', landT = 0, landFrom = new THREE.Vector3(), sitModel = null, flyModel = null;
+function setPerchModel(useSit) {
+  if (!sitModel) return;
+  model.visible = !useSit; sitModel.visible = useSit;
+}
+document.getElementById('perch').onclick = (e) => {
+  if (state === 'fly') { state = 'landing'; landT = 0; landFrom.copy(holder.position); e.target.textContent = '🧚 ให้บินต่อ'; e.target.classList.add('on'); }
+  else { state = 'fly'; fairy.mode = 'fly'; setPerchModel(false); e.target.textContent = '🏠 นั่งบนหลังคารอถ่ายรูป'; e.target.classList.remove('on'); }
+};
+document.getElementById('near').onclick = () => { fairy.cheer(); burst = 1.5; lookT = 3; };
+let lookT = 0;
+document.getElementById('sitFile').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const g = await new GLTFLoader().parseAsync(await f.arrayBuffer(), '');
+  if (sitModel) holder.remove(sitModel);
+  sitModel = normalize(g.scene, 0.75); sitModel.position.y = -0.36; sitModel.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  sitModel.visible = false; holder.add(sitModel); sitAnim = new FairyAnimator(sitModel, { ...params, wingStart: 0.3 });
+  if (state === 'perched') setPerchModel(true);
+};
+let sitAnim = null;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+document.getElementById('shot').onclick = async () => {
+  if (state !== 'perched') { document.getElementById('perch').click(); await sleep(3200); }
+  const cnt = document.getElementById('cnt');
+  // photo camera: in front of the door looking up at the roof
+  camera.position.set(0.9, 1.6, 6.8); controls.target.set(0, 1.9, -1.0);
+  for (const n of ['3', '2', '1']) { cnt.textContent = n; await sleep(700); }
+  cnt.textContent = ''; fairy.cheer(); sitAnim && sitAnim.cheer(); burst = 1.5; lookT = 2;
+  await sleep(500);
+  controls.update(); renderer.render(scene, camera);
+  const url = canvas.toDataURL('image/jpeg', .9);
+  const fl = document.getElementById('flash'); fl.style.transition = 'none'; fl.style.opacity = 1; requestAnimationFrame(() => { fl.style.transition = 'opacity .5s'; fl.style.opacity = 0; });
+  const ph = document.getElementById('photo'); ph.src = url; ph.style.display = 'block';
+};
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+let last = performance.now();
+function step(dt) {
+  let mode;
+  if (state === 'fly') { mode = flight.update(dt); }
+  else if (state === 'landing') {
+    landT += dt / 3; const k = Math.min(1, landT), e = k * k * (3 - 2 * k);
+    const mid = landFrom.clone().lerp(ROOF, .5); mid.y += 1.2;
+    const a = landFrom.clone().lerp(mid, e), b = mid.clone().lerp(ROOF, e); holder.position.copy(a.lerp(b, e));
+    holder.rotation.z *= .9; holder.rotation.x *= .9;
+    let dy = Math.atan2(camera.position.x - holder.position.x, camera.position.z - holder.position.z) - holder.rotation.y; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+    holder.rotation.y += dy * Math.min(1, dt * 3);
+    mode = 'hover';
+    if (k >= 1) { state = 'perched'; setPerchModel(true); burst = 0.8; }
+  } else { // perched: face the visitor, tiny sway
+    mode = 'perch';
+    holder.position.copy(ROOF);
+    const want = Math.atan2(camera.position.x - ROOF.x, camera.position.z - ROOF.z) * (lookT > 0 ? 1 : 0.8);
+    let dy = want - holder.rotation.y; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+    holder.rotation.y += dy * Math.min(1, dt * 2); holder.rotation.z = Math.sin(performance.now() / 1400) * 0.04; holder.rotation.x = 0;
+  }
+  lookT = Math.max(0, lookT - dt);
+  fairy.mode = mode; fairy.update(dt, state === 'fly' ? flight.speed : 0);
+  if (sitAnim && sitModel.visible) { sitAnim.mode = 'perch'; sitAnim.update(dt, 0); }
+  model.position.y = -0.42 + (fairy.bob || 0) + (state === 'perched' && !(sitModel && sitModel.visible) ? 0.12 : 0);
+  burst = Math.max(0, burst - dt);
+  trail.update(dt, (sitModel && sitModel.visible ? sitAnim : fairy).wandWorld(), (state === 'perched' ? 8 : 40) + burst * 200);
+  shadow.position.x = holder.position.x; shadow.position.z = holder.position.z; const sc = 1.3 - holder.position.y * .2; shadow.scale.setScalar(Math.max(.4, sc));
+  if (follow) { const back = new THREE.Vector3(1.2, .6, -3.2).applyQuaternion(holder.quaternion).add(holder.position); camera.position.lerp(back, Math.min(1, dt * 2)); controls.target.lerp(holder.position, Math.min(1, dt * 4)); }
+}
+function loop(now) { const dt = Math.min(.05, (now - last) / 1000) * rate; last = now; step(dt); controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); }
+window.__step = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) step(dt); controls.update(); renderer.render(scene, camera); };
+window.__ready = true;
+if (!window.__noLoop) requestAnimationFrame(loop);
+</script>
+</body>
+</html>

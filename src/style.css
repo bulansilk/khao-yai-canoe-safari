@@ -367,3 +367,10 @@ button.plank:active { transform: translateY(3px) scale(.97); filter: drop-shadow
 .sgHint { position: absolute; left: 0; right: 0; top: calc(66px + env(safe-area-inset-top)); text-align: center; } .sgHint b { display: inline-block; background: rgba(10, 20, 12, .75); color: #fff; padding: 6px 16px; border-radius: 99px; font-weight: 600; font-size: .95rem; }
 #signUi.locked .sgHint b { background: rgba(70, 160, 60, .92); }
 #offlineBtn { background: rgba(255, 248, 234, .94); border: 2px solid #5a3a22; color: #5a3a22; border-radius: 99px; padding: 8px 14px; font: 600 .82rem Mitr, sans-serif; max-width: 92vw; }
+/* บ้านฮ็อบบิท: ปุ่มและตัวนับ */
+#hobUi { position: fixed; inset: 0; z-index: 6; pointer-events: none; font-family: Mitr, 'Noto Sans Thai', system-ui, sans-serif; }
+#hobUi .hbLoad { position: absolute; left: 0; right: 0; top: 40%; text-align: center; color: #fff; text-shadow: 0 2px 6px #000; }
+#hobUi .hbBtns { position: absolute; left: 0; right: 0; bottom: calc(118px + env(safe-area-inset-bottom)); display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 0 8px; }
+#hobUi .hb { pointer-events: auto; border: 2px solid #2f6b3a; background: linear-gradient(#7cc652, #4e9a4a); color: #fff; font: 600 .85rem Mitr, sans-serif; padding: 7px 12px; border-radius: 99px; box-shadow: 0 3px 0 rgba(30, 60, 20, .45); white-space: nowrap; }
+#hobUi .hb.orange { background: linear-gradient(#ffb941, #f08a1d); border-color: #a85d0a; } #hobUi .hb.wood { background: linear-gradient(#b98147, #8a5a2b); border-color: #5a3a22; } #hobUi .hb:active { transform: translateY(2px); }
+#hobUi .hbCount { position: absolute; inset: 0; display: grid; place-items: center; font: 600 9rem Mitr, sans-serif; color: #fff; text-shadow: 0 6px 0 #a85d0a, 0 0 24px rgba(0, 0, 0, .5); }
