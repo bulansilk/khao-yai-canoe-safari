@@ -123,7 +123,7 @@ async function drawCertificate(canvas) {
 
 async function exportCanvas(canvas, name, act) {
   const blob = await canvasToBlob(canvas, 'image/png');
-  if (act === 'share') return shareBlob(blob, name, 'Khao Yai Canoe Safari');
+  if (act === 'share') return shareBlob(blob, name, 'Khao Yai Kayak Safari');
   downloadBlob(blob, name); return 'saved';
 }
 

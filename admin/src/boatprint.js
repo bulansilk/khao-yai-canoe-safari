@@ -13,7 +13,7 @@ export async function printBoats(boats, game, server) {
   const items = await Promise.all(boats.map(async (b) => ({ b, pass: await qr(game + '?boat=' + b.id), crew: await qr(server + '/crew/' + b.crewToken) })));
   const stickers = items.map(({ b, pass }) => `
     <section class="page"><div class="sticker">
-      <div class="top"><img src="${logo}" alt="Khao Yai Canoe Safari" /></div>
+      <div class="top"><img src="${logo}" alt="Khao Yai Kayak Safari" /></div>
       <div class="plank">เรือหมายเลข <b>${esc(b.id)}</b></div>
       <div class="qrbox"><img src="${pass}" alt="QR" /><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i></div>
       <h2>สแกนเพื่อเริ่มผจญภัย!</h2>

@@ -372,7 +372,7 @@ export function initPhotoSpot() {
       case 'spotShutter': shoot(); break;
       case 'spotRetake': setView('camera'); cancelAnimationFrame(raf); frame(); break;
       case 'spotSave': if (lastBlob) downloadBlob(lastBlob, `khao-yai-photospot-${Date.now()}.png`); break;
-      case 'spotShare': if (lastBlob) shareBlob(lastBlob, `khao-yai-photospot-${Date.now()}.png`, 'Khao Yai Canoe Safari'); break;
+      case 'spotShare': if (lastBlob) shareBlob(lastBlob, `khao-yai-photospot-${Date.now()}.png`, 'Khao Yai Kayak Safari'); break;
       case 'spotDeco': if (lastUrl) openDecorate(lastUrl); break;
       default: break;
     }

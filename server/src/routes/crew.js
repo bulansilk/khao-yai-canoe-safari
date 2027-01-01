@@ -57,7 +57,7 @@ const RETAIN_DAYS = 90;
 async function purge() { try { const d = await pool.query(`DELETE FROM telemetry_events WHERE at < now() - interval '${RETAIN_DAYS} days'`); if (d.rowCount) console.log('[retention] ลบเหตุการณ์เก่า', d.rowCount, 'แถว'); } catch (e) { console.error('[retention]', e.message); } }
 purge(); setInterval(purge, 24 * 3600e3).unref();
 
-const CREW_HTML = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>ลูกเรือ — Khaoyai Canoe Safari</title>
+const CREW_HTML = `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><title>ลูกเรือ — Khaoyai Kayak Safari</title>
 <style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,'Noto Sans Thai',sans-serif;background:#0f1a14;color:#e8f0ea;min-height:100vh;display:grid;place-items:center;padding:16px}
 .c{width:min(100%,420px);background:#17261d;border:2px solid #2a4033;border-radius:20px;padding:22px;text-align:center}h1{margin:0 0 4px;font-size:1.5rem}.sub{color:#8fa797;margin-bottom:16px}
 .n{display:flex;align-items:center;justify-content:center;gap:14px;margin:14px 0}.n button{width:64px;height:64px;font-size:2rem;border-radius:16px;border:2px solid #2a4033;background:#1f3a29;color:#fff}.n b{font-size:3rem;min-width:80px}

@@ -32,7 +32,7 @@ function loginView() {
     catch (e) { msg.textContent = e.status === 429 ? 'ลองผิดหลายครั้ง รอสักครู่แล้วลองใหม่' : 'อีเมลหรือรหัสผ่านไม่ถูกต้อง'; }
   };
   pw.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
-  app.replaceChildren(h('div', { class: 'login' }, h('h2', null, 'แอดมิน Khaoyai Canoe Safari'), email, pw, h('button', { class: 'pri', onclick: go }, 'เข้าสู่ระบบ'), msg));
+  app.replaceChildren(h('div', { class: 'login' }, h('h2', null, 'แอดมิน Khaoyai Kayak Safari'), email, pw, h('button', { class: 'pri', onclick: go }, 'เข้าสู่ระบบ'), msg));
 }
 
 let dirtyHint = null;
@@ -44,7 +44,7 @@ function shell(tab) {
   const pages = { live: livePage, boats: boatsPage, users: usersPage, checkpoints: checkpointsPage, animals: animalsPage, items: itemsPage, zones: zonesPage, media: mediaPage, publish: publishPage, guide: guidePage, overview: overviewPage, summary: summaryPage, scoring: scoringPage, features: featuresPage };
   const nav = h('nav', null, tabs.map(([k, t]) => h('button', { class: k === tab ? 'on' : '', onclick: () => shell(k) }, t)));
   const out = h('button', { onclick: async () => { await api('POST', '/auth/logout'); me = null; loginView(); } }, 'ออก');
-  app.replaceChildren(h('div', { class: 'top' }, h('b', null, '🛶 Khaoyai Canoe Safari'), nav, h('span', { class: 'hint' }, `${me.name || ''} (${{ owner: 'เจ้าของ', editor: 'ผู้แก้ไข', viewer: 'ผู้ดู' }[me.role]})`), out), body);
+  app.replaceChildren(h('div', { class: 'top' }, h('b', null, '🛶 Khaoyai Kayak Safari'), nav, h('span', { class: 'hint' }, `${me.name || ''} (${{ owner: 'เจ้าของ', editor: 'ผู้แก้ไข', viewer: 'ผู้ดู' }[me.role]})`), out), body);
   pages[tab](body, { me, toast, goPublish: () => shell('publish') });
 }
 boot();

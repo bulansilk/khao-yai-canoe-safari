@@ -1056,7 +1056,7 @@ shutter.addEventListener('click', async () => {
   openDecorate(out);   // เลือกกรอบ/สติกเกอร์ก่อน แล้วค่อยแชร์หรือบันทึก (src/decorate.js)
 });
 
-// จบโชว์อำลา → จบทริป (แต้มจบทริป + ไอเทมไม้พายทอง/แสตมป์แคนู)
+// จบโชว์อำลา → จบทริป (แต้มจบทริป + ไอเทมไม้พายทอง/แสตมป์คายัค)
 window.addEventListener('kyc:trip', (e) => { if (e.detail === 'pageSummary') { const ev = PG.onFinish(); if (feature('scoring')) notify(ev); TL.track('finish'); } });
 window.addEventListener('kyc:groupphoto', () => { const ev = PG.onGroupPhoto(); if (feature('scoring')) notify(ev); });
 

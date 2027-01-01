@@ -46,6 +46,15 @@ SHEETS = [
 ]
 
 
+def crop_board(im, thr=40):
+    # ชีตบางไฟล์มีขอบดำรอบแผ่นพื้นเบจ (ภาพ 1200x896) → ตัดเอาเฉพาะแผ่น เพื่อให้ลบพื้น/แยกชิ้นได้เหมือนชีตจัตุรัส
+    a = np.array(im.convert('RGB')).astype(int).sum(axis=2) / 3
+    ys, xs = np.where(a > thr)
+    if xs.min() < 20 and ys.min() < 20 and xs.max() > a.shape[1] - 20 and ys.max() > a.shape[0] - 20:
+        return im
+    return im.crop((xs.min() + 2, ys.min() + 2, xs.max() - 1, ys.max() - 1))
+
+
 def near_white(rgb, tol, sat=22):
     # ขาว/เทาอ่อน: ทุกช่องสูง และสีไม่จัด (ต่างกันระหว่างช่องน้อย)
     mn = rgb.min(axis=2).astype(int)
@@ -167,14 +176,17 @@ def main():
     count = 0
     for fname, rows, cols, mode, names in SHEETS:
         im = Image.open(os.path.join(SRC, fname))
+        if fname in ('stickers_sheet.png', 'safety_cards.png'): im = crop_board(im)
         rgba = remove_flood(im, 75, 14) if fname == 'share_frames.png' else remove_flood(im) if mode == 'flood' else remove_bgcolor(im, 38 if fname == 'safety_cards.png' else 22) if mode == 'bgcolor' else remove_alpha(im)
         if fname == 'card_frames.png':
             rgba = clean_locked(rgba)
             gold = remove_flood(im, 56, 255)                       # การ์ดทอง: ตัดแสงเรืองจางๆ รอบกรอบทิ้งด้วย (ใช้เกณฑ์หลวมกว่า)
             gx = im.size[0] // 2
             rgba.paste(gold.crop((gx, 0, im.size[0], im.size[1] // 2)), (gx, 0))
-        comps = split_components(rgba, rows, cols, gap=1 if fname == 'share_frames.png' else 4) if fname in ('share_frames.png', 'stickers_sheet.png') else None
-        if fname == 'safety_cards.png':
+        comps = split_components(rgba, rows, cols, gap=1 if fname == 'share_frames.png' else 4) if fname in ('share_frames.png', 'stickers_sheet.png') else None   # (stickers: im ถูกตัดขอบดำแล้วด้านบน)
+        if fname == 'safety_cards.png' and im.size != (1024, 1024):
+            comps = split_components(remove_bgcolor(im, 38), rows, cols, gap=6)          # ชีตใหม่ (คายัค): แยกด้วยก้อนเชื่อมกัน ไม่ใช้พิกัดตายตัว
+        elif fname == 'safety_cards.png':
             # การ์ดอยู่บนพื้นเบจ ตัดตามพิกัดช่อง (มีเครื่องหมายถูก/ผิดยื่นขอบช่อง) แล้วลบพื้นทีละใบ
             xs_ = [(30, 355), (350, 675), (672, 998)]; ys_ = [(45, 505), (505, 965)]
             comps = []

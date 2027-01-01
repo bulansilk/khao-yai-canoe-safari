@@ -10,7 +10,7 @@ function readArray(src, name) {                       // ดึงอาร์�
 }
 async function seed() {
   const cps = JSON.parse(fs.readFileSync(path.join(root, 'public/data/checkpoints.json'), 'utf8')).checkpoints;
-  await pool.query(`INSERT INTO zones(zone_id,name,sort_no,status) VALUES('kaoyai_1','เขาใหญ่ — โซนแคนู',1,'open') ON CONFLICT DO NOTHING`);
+  await pool.query(`INSERT INTO zones(zone_id,name,sort_no,status) VALUES('kaoyai_1','เขาใหญ่ — โซนคายัค',1,'open') ON CONFLICT DO NOTHING`);
   let n = 0;
   for (const [i, c] of cps.entries()) {
     const { id, ...data } = c;

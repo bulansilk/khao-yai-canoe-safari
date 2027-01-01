@@ -1,4 +1,4 @@
-// powercard.js — Khao Yai Canoe Safari: การ์ดพลัง (Power Card)
+// powercard.js — Khao Yai Kayak Safari: การ์ดพลัง (Power Card)
 // No dependencies. Works on iPhone Safari 16+.
 //
 //   import { createPowerCard, rarityOf } from './powercard.js';
@@ -133,7 +133,7 @@ function frontHTML(a, o) {
     const pips = Array.from({ length: 5 }, (_, i) => `<span class="${i < v ? 'on' : ''}" style="--i:${i + si * 2}"></span>`).join('');
     return `<div class="pc-stat" style="--c:${m.color};--c2:${lighten(m.color)}"><span class="ic">${m.icon}</span><span>${m.label}</span><span class="pc-pips">${pips}</span><span class="n">${v}</span></div>`;
   }).join('');
-  const lv = o.level ? `<span class="lv"><span>Lv.${esc(o.level.tier)}</span>${esc(o.level.title)}</span><span>${esc(o.level.points)} แต้ม</span>` : `<span>${esc(r.label)}</span><span>Khao Yai Canoe Safari</span>`;
+  const lv = o.level ? `<span class="lv"><span>Lv.${esc(o.level.tier)}</span>${esc(o.level.title)}</span><span>${esc(o.level.points)} แต้ม</span>` : `<span>${esc(r.label)}</span><span>Khao Yai Kayak Safari</span>`;
   return `
   <div class="pc-in">
     <div class="pc-head">

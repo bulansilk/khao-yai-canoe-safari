@@ -10,7 +10,7 @@ export function downloadBlob(blob, filename) {
 }
 
 // คืน 'shared' | 'saved' | 'cancelled'
-export async function shareBlob(blob, filename, title = 'Khao Yai Canoe Safari', text = '') {
+export async function shareBlob(blob, filename, title = 'Khao Yai Kayak Safari', text = '') {
   const file = new File([blob], filename, { type: blob.type || 'image/png' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title, text }); return 'shared'; }

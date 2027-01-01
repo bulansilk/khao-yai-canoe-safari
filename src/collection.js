@@ -8,7 +8,7 @@ export const REWARDS = [
   { id: 'coffee_set', name: 'ชุดกาแฟดริป', img: 'reward_coffee_set' },
   { id: 'lantern', name: 'ตะเกียงป่า', img: 'reward_lantern' },
   { id: 'hat', name: 'หมวกนักสำรวจ', img: 'reward_hat' },
-  { id: 'paddle', name: 'ไม้พายแคนู', img: 'reward_paddle' },
+  { id: 'paddle', name: 'ไม้พายคายัค', img: 'reward_paddle' },
   { id: 'hornbill_trophy', name: 'ถ้วยนกกก', img: 'reward_hornbill_trophy' },
   { id: 'medal', name: 'เหรียญรอยเท้า', img: 'reward_medal' },
   { id: 'journal', name: 'สมุดบันทึก', img: 'reward_journal' },
@@ -18,7 +18,7 @@ export const ZONE_ITEMS = [
   { id: 'paw_pendant', name: 'จี้รอยเท้าทอง', zone: 'มินิซู', img: 'zone_paw_pendant' },
   { id: 'flower_wreath', name: 'พวงมาลัยดอกไม้', zone: 'ทุ่งดอกไม้', img: 'zone_flower_wreath' },
   { id: 'atv', name: 'ATV ลุยโคลน', zone: 'ATV', img: 'zone_atv' },
-  { id: 'paddle', name: 'ไม้พายทอง', zone: 'แคนู', img: 'zone_paddle' },
+  { id: 'paddle', name: 'ไม้พายทอง', zone: 'คายัค', img: 'zone_paddle' },
   { id: 'feather', name: 'ขนนกกกทอง', zone: 'ไอเทมทองหายาก', img: 'zone_feather' },
 ];
 // แสตมป์ 6 ดวง (ไฟล์ spare_* ใน public/ui/ เป็นสำรอง ยังไม่ใช้)
@@ -27,7 +27,7 @@ export const STAMPS = [
   { id: 'minizoo', name: 'มินิซู', img: 'stamp_elephant' },
   { id: 'flower', name: 'ทุ่งดอกไม้', img: 'stamp_flower' },
   { id: 'atv', name: 'ATV', img: 'stamp_atv' },
-  { id: 'canoe', name: 'แคนู', img: 'stamp_canoe' },
+  { id: 'canoe', name: 'คายัค', img: 'stamp_canoe' },
   { id: 'all', name: 'เที่ยวครบทุกโซน', img: 'stamp_star' },
 ];
 export const uiUrl = (img) => (/^https?:\/\//.test(img) ? img : import.meta.env.BASE_URL + U + img + '.png');   // URL เต็ม = รูปที่แอดมินอัปโหลด

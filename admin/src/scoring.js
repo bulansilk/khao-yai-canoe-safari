@@ -75,6 +75,6 @@ export async function scoringPage(root) {
       h('button', { class: 'pri', onclick: async () => { try { await api('PUT', '/scoring', diff()); toast('บันทึกฉบับร่างแล้ว — ไปแท็บ "เผยแพร่"'); } catch (e) { toast(e.message, true); } } }, 'บันทึกฉบับร่าง'),
       h('button', { onclick: async () => { if (!confirm('คืนค่าเดิมของเกมทั้งหมด (คะแนน ระดับ ภารกิจ ตรา)?')) return; try { await api('PUT', '/scoring', {}); toast('คืนค่าเดิมแล้ว'); scoringPage(root); } catch (e) { toast(e.message, true); } } }, 'คืนค่าเดิมของเกมทั้งหมด')),
     h('div', { class: 'card' }, h('h3', { style: 'margin:0 0 4px' }, '📍 QR ของโซนอื่น (ไอเทม/แสตมป์)'),
-      h('div', { class: 'hint', style: 'margin-bottom:10px' }, 'พิมพ์ QR ไปติดที่โซนนั้น (คาเฟ่ที่เคาน์เตอร์ มินิซูที่ป้ายทางเข้า ฯลฯ) ผู้เล่นสแกนแล้วเกมเปิดและได้ไอเทม+แสตมป์ของโซนนั้นทันที (แต่ละโซนรับได้ครั้งเดียวต่อมือถือ) · ครบ 5 โซนรวมแคนูได้แสตมป์ "เที่ยวครบทุกโซน"'),
+      h('div', { class: 'hint', style: 'margin-bottom:10px' }, 'พิมพ์ QR ไปติดที่โซนนั้น (คาเฟ่ที่เคาน์เตอร์ มินิซูที่ป้ายทางเข้า ฯลฯ) ผู้เล่นสแกนแล้วเกมเปิดและได้ไอเทม+แสตมป์ของโซนนั้นทันที (แต่ละโซนรับได้ครั้งเดียวต่อมือถือ) · ครบ 5 โซนรวมคายัคได้แสตมป์ "เที่ยวครบทุกโซน"'),
       h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px' }, ...qrCards)));
 }
